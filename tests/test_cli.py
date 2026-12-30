@@ -84,6 +84,17 @@ class CliTests(unittest.TestCase):
         self.cli(BASE, SWAP, "--intent", plan, "--strict", status=1)
         self.cli(BASE, BASE, "--intent", template, status=1)
 
+    def test_csv_intent_and_interface_watch(self):
+        output = self.cli(BASE, SWAP, "--intent", EXAMPLES / "swap-plan.csv",
+                          "--watch", "U2", "--details", "--json", self.data, status=1)
+        result = self.result()
+        self.assertFalse(result["intent"]["ok"])
+        self.assertEqual(result["intent"]["matched"], 2)
+        self.assertEqual(result["watch"]["before_ref"], "U2")
+        self.assertEqual([row["pin"] for row in result["watch"]["rows"]], ["1", "2"])
+        self.assertIn("接口追踪 U2 → U2", output)
+        self.assertIn("移除同网", output)
+
     def test_details_show_evidence_without_altering_verdict(self):
         args = (BASE, SWAP, "--intent", EXAMPLES / "swap-intent.json", "--json", self.data)
         compact = self.cli(*args, status=1)

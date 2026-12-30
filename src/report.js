@@ -79,6 +79,22 @@ const selectCase = index => {
       block.append($("p", key + " 不符，预期 " + m.expected + "，实际 " + m.actual));
     }
   }
+  const tracked = report.watch, watchBlock = byId("watch");
+  watchBlock.hidden = !tracked;
+  if (tracked) {
+    watchBlock.replaceChildren($("summary", "接口追踪　" + tracked.before_ref + " → " +
+      (tracked.after_ref || "已移除") + "　" + tracked.rows.length + " 个引脚有同网变化" +
+      (tracked.identity_changed ? "　身份待核" : "")));
+    for (const row of tracked.rows) {
+      const before = row.before || "（空网或无此脚）";
+      const after = row.after || "（空网或无此脚）";
+      const line = $("p", tracked.before_ref + "." + row.pin + "　" + before + " → " + after +
+        "　减少 " + row.lost + "，新增 " + row.gained);
+      if (row.removed.length) line.append($("br"), $("span", "移除同网　" + row.removed.join("、")));
+      if (row.added.length) line.append($("br"), $("span", "新增同网　" + row.added.join("、")));
+      watchBlock.append(line);
+    }
+  }
   reset();
 };
 function reset(group="all", keep=false) {

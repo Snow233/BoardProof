@@ -30,6 +30,7 @@ def _arguments(argv):
     parser.add_argument("--after-pcb", help="新版 PCB 名称或 UUID")
     parser.add_argument("--demo", action="store_true", help="依次审查换型、错接和改名三个案例")
     parser.add_argument("--intent", type=Path, help="核对改版意图清单，发现不符时退出码为 1")
+    parser.add_argument("--watch", metavar="REF", help="追踪一个器件的同网端点变化")
     parser.add_argument("--details", action="store_true", help="逐条显示变更、旧新版行号及清单差异")
     parser.add_argument("--strict", action="store_true", help="有待核对的变更时退出码为 1")
     parser.add_argument("--html", type=Path, help="输出离线 HTML 报告")
@@ -37,7 +38,7 @@ def _arguments(argv):
     args = parser.parse_args(argv)
     if args.demo:
         if any(v is not None for v in (args.before, args.after, args.before_pcb,
-                                        args.after_pcb, args.intent)):
+                                        args.after_pcb, args.intent, args.watch)):
             parser.error("--demo 不能与工程路径、选板参数或 --intent 合用")
     elif not (args.before and args.after):
         parser.error("请同时提供旧版和新版路径，或使用 --demo")
@@ -58,9 +59,18 @@ def _cases(args):
     case = _case(title, before, after)
     if args.intent:
         from src.intent import check_intent
+        plan = args.intent
+        if args.intent.suffix.lower() == ".csv":
+            from src.plan_csv import compile_plan
+
+            plan = compile_plan(before, args.intent)
 
         result = case["result"]
-        result["intent"] = check_intent(result, args.intent)
+        result["intent"] = check_intent(result, plan)
+    if args.watch:
+        from src.watch import watch
+
+        case["result"]["watch"] = watch(before, after, args.watch)
     return [case]
 
 
@@ -78,8 +88,10 @@ def _prior_report(path, kind):
         return False
     items = data if isinstance(data, list) else [data]
     keys = {"version", "before", "after", "matched", "matched_by_id", "lost", "gained",
-            "changed_pins", "review", "info", "verdict", "issues"}
-    return bool(items) and all(isinstance(r, dict) and r.keys() - {"intent"} == keys
+            "changed_pins", "review", "info", "verdict", "issues", "watch"}
+    allowed = (keys, keys - {"watch"})
+    return bool(items) and all(isinstance(r, dict) and any(r.keys() - {"intent"} == item
+                                                           for item in allowed)
                                for r in items)
 
 
@@ -188,6 +200,27 @@ def _summary(case):
         print(f"{verdict} · 已匹配 {plan['matched']}/{plan['expected']}，"
               f"计划外 {len(plan['unexpected'])}，未执行 {len(plan['missing'])}，"
               f"不符字段 {len(plan['mismatches'])}")
+    if "watch" in r:
+        tracked = r["watch"]
+        changed = len(tracked["rows"])
+        identity = "，身份待核" if tracked["identity_changed"] else ""
+        print(f"接口追踪 {tracked['before_ref']} → {tracked['after_ref'] or '已移除'} · "
+              f"{changed} 个引脚有同网变化{identity}")
+
+
+def _watch_details(report):
+    tracked = report.get("watch")
+    if not tracked:
+        return
+    for row in tracked["rows"]:
+        before = row["before"] if row["before"] else "（空网或无此脚）"
+        after = row["after"] if row["after"] else "（空网或无此脚）"
+        print(f"  [接口] {tracked['before_ref']}.{row['pin']}  {before} → {after}  "
+              f"同网端点减少 {row['lost']}，新增 {row['gained']}")
+        if row["removed"]:
+            print("    移除同网 " + "、".join(row["removed"]))
+        if row["added"]:
+            print("    新增同网 " + "、".join(row["added"]))
 
 
 def main(argv=None):
@@ -204,6 +237,7 @@ def main(argv=None):
         result = case["result"]
         if args.details:
             _details(result)
+            _watch_details(result)
         if args.strict and result["verdict"] == "review":
             failed = True
         if args.intent and not result["intent"]["ok"]:

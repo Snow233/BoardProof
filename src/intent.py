@@ -32,8 +32,11 @@ def _unique(pairs):
 
 def _read(path):
     try:
-        data = Path(path).read_text(encoding="utf-8-sig")
-        plan = json.loads(data, object_pairs_hook=_unique)
+        if isinstance(path, dict):
+            plan = path
+        else:
+            data = Path(path).read_text(encoding="utf-8-sig")
+            plan = json.loads(data, object_pairs_hook=_unique)
     except (OSError, ValueError, TypeError, RecursionError) as exc:
         raise ValueError(f"变更清单读取失败，{exc}") from exc
     if not isinstance(plan, dict) or plan.keys() not in (_HEADER, _HEADER.union(_DIGESTS)):
