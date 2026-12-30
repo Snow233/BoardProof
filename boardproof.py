@@ -282,7 +282,7 @@ def _summary(case):
     if "lint" in r and "verdict" not in r:
         lint = r["lint"]
         counts = lint.get("counts", {})
-        print(f"{case['title']} · 静态检查 · {counts.get('error', 0)} 个错误，"
+        print(f"{_display(case['title'])} · {counts.get('error', 0)} 个错误，"
               f"{counts.get('warning', 0)} 个警告，{counts.get('info', 0)} 个提示")
         return
     print(f"{case['title']} · {VERDICTS[r['verdict']]} · 引脚变化 {r['changed_pins']}，"
@@ -307,11 +307,6 @@ def _summary(case):
         bom = r["bom"]
         print(f"BOM 影响 · {len(bom['changes'])} 件替换，{len(bom['added'])} 件新增，"
               f"{len(bom['removed'])} 件移除，{len(bom['group_deltas'])} 个物料组数量变化")
-    if "lint" in r:
-        lint = r["lint"]
-        counts = lint.get("counts", {})
-        print(f"静态检查 · {counts.get('error', 0)} 个错误，"
-              f"{counts.get('warning', 0)} 个警告，{counts.get('info', 0)} 个提示")
 
 
 def _lint_details(report):
@@ -324,13 +319,12 @@ def _lint_details(report):
         endpoint = item.get("ref", "")
         if item.get("pin"):
             endpoint = endpoint_label(endpoint, item["pin"])
-        net = f" 网络 {item['net']}" if item.get("net") else ""
         source = item.get("source") or {}
         evidence = ""
         if source.get("file") and source.get("lines"):
-            evidence = f"    {source['file']}#{','.join(map(str, source['lines']))}"
-        print(f"  [{severity}] {item.get('rule', '')} {endpoint}{net} · "
-              f"{item.get('message', '')}{evidence}")
+            evidence = f"    {_display(source['file'])}#{','.join(map(str, source['lines']))}"
+        print(f"  [{severity}] {item['rule']} {_display(endpoint)} · "
+              f"{_display(item['message'])}{evidence}")
 
 
 def _bom_details(report):
@@ -414,10 +408,8 @@ def main(argv=None):
             failed = True
         if args.intent and not result["intent"]["ok"]:
             failed = True
-        if args.lint_strict and result.get("lint"):
-            counts = result["lint"].get("counts", {})
-            if counts.get("error", 0) or counts.get("warning", 0):
-                failed = True
+        if args.lint_strict and not result["lint"]["ok"]:
+            failed = True
     for path in (args.html, args.json, args.sarif, args.markdown):
         if path:
             print(f"已写入 {path}")

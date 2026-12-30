@@ -105,6 +105,30 @@ class CliTests(unittest.TestCase):
         self.assertIn("静态检查", self.markdown.read_text(encoding="utf-8"))
         self.assertIn("singleton-net", self.markdown.read_text(encoding="utf-8"))
 
+    def test_network_level_diagnostics_retain_pcb_evidence_and_strict_status(self):
+        lines = (BASE / "pcb" / "Main.epcb2").read_text(encoding="utf-8").splitlines(True)
+        pcb = self.work / "Main.epcb2"
+        for net, rule, status in [("NC", "shared-nc-net", 1), ("LOCAL", "local-net", 0)]:
+            with self.subTest(net=net):
+                modified = lines.copy()
+                modified[74] = lines[74].replace("+3V3", net)
+                modified[75] = lines[75].replace("GND", net)
+                pcb.write_text("".join(modified), encoding="utf-8")
+                out = self.cli(pcb, "--lint", "--lint-strict", "--details", "--json", self.data,
+                               "--markdown", self.markdown, "--sarif", self.sarif, status=status)
+                self.assertEqual(out.count("静态检查"), 1)
+                self.assertIn("C1.1、C1.2", out)
+                self.assertIn("Main.epcb2#75,76", out)
+                lint = self.result()["lint"]
+                self.assertEqual(lint["ok"], status == 0)
+                self.assertEqual(lint["findings"][0]["rule"], "boardproof/lint/" + rule)
+                md = self.markdown.read_text(encoding="utf-8")
+                self.assertIn("| 结论 | 需处理 |" if status else "| 结论 | 通过 |", md)
+                self.assertIn("Main.epcb2#75,76", md)
+                item, = json.loads(self.sarif.read_text(encoding="utf-8"))["runs"][0]["results"]
+                self.assertEqual(item["properties"]["lines"], [75, 76])
+                self.assertEqual(item["properties"]["endpoints"], lint["findings"][0]["endpoints"])
+
     def test_lint_requires_single_board_and_protects_html(self):
         self.cli("--lint", "--html", self.html, status=2)
         self.cli(BASE, SWAP, "--lint", status=2)

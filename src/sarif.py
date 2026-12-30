@@ -35,21 +35,6 @@ def _location(issue: dict[str, Any], field: str) -> dict[str, Any] | None:
     }
 
 
-def _lint_location(finding: dict[str, Any]) -> dict[str, Any] | None:
-    source = finding.get("source")
-    if not isinstance(source, dict) or not source.get("file") or not source.get("lines"):
-        return None
-    line = source["lines"][0]
-    if type(line) is not int or line < 1:
-        return None
-    return {
-        "physicalLocation": {
-            "artifactLocation": {"uri": str(source["file"])},
-            "region": {"startLine": line},
-        }
-    }
-
-
 def render(cases: list[dict[str, Any]]) -> str:
     """Return a deterministic SARIF document containing every review issue."""
     if not cases:
@@ -95,7 +80,7 @@ def render(cases: list[dict[str, Any]]) -> str:
             rules.setdefault(rule_id, {
                 "id": rule_id,
                 "name": rule_id.rsplit("/", 1)[-1],
-                "shortDescription": {"text": message},
+                "shortDescription": {"text": rule_id.rsplit("/", 1)[-1]},
                 "helpUri": _URI,
             })
             severity = finding.get("severity")
@@ -116,9 +101,12 @@ def render(cases: list[dict[str, Any]]) -> str:
                     "net": finding.get("net", ""),
                 },
             }
-            location = _lint_location(finding)
+            if "endpoints" in finding:
+                result["properties"]["endpoints"] = finding["endpoints"]
+            location = _location(finding, "source")
             if location:
                 result["locations"] = [location]
+                result["properties"]["lines"] = finding["source"]["lines"]
             results.append(result)
     document = {
         "$schema": _SCHEMA,

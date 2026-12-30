@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from .review import endpoint_label
+
 
 def _cell(value: Any) -> str:
     """Escape text for a Markdown table cell without changing its meaning."""
@@ -63,7 +65,7 @@ def _summary_rows(result: dict[str, Any]) -> list[tuple[str, Any]]:
         counts = lint.get("counts", {})
         errors = counts.get("error", 0)
         warnings = counts.get("warning", 0)
-        status = "需处理" if errors or warnings else "通过"
+        status = "通过" if lint["ok"] else "需处理"
         return [
             ("板名", board.get("name", "")),
             ("格式", board.get("format", "")),
@@ -119,12 +121,13 @@ def render(cases: list[dict[str, Any]]) -> str:
         lint = result.get("lint")
         lint_findings = lint.get("findings", []) if isinstance(lint, dict) else []
         if not issues and not lint_findings:
-            lines.extend(["没有发现逐条变更。", ""])
+            lines.extend(["未发现静态检查问题。" if lint else "没有发现逐条变更。", ""])
             continue
+        subject = "说明" if lint else "变更"
         lines.extend([
             "### 逐条发现",
             "",
-            "| 级别 | 类型 | 位号 / 引脚 | 变更 | 证据 |",
+            f"| 级别 | 类型 | 位号 / 引脚 | {subject} | 证据 |",
             "| --- | --- | --- | --- | --- |",
         ])
         levels = {"change": "变更", "review": "待核", "info": "提示",
@@ -146,7 +149,9 @@ def render(cases: list[dict[str, Any]]) -> str:
                 severity = levels.get(finding.get("severity"), finding.get("severity", ""))
                 ref = finding.get("ref", "")
                 pin = finding.get("pin", "")
-                endpoint = f"{ref}.{pin}" if ref and pin else ref
+                endpoint = endpoint_label(ref, pin) if ref and pin else ref
+                if finding.get("endpoints"):
+                    endpoint = "、".join(endpoint_label(p["ref"], p["pin"]) for p in finding["endpoints"])
                 lines.append("| " + " | ".join((
                     _cell(severity),
                     _cell(finding.get("rule", "")),

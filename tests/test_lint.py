@@ -38,7 +38,7 @@ class LintTests(unittest.TestCase):
         self.assertEqual((item["severity"], item["ref"], item["pin"], item["net"]),
                          ("warning", "C1", "1", ""))
         self.assertEqual(item["source"], {"file": "Main.epcb2", "lines": [75]})
-        self.assertTrue(report["ok"])
+        self.assertFalse(report["ok"])
 
     def test_documented_no_connect_can_be_ignored(self):
         custom = board(part("J1", {"1": "", "2": "NC"}, "j"))
@@ -61,6 +61,29 @@ class LintTests(unittest.TestCase):
         item = next(item for item in findings(custom) if item["rule"].endswith("local-net"))
         self.assertEqual(item["severity"], "info")
         self.assertEqual(item["pins"], ["1", "2"])
+        self.assertTrue(scan(custom)["ok"])
+
+    def test_only_shared_exact_nc_names_warn_even_if_empty_pins_are_ignored(self):
+        for name in ["NC", "N.C.", "NO_CONNECT", "no connect"]:
+            with self.subTest(name=name):
+                custom = board(part("U2", {"1": name, "2": "nc"}),
+                               part("U1", {"2": name, "3": ""}))
+                result = scan(custom, ignore_unconnected=[("U1", "3"), ("U2", "1")])
+                self.assertFalse(result["ok"])
+                item, = result["findings"]
+                self.assertEqual(item["rule"], "boardproof/lint/shared-nc-net")
+                self.assertEqual(item["endpoints"], [{"ref": "U1", "pin": "2"},
+                                                     {"ref": "U2", "pin": "1"}])
+                self.assertEqual(item["component_count"], 2)
+                self.assertNotIn("source", item)
+
+    def test_network_finding_retains_all_pad_lines(self):
+        for name in ["NC", "LOCAL"]:
+            custom = board(part("U1", {"1": name, "2": name}))
+            custom["trace"] = {"file": "Main.epcb2", "lines": {"U1": {"1": [9, 24], "2": [10]}}}
+            item, = findings(custom)
+            self.assertEqual(item["source"], {"file": "Main.epcb2", "lines": [9, 10, 24]})
+            self.assertEqual(item["pins"], ["1", "2"])
 
     def test_missing_and_duplicate_declarations_are_reported(self):
         custom = board(
@@ -95,7 +118,7 @@ class LintTests(unittest.TestCase):
         self.assertEqual(first, scan(custom))
         encoded = json.dumps(first, ensure_ascii=False, allow_nan=False)
         self.assertIn("SINGLE", encoded)
-        self.assertIs(lint_board(custom)["ok"], True)
+        self.assertFalse(lint_board(custom)["ok"])
 
     def test_non_board_is_rejected(self):
         with self.assertRaises(TypeError):

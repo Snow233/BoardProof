@@ -6,7 +6,7 @@ to manufacturing.  It deliberately works from the normalized loader output,
 while accepting a small amount of malformed in-memory data so callers can
 report duplicate and missing declarations instead of crashing.
 
-    The checks are conservative.  An empty network is reported as a warning
+The checks are conservative.  An empty network is reported as a warning
 finding because an intentionally unconnected pin is common.  Named singleton
 networks are warnings with a note that test points and connector stubs may be
 valid.  Neither rule is presented as a definitive electrical error.
@@ -16,6 +16,8 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from typing import Any
+
+from .review import endpoint_label
 
 
 _RULE_PREFIX = "boardproof/lint/"
@@ -105,6 +107,32 @@ def _is_no_connect(name: str) -> bool:
     return normalized in _NO_CONNECT
 
 
+def _network_finding(board, net, rows, *, shared_nc):
+    """Keep one finding per net and include every pad row, even on one part."""
+    ref = rows[0][0]
+    endpoints = [dict(ref=r, pin=p) for r, p in rows]
+    references = {r for r, _ in rows}
+    locations = [_source(board, r, p) for r, p in rows]
+    lines = sorted({n for source in locations if source for n in source["lines"]})
+    preview = "、".join(endpoint_label(r, p) for r, p in rows[:6])
+    if len(rows) > 6:
+        preview += f" 等 {len(rows)} 脚"
+    if shared_nc:
+        message = f"多个引脚共用名为 {net} 的网络（{preview}），请核实是否误并网"
+    else:
+        message = f"网络 {net} 的端点都在同一器件上（{preview}），请核实局部连接"
+    finding = _finding(
+        board, severity="warning" if shared_nc else "info",
+        rule="shared-nc-net" if shared_nc else "local-net", ref=ref,
+        net=net, message=message, endpoints=endpoints,
+        endpoint_count=len(rows), component_count=len(references))
+    if len(references) == 1:
+        finding["pins"] = [p for _, p in rows]
+    if lines:
+        finding["source"] = {"file": str(board["trace"]["file"]), "lines": lines}
+    return finding
+
+
 def _sort_key(item: Mapping[str, Any]) -> tuple[Any, ...]:
     return (_SEVERITY_ORDER.get(str(item.get("severity")), 99),
             str(item.get("rule", "")), str(item.get("ref", "")),
@@ -187,30 +215,36 @@ def findings(board: Mapping[str, Any], *, ignore_unconnected: Sequence[tuple[str
 
     for net in sorted(endpoints):
         rows = sorted(endpoints[net])
-        refs = sorted({ref for ref, _pin in rows})
-        if len(rows) == 1 and not _is_no_connect(net):
+        if _is_no_connect(net):
+            if len(rows) > 1:
+                issues.append(_network_finding(board, net, rows, shared_nc=True))
+        elif len(rows) == 1:
             ref, pin = rows[0]
             issues.append(_finding(
                 board, severity="warning", rule="singleton-net", ref=ref, pin=pin, net=net,
                 message=f"网络 {net} 只有一个端点，可能是悬空或遗漏连接",
                 endpoint_count=1, component_count=1,
                 possible_testpoint_or_connector=True))
-        elif len(refs) == 1 and len(rows) > 1 and not _is_no_connect(net):
-            ref = refs[0]
-            issues.append(_finding(
-                board, severity="info", rule="local-net", ref=ref, net=net,
-                message=f"网络 {net} 的 {len(rows)} 个端点都在 {ref} 上，可能是器件内部短接或局部网络",
-                endpoint_count=len(rows), component_count=1,
-                pins=[pin for _ref, pin in rows]))
+        elif rows[0][0] == rows[-1][0]:
+            issues.append(_network_finding(board, net, rows, shared_nc=False))
 
     issues.sort(key=_sort_key)
     return issues
 
 
+def summary(items):
+    """Expose the same gate in JSON, human-readable reports and strict mode."""
+    counts = Counter(item["severity"] for item in items)
+    return {
+        "counts": {"error": counts["error"], "warning": counts["warning"],
+                   "info": counts["info"], "total": len(items)},
+        "ok": not (counts["error"] or counts["warning"]),
+    }
+
+
 def scan(board: Mapping[str, Any], *, ignore_unconnected: Sequence[tuple[str, str]] = ()) -> dict[str, Any]:
     """Return a JSON-ready static-lint report for one board."""
     items = findings(board, ignore_unconnected=ignore_unconnected)
-    counts = Counter(item["severity"] for item in items)
     return {
         "version": 1,
         "board": {
@@ -219,9 +253,7 @@ def scan(board: Mapping[str, Any], *, ignore_unconnected: Sequence[tuple[str, st
             "parts": len(_parts(board)),
         },
         "findings": items,
-        "counts": {"error": counts["error"], "warning": counts["warning"],
-                   "info": counts["info"], "total": len(items)},
-        "ok": counts["error"] == 0,
+        **summary(items),
     }
 
 
