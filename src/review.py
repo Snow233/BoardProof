@@ -20,10 +20,13 @@ PIN_KINDS = {"reroute", "detach", "attach", "swap", "pin_added", "pin_removed"}
 INFO = {"net_rename", "ref_rename"}
 
 
-def _align(left, right):
+def _align(left, right, *, by_ref=False):
     """Match persistent IDs globally before using designators as a fallback."""
     old = {p["ref"]: p for p in left["parts"]}
     new = {p["ref"]: p for p in right["parts"]}
+    if by_ref:
+        # Schematic IDs and PCB IDs belong to independent namespaces.
+        return old, new, {r: r for r in old if r in new}, 0
     by_id = {p["uid"]: ref for ref, p in new.items() if p["uid"]}
     mapping = {r: by_id[p["uid"]] for r, p in old.items() if p["uid"] in by_id}
     via_id = len(mapping)
@@ -117,8 +120,12 @@ def _field_sources(left, right, kind, refs):
     return sources
 
 
-def compare(left, right):
-    old, new, match, via_id = _align(left, right)
+def compare(left, right, *, sync=False):
+    """Compare revisions, or check exact schematic-to-PCB pin declarations."""
+    if sync and (left["format"] not in ("jlceda", "json")
+                 or right["format"] not in ("eprj3", "epcb2", "json")):
+        raise ValueError("--sync 左侧须为原理图或规范化网表，右侧须为 PCB 工程、.epcb2 或规范化网表")
+    old, new, match, via_id = _align(left, right, by_ref=sync)
     old_idx = {r: i for i, r in enumerate(sorted(old))}
     new_idx = {b: old_idx[a] for a, b in match.items()}
     for r in sorted(new.keys() - new_idx.keys()):
@@ -128,7 +135,8 @@ def compare(left, right):
     a, an = _index(old, old_idx)
     b, bn = _index(new, new_idx)
     pairs = Counter((net, b[k]) for k, net in a.items() if net and b.get(k))
-    alias = _aliases(an, bn, pairs)
+    # A label changed only on the PCB is still a synchronization discrepancy.
+    alias = {} if sync else _aliases(an, bn, pairs)
     common = sum(comb(n, 2) for n in pairs.values())
     lost = sum(comb(len(ps), 2) for ps in an.values()) - common
     gained = sum(comb(len(ps), 2) for ps in bn.values()) - common
@@ -140,7 +148,16 @@ def compare(left, right):
         severity = "info" if kind in INFO else "change" if kind in PIN_KINDS else "review"
         if ref and not pin:
             more.update(_field_sources(left, right, kind, more))
-        issues.append(dict(kind=kind, label=LABELS[kind], severity=severity, ref=ref,
+        label = LABELS[kind]
+        if sync:
+            label = {"part_added": "仅 PCB 有此器件", "part_removed": "PCB 缺件",
+                     "pin_added": "仅 PCB 有此脚", "pin_removed": "PCB 缺脚",
+                     "reroute": "网名不一致", "detach": "PCB 为空网",
+                     "attach": "原理图为空网"}.get(kind, label)
+            if kind in ("part_added", "part_removed"):
+                part = new[ref] if kind == "part_added" else old[ref]
+                more["unmatched_pins"] = dict(sorted(part["pins"].items()))
+        issues.append(dict(kind=kind, label=label, severity=severity, ref=ref,
                            pin=pin, before=before, after=after, **more))
 
     for name, (renamed, count, exact) in alias.items():
@@ -156,13 +173,14 @@ def compare(left, right):
             continue
         ref = q["ref"]
         refs = dict(before_ref=p["ref"], after_ref=ref)
-        if p["ref"] != ref:
-            record("ref_rename", ref, before=p["ref"], after=ref, **refs)
-        if p["uid"] and q["uid"] and p["uid"] != q["uid"]:
-            record("identity", ref, before=p["uid"], after=q["uid"], **refs)
-        for key in ("device", "footprint", "value"):
-            if p[key] != q[key]:
-                record(key, ref, before=p[key], after=q[key], **refs)
+        if not sync:
+            if p["ref"] != ref:
+                record("ref_rename", ref, before=p["ref"], after=ref, **refs)
+            if p["uid"] and q["uid"] and p["uid"] != q["uid"]:
+                record("identity", ref, before=p["uid"], after=q["uid"], **refs)
+            for key in ("device", "footprint", "value"):
+                if p[key] != q[key]:
+                    record(key, ref, before=p[key], after=q[key], **refs)
         # A reciprocal move is only called a swap if each direction is unique.
         transitions = defaultdict(list)
         changed = []
@@ -198,7 +216,7 @@ def compare(left, right):
     issues.sort(key=lambda v: (("change", "review", "info").index(v["severity"]),
                                v["ref"], v["pin"], v["kind"], v["before"] or ""))
     counts = Counter(v["severity"] for v in issues)
-    return {
+    result = {
         "version": 1, "before": _summary(left, a, an), "after": _summary(right, b, bn),
         "matched": len(match), "matched_by_id": via_id, "lost": lost, "gained": gained,
         "changed_pins": counts["change"], "review": counts["review"], "info": counts["info"],
@@ -206,3 +224,9 @@ def compare(left, right):
                    else "renamed" if counts["info"] else "unchanged",
         "issues": issues,
     }
+    if sync:
+        same = sum(net == b.get(k) for k, net in a.items())
+        both = sum(k in b for k in a)
+        result["sync"] = {"ok": not issues, "same": same, "different": both - same,
+                          "only_schematic": len(a) - both, "only_pcb": len(b) - both}
+    return result

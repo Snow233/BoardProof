@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from .review import endpoint_label
 
 _SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
 _URI = "https://github.com/Snow233/BoardProof"
@@ -14,7 +15,7 @@ def _message(case: dict[str, Any], issue: dict[str, Any]) -> str:
     after = issue.get("after", "")
     ref = issue.get("ref", "")
     pin = issue.get("pin", "")
-    endpoint = f"{ref}.{pin}" if ref and pin else ref
+    endpoint = endpoint_label(ref, pin) if ref and pin else ref
     transition = f" {before!r} → {after!r}" if before != after else ""
     where = f" {endpoint}" if endpoint else ""
     return f"{case.get('title', 'BoardProof')}{where} {issue.get('label', issue.get('kind', 'change'))}{transition}".strip()
@@ -72,6 +73,10 @@ def render(cases: list[dict[str, Any]]) -> str:
             }
             if locations:
                 result["locations"] = locations
+            if "sync" in report:
+                result["properties"]["mode"] = "schematic-to-pcb"
+            if "unmatched_pins" in issue:
+                result["properties"]["unmatched_pins"] = issue["unmatched_pins"]
             results.append(result)
         lint = report.get("lint")
         for finding in lint.get("findings", []) if isinstance(lint, dict) else []:
@@ -87,7 +92,7 @@ def render(cases: list[dict[str, Any]]) -> str:
             level = "error" if severity == "error" else "warning" if severity == "warning" else "note"
             ref = finding.get("ref", "")
             pin = finding.get("pin", "")
-            endpoint = f"{ref}.{pin}" if ref and pin else ref
+            endpoint = endpoint_label(ref, pin) if ref and pin else ref
             where = f" {endpoint}" if endpoint else ""
             result = {
                 "ruleId": rule_id,

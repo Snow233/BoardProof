@@ -40,3 +40,7 @@ python3 examples/generate.py
 ## 独立案例 · 探头备用脚
 
 [spare.json](spare.json) 和 [spare-wired.json](spare-wired.json) 是两份原创的规范化网表，展示另一个四器件小板。J1.4 按[线束清单](spare-nc.csv)应当留空。第二版仅把这一脚接入 +3V3，因而与 J1.1、U1.3、R1.1 和 C1.1 新增四对同网关系。这两份网表独立于上面的文件夹工程生成器。见[三步复查](../docs/lint.md#备用脚反复报警怎么办)。
+
+## 原理图网表与 PCB 是否一致
+
+[schematic.net](schematic.net) 是按上表手写的精简 JLCEDA 格式示例，使用独立的原理图器件 ID。它未从编辑器或任一候选 PCB 导出。对照 `base` 应有 37 脚一致，对照 `broken` 应有 35 脚一致、2 脚不同。见[复现命令和真实导出验证](../docs/sync.md)。

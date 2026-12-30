@@ -114,7 +114,7 @@ def _component_rows(old_members, new_members, edges):
         yield before, after
 
 
-def summarize_impact(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
+def summarize_impact(before: dict[str, Any], after: dict[str, Any], *, by_ref=False) -> dict[str, Any]:
     """Return a bounded whole-board network impact summary.
 
     Rows contain ``before_nets`` and ``after_nets`` arrays because a single
@@ -124,7 +124,7 @@ def summarize_impact(before: dict[str, Any], after: dict[str, Any]) -> dict[str,
     is therefore reported as ``modified`` instead of being mistaken for a
     completely unrelated removal and addition.
     """
-    old_parts, new_parts, matching, _via_id = _align(before, after)
+    old_parts, new_parts, matching, _via_id = _align(before, after, by_ref=by_ref)
     old_members: dict[str, set[tuple[str, str]]] = defaultdict(set)
     new_members: dict[str, set[tuple[str, str]]] = defaultdict(set)
     new_net_by_endpoint: dict[tuple[str, str], str] = {}

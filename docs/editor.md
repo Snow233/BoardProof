@@ -19,6 +19,8 @@ EDA="/Applications/嘉立创EDA(专业版).app/Contents/MacOS/LCEDA-Pro"
 python3 -B tools/verify_reference_editor.py "$SAMPLE" --eda "$EDA"
 ```
 
+加上 `--with-schematic` 可独立导出原理图网表，额外核对原版及改动版的逐脚声明。见[原理图与 PCB 核对](sync.md)。
+
 此脚本仅用于上述可信官方示例。它拒绝带符号链接的工程，在临时目录建立两份副本及对照快照。第二份将 C1.1 从 GND 改为空网，将 R2.2 从 VCC 改接 GND。脚本仅用离线无窗口会话打开副本，避免客户端的双向文件同步影响原件。结束时关闭本次成功创建的会话，检查原工程文件清单和内容摘要未变。客户端自身可能保留后台服务。
 
 | 磁盘工程 | 编辑器读数 | 实测引脚数 | 实测差异 |

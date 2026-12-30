@@ -24,7 +24,7 @@ def run(executable, *args):
     return result
 
 
-def export(executable, index, destination):
+def export(executable, index, destination, schematic=None):
     response = run(executable, "open", "--path", index, "--mode", "offline", "--headless")
     data = response["value"]
     session = str(data["sessionId"])
@@ -35,6 +35,10 @@ def export(executable, index, destination):
         script = Path(__file__).with_name("editor_pins.js").resolve()
         rows = run(executable, "invoke", "--session", session, "--code-file", script)
         destination.write_text(json.dumps(rows, ensure_ascii=True), encoding="utf-8")
+        if schematic:
+            script = Path(__file__).with_name("editor_schematic.js").resolve()
+            netlist = run(executable, "invoke", "--session", session, "--code-file", script)
+            schematic.write_text(json.dumps(netlist, ensure_ascii=True), encoding="utf-8")
     finally:
         run(executable, "session", "close", "--session", session)
 
@@ -50,7 +54,7 @@ def modify(pcb):
     pcb.write_bytes("\n".join(lines).encode("utf-8"))
 
 
-def exercise(executable, root, temp):
+def exercise(executable, root, temp, with_schematic=False):
     require(pin_map(load(root)) == PINS, "请指定官方 eprj3-example 示例目录")
     require(not any(p.is_symlink() for p in root.rglob("*")), "测试工程不能含符号链接")
     projects, exports = [], []
@@ -65,7 +69,17 @@ def exercise(executable, root, temp):
         snapshot = temp / f"snapshot-{n}"
         shutil.copytree(copy, snapshot)
         out = temp / f"pins-{n}.json"
-        export(executable, index, out)
+        schematic = temp / f"schematic-{n}.json" if with_schematic else None
+        export(executable, index, out, schematic)
+        if schematic:
+            sch = load(schematic)
+            require(pin_map(sch) == PINS, "原理图网表与官方示例的已知端点不符")
+            report = compare(sch, load(snapshot), sync=True)
+            expected = [("C1", "1", "GND", ""), ("R2", "2", "VCC", "GND")] if n else []
+            actual = [(i["ref"], i["pin"], i["before"], i["after"]) for i in report["issues"]]
+            require(expected == actual and report["sync"]["ok"] == (n == 0)
+                    and report["sync"]["same"] == 24 - len(expected), "原理图与 PCB 核对结果不符")
+            print(f"PASS  原理图 × 工程 {n}  24 脚，差异 {len(expected)} 脚")
         projects.append(snapshot)
         exports.append(out)
     delta = compare(*map(load, projects))
@@ -85,6 +99,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path, help="官方 eprj3-example 目录")
     parser.add_argument("--eda", required=True, type=Path, help="桌面客户端 CLI 可执行文件路径")
+    parser.add_argument("--with-schematic", action="store_true", help="同时从编辑器导出原理图网表，逐脚核对 PCB")
     args = parser.parse_args()
     try:
         root = args.project.resolve(strict=True)
@@ -93,7 +108,7 @@ def main():
         old = fingerprint(root)
         try:
             with tempfile.TemporaryDirectory(prefix="boardproof-eda-") as temp:
-                exercise(executable, root, Path(temp))
+                exercise(executable, root, Path(temp), args.with_schematic)
         finally:
             require(old == fingerprint(root), "原始样例文件已改变")
     except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError) as error:

@@ -26,6 +26,7 @@ const keyOf = i => endpoint(i.ref, i.pin) || "NET";
 const labelOf = i => i.kind === "part_removed" ? "已移除" : i.kind === "part_added" ? "已新增" : "";
 function valueOf(i, side) {
   if (labelOf(i) && !i[side + "_ref"]) return "无此器件";
+  if (i.unmatched_pins) return Object.keys(i.unmatched_pins).length + " 个单侧引脚";
   if (i[side] === "" && !i.pin) return "未填写";
   return diff(i[side]);
 }
@@ -47,6 +48,9 @@ const advice = {
   part_added:"请核对新增器件的引脚归属、物料清单及封装。"
 };
 let current, report, lint, entries, selected, side, filter, focusRef, visible, shown;
+const sideTitle = version => report.sync
+  ? version === "before" ? "原理图" : "PCB"
+  : version === "before" ? "改版前" : "改版后";
 const ruleLabels = new Map([
   ["unassigned-pin", "空网引脚"], ["singleton-net", "单端网络"],
   ["local-net", "局部网络"], ["shared-nc-net", "共用 NC 网络"],
@@ -87,7 +91,15 @@ const selectCase = index => {
   entries = lint ? lintEntries() : report.issues;
   document.body.classList.toggle("lint", Boolean(lint));
   byId("title").textContent = current.title;
+  byId("revisionHelp").hidden = !!report.sync;
+  byId("syncHelp").hidden = !report.sync;
+  for (const id of ["intent","watch","impact","bom"]) byId(id).hidden = true;
   if (lint) return initLint();
+  document.title = "BoardProof · " + current.title;
+  document.querySelector(".brand small").textContent = report.sync ? "原理图与 PCB 核对" : "板级改版审查";
+  byId("query").placeholder = "搜索位号、网络或型号";
+  byId("query").setAttribute("aria-label","搜索变更");
+  for (const s of ["before","after"]) byId(s).textContent = sideTitle(s);
   const a = report.before, b = report.after;
   const count = k => a[k] === b[k] ? b[k] : a[k] + " → " + b[k];
   byId("context").textContent = count("parts") + " 个器件 · " + count("pins") + " 个引脚 · " +
@@ -96,6 +108,13 @@ const selectCase = index => {
   byId("verdict").textContent = {review:"待核对 " + (report.changed_pins + report.review) + " 项",
     renamed:"仅改名 · 同网关系未变", unchanged:"未发现差异"}[report.verdict];
   byId("verdict").className = report.verdict === "review" ? "warn" : "";
+  if (report.sync) {
+    const s = report.sync;
+    byId("context").textContent = "位号匹配 " + report.matched + " 件 · 一致 " + s.same +
+      " 脚 · 网络不同 " + s.different + " 脚 · 仅原理图 " + s.only_schematic +
+      " 脚 · 仅 PCB " + s.only_pcb + " 脚 · 未核对物料与实际布线";
+    byId("verdict").textContent = s.ok ? "引脚网络一致" : "引脚网络不一致";
+  }
   const plan = report.intent, block = byId("intent");
   block.hidden = !plan;
   if (plan) {
@@ -215,7 +234,7 @@ function drawRows() {
   const groups = lint ? [["all","全部",entries.length],["review","待核",lint.counts.error+lint.counts.warning],
     ["info","提示",lint.counts.info], ...(lint.nc ? [["approved","已确认",lint.nc.accepted.length]] : [])]
     : [["all","全部",entries.length],["change","引脚",report.changed_pins],
-    ["review","待核",report.review],["info","改名",report.info]];
+    ["review",report.sync ? "器件" : "待核",report.review],...(report.sync ? [] : [["info","改名",report.info]])];
   byId("filters").replaceChildren(...groups.map(([id,label,n]) =>
     control(label + " " + n, () => reset(id,true), id === filter)));
   byId("count").textContent = visible.length + " / " + entries.length + " 项";
@@ -231,7 +250,7 @@ function drawRows() {
   }
   if (!visible.length) {
     const message = lint ? (entries.length ? "没有匹配的检查记录" : "未发现静态检查问题")
-      : (entries.length ? "没有匹配的变更" : "这两版未检出差异");
+      : (entries.length ? "没有匹配的变更" : report.sync ? "引脚网络一致" : "这两版未检出差异");
     frag.append($("p", message, "empty"));
   }
   if (visible.length > shown) frag.append(control("再显示 100 项", () => {shown += 100; drawRows();}));
@@ -277,7 +296,7 @@ function drawBoard() {
   inventory.open = !!focusRef;
   if (inspected) {
     inventory.querySelector("summary").textContent = [inspected.ref,inspected.device,inspected.value,
-      inspected.footprint,(lint ? "" : side === "after" ? "改版后" : "改版前") + "全部引脚"].filter(Boolean).join(" · ");
+      inspected.footprint,(lint ? "" : sideTitle(side)) + "全部引脚"].filter(Boolean).join(" · ");
     inventory.querySelector("p").textContent = Object.entries(inspected.pins)
       .map(([pin,n])=>endpoint(inspected.ref,pin) + "  " + diff(n)).join("　|　");
   }
@@ -419,7 +438,7 @@ function drawDetail() {
   detail.replaceChildren();
   if (lint) return drawLintDetail(detail,i);
   if (!i) {
-    detail.append($("h2", report.issues.length ? "请选择变更" : "声明的连接和器件信息一致"),
+    detail.append($("h2", report.issues.length ? "请选择变更" : report.sync ? "位号、脚号和网名一致" : "声明的连接和器件信息一致"),
       $("p","点击任意器件，查看对应版本的全部引脚。","advice"));
     return;
   }
@@ -431,7 +450,7 @@ function drawDetail() {
     const old = version === "before", group = old ? i.old : i.new;
     const cell = $("div",null,old ? "side" : "side new");
     const line = $("div",null,"flex spread wrap");
-    let versionLabel = old ? "改版前" : "改版后";
+    let versionLabel = sideTitle(version);
     if (i.kind === "watch" && i[version] !== null) versionLabel += " · " + endpoint(i[version+"_ref"], i.pin);
     line.append($("span",versionLabel,"tiny"),$("b",valueOf(i,version)));
     cell.append(line);
@@ -455,9 +474,14 @@ function drawDetail() {
     columns.append(cell);
   }
   const note = $("p",advice[i.kind],"advice");
+  if (report.sync) {
+    note.textContent = i.pin
+      ? "请对照两侧的脚号和网名，在 EDA 内核实是否漏更新。仅网名有差异时也请核实网络标签和外部引用。"
+      : "请核实位号、转换到 PCB 的设置和所选图纸。只在单侧出现的器件需要逐项确认。";
+  }
   if (i.kind === "watch") {
     note.textContent = i.before === i.after
-      ? "网名相同，同网端点发生变化。请对照两版核实对端引脚。"
+      ? "网名相同，同网端点发生变化。请对照两侧核实对端引脚。"
       : "两侧列出该脚失去和新增的同网端点。请核实引脚定义和外部接口要求。";
   }
   if (i.mate) {

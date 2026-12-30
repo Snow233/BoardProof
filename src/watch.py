@@ -59,14 +59,14 @@ def _peer_delta(index, net, other_net, watched):
     return count, labels
 
 
-def watch(before: dict[str, Any], after: dict[str, Any], ref: str) -> dict[str, Any]:
+def watch(before: dict[str, Any], after: dict[str, Any], ref: str, *, by_ref=False) -> dict[str, Any]:
     """Report electrical changes around the old designator ``ref``.
 
     ``None`` in a row means that the pin was absent from that revision.  An
     empty string means the pin existed and was explicitly left unconnected.
     Unknown old designators raise ``ValueError``.
     """
-    old_parts, new_parts, matching, _via_id = _align(before, after)
+    old_parts, new_parts, matching, _via_id = _align(before, after, by_ref=by_ref)
     if ref not in old_parts:
         raise ValueError(f"找不到变更前元件 {ref}")
 
@@ -77,7 +77,7 @@ def watch(before: dict[str, Any], after: dict[str, Any], ref: str) -> dict[str, 
     # A replacement under the same visible designator deserves an explicit
     # warning even when UID matching moved the original part to another ref.
     same_ref = new_parts.get(ref)
-    old_uid = watched_old.get("uid", "")
+    old_uid = "" if by_ref else watched_old.get("uid", "")
     identity_changed = bool(
         old_uid
         and same_ref

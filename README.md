@@ -57,10 +57,12 @@ python3 -B boardproof.py examples/spare-wired.json --lint --nc examples/spare-nc
 | 无变化对照 | `python3 boardproof.py examples/base examples/base --strict` | 退出 0，没有差异 |
 | 只改名称 | `python3 boardproof.py examples/base examples/rename --strict --details` | 退出 0，8 个网络、1 个位号改名，同网引脚对增减均为 0 |
 | 换脚及换型 | `python3 boardproof.py examples/base examples/swap --strict --details` | 退出 1，U2.1 与 U2.2 对调，另列型号变化和位号变化，同网引脚对减少、新增各 6 |
-| 连接器接口追踪 | `python3 -B boardproof.py examples/base examples/swap --watch J1 --details --markdown build/watch.md --html build/watch.html` | 退出 0，报告列出 J1.3 与 J1.4 的移除、新增端点及两版 PCB 行号，HTML 可切换改版前后板图 |
 | 计划外物料 | `python3 boardproof.py examples/base examples/swap --intent examples/swap-intent.json --details` | 退出 1，2 项匹配，1 项计划外，0 遗漏 |
 | 空网与误接电源 | `python3 boardproof.py examples/base examples/broken --strict --details` | 退出 1，C1.1 失去 +3V3，J1.5 从 ALERT 改接 +3V3，同网引脚对减少 12、新增 9 |
 | 选错板 | `python3 boardproof.py examples/base examples/swap --after-pcb Wrong` | 退出 2，提示可选板名 Main，停止判定 |
+| 连接器接口追踪 | `python3 -B boardproof.py examples/base examples/swap --watch J1 --details --markdown build/watch.md --html build/watch.html` | 退出 0，报告列出 J1.3 与 J1.4 的移除、新增端点及两版 PCB 行号，HTML 可切换改版前后板图 |
+| 原理图与 PCB 一致 | `python3 -B boardproof.py --sync examples/schematic.net examples/base` | 退出 0，11 个位号、37 脚一致 |
+| PCB 漏接与误接 | `python3 -B boardproof.py --sync examples/schematic.net examples/broken --details --html build/sync.html` | 退出 1，35 脚一致，C1.1 为空网，J1.5 接入电源 |
 | 备用脚按约定留空 | `python3 boardproof.py examples/spare.json --lint --nc examples/spare-nc.csv --lint-strict --details` | 退出 0，确认 J1.4 留空，显示线束要求 |
 | 备用脚误接电源 | `python3 boardproof.py examples/spare-wired.json --lint --nc examples/spare-nc.csv --lint-strict --details` | 退出 1，清单第 2 行失效，J1.4 已接入 +3V3 |
 | 多板、冲突记录、空网与缺脚等边界 | `python3 -B -m unittest discover -s tests -v` | 必测全部通过。未放置官方工程或桌面导出时跳过相应可选测试 |
@@ -80,7 +82,8 @@ python3 boardproof.py old/project.eprj3 new/project.eprj3 --before-pcb Main --af
 - 单板可省略两个选板参数。支持工程目录、索引、单个 `.epcb2`、嘉立创原理图 JSON 网表及规范化网表。详见[输入与验证边界](docs/formats.md)。
 - 也支持保留目录结构的 `.zip` 工程包，不会解压到磁盘。详见[ZIP 工程输入](docs/zip.md)。
 - 默认成功生成结果返回 0。使用 `--strict` 时，有待核项返回 1。使用 `--intent` 时，清单不符也返回 1。二者同时启用时任一触发即返回 1。输入或输出异常返回 2，此时不要沿用旧报告。详见[改版意图](docs/intent.md)。
-- `--intent` 也接受五列 CSV 审批表，先按旧板逐项模拟，再核对新版结果。详见[CSV 审批表](docs/csv.md)。`--watch J1` 可追踪连接器每个引脚的同网端点增删，并写入 JSON 与 HTML 报告。
+- `--intent` 也接受五列 CSV 审批表，先按旧板逐项模拟，再核对新版结果。详见[CSV 审批表](docs/csv.md)。[接口追踪](docs/watch.md)可把 `--watch J1` 的同网端点增删写入 JSON、Markdown 与 HTML。
+- 原理图改完后，用 `--sync` 按位号、脚号核对 [原理图网表与 PCB](docs/sync.md)，无需两边的器件 ID 相同。此命令只读，分歧时退出 1。
 - `--impact` 可从全板视角汇总网络改名、改接、拆分、合并和端点增删，优先标出高扇出及疑似电源网络。详见[全板网络影响摘要](docs/impact.md)。
 - `--sarif build/review.sarif` 可输出 SARIF 2.1.0，接入 CI 或代码扫描平台，把每条变更定位到 PCB 原始行号。详见[SARIF CI 报告](docs/sarif.md)。
 - `--markdown build/review.md` 可输出适合 GitHub Actions Summary 或 Pull Request 的 Markdown 摘要，包含逐条变更和 PCB 证据行号。详见[Markdown CI 摘要](docs/markdown.md)。

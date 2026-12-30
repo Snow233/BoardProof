@@ -179,7 +179,7 @@ def _netlist(path):
             raise ValueError("CLI 未能导出网表")
         data = data["value"]
         if isinstance(data, str):
-            data = json.loads(data, object_pairs_hook=_unique)
+            data = json.loads(data.removeprefix("\ufeff"), object_pairs_hook=_unique)
         data = _object(data, "CLI value")
     name = _text(data.get("name") or data.get("projectId"), "name") or path.stem
     if "components" in data and "parts" in data:

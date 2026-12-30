@@ -29,9 +29,9 @@ def _code(value: Any) -> str:
     return f"`{text}`"
 
 
-def _evidence(issue: dict[str, Any]) -> str:
+def _evidence(issue: dict[str, Any], sync=False) -> str:
     traces = []
-    for field, label in (("before_source", "旧"), ("after_source", "新")):
+    for field, label in (("before_source", "原理图" if sync else "旧"), ("after_source", "PCB" if sync else "新")):
         source = issue.get(field)
         if not isinstance(source, dict) or not source.get("file") or not source.get("lines"):
             continue
@@ -53,13 +53,14 @@ def _net(value):
     return _code(value) if value else "（空网）"
 
 
-def _watch_rows(tracked):
+def _watch_rows(tracked, sync=False):
     old, new = tracked["before_ref"], tracked["after_ref"]
     identity = " · 身份待核" if tracked["identity_changed"] else ""
     lines = [f"### 接口追踪 · {_code(old)} → {_code(new) if new else '已移除'}{identity}", ""]
     if not tracked["rows"]:
         return lines + ["未发现该接口的引脚声明或同网端点变化。", ""]
-    lines.extend(["| 旧版引脚与网络 | 新版引脚与网络 | 移除同网 | 新增同网 | 引脚证据 |",
+    names = ("原理图", "PCB") if sync else ("旧版", "新版")
+    lines.extend([f"| {names[0]}引脚与网络 | {names[1]}引脚与网络 | 移除同网 | 新增同网 | 引脚证据 |",
                   "| --- | --- | --- | --- | --- |"])
 
     def peers(count, labels):
@@ -72,11 +73,13 @@ def _watch_rows(tracked):
             return label + _net(net)
         lines.append("| " + " | ".join((
             side(old, row["before"]), side(new, row["after"]), peers(row["lost"], row["removed"]),
-            peers(row["gained"], row["added"]), _evidence(row))) + " |")
+            peers(row["gained"], row["added"]), _evidence(row, sync))) + " |")
     return lines + [""]
 
 
 def _transition(issue: dict[str, Any]) -> str:
+    if "unmatched_pins" in issue:
+        return f"{len(issue['unmatched_pins'])} 个单侧引脚"
     before = issue.get("before", "")
     after = issue.get("after", "")
     if before == after:
@@ -117,9 +120,18 @@ def _summary_rows(result: dict[str, Any]) -> list[tuple[str, Any]]:
         ("器件匹配", result.get("matched", 0)),
         ("引脚变化", result.get("changed_pins", 0)),
         ("其他待核", result.get("review", 0)),
-        ("网络改名", result.get("info", 0)),
+        ("网络或位号改名", result.get("info", 0)),
         ("同网引脚对", f"减少 {result.get('lost', 0)}，新增 {result.get('gained', 0)}"),
     ]
+    if "sync" in result:
+        sync = result["sync"]
+        rows = [
+            ("结论", "引脚网络一致" if sync["ok"] else "引脚网络不一致"),
+            ("按位号匹配", f"{result['matched']} 件"),
+            ("双方都有的引脚", f"一致 {sync['same']} 脚，网络不同 {sync['different']} 脚"),
+            ("单侧引脚", f"仅原理图 {sync['only_schematic']} 脚，仅 PCB {sync['only_pcb']} 脚"),
+            ("范围", "原理图 → PCB，仅核对位号、脚号和网名，未核对物料与实际布线"),
+        ]
     intent = result.get("intent")
     if isinstance(intent, dict):
         rows.append(("改版意图", "符合" if intent.get("ok") else "不符"))
@@ -159,7 +171,7 @@ def render(cases: list[dict[str, Any]]) -> str:
         lint = result.get("lint")
         lint_findings = lint.get("findings", []) if isinstance(lint, dict) else []
         if "watch" in result:
-            lines.extend(_watch_rows(result["watch"]))
+            lines.extend(_watch_rows(result["watch"], "sync" in result))
         if lint and "nc" in lint:
             lines.extend(["### NC 核对记录", "", "| 状态 | 引脚 | 清单 UID | 留空理由 | 证据 |",
                           "| --- | --- | --- | --- | --- |"])
@@ -191,7 +203,7 @@ def render(cases: list[dict[str, Any]]) -> str:
                 _cell(issue.get("label", issue.get("kind", ""))),
                 _code(endpoint),
                 _transition(issue),
-                _evidence(issue),
+                _evidence(issue, "sync" in result),
             )) + " |")
         if lint_findings:
             for finding in lint_findings:
