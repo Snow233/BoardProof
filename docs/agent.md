@@ -35,3 +35,33 @@ python3 -B boardproof.py examples/base examples/rename --strict \
 预期拒绝误接电源和意外空网，区分同网集合不变的候选版。
 
 实测分别退出 1 和 0。模型优先指出 [J1.5](../examples/broken/pcb/Main.epcb2#L16) 的 ALERT 改到 +3V3，以及 [C1.1](../examples/broken/pcb/Main.epcb2#L75) 从 +3V3 变为空网。另一个候选版只有 8 个网络与 1 个位号改名。模型建议采用后者，同时核对接口命名和测试脚本。两次均未将同网引脚对计数解释为实际铜线数量。
+
+### 复核预留脚清单
+
+> 请用 `$boardproof-review` 检查 `examples/spare.json` 和 `examples/spare-wired.json`，都使用 `examples/spare-nc.csv`。能否直接进入打样？
+
+```sh
+python3 -B boardproof.py examples/spare.json --lint --lint-strict \
+  --details --nc examples/spare-nc.csv --json build/spare.json --html build/spare.html
+python3 -B boardproof.py examples/spare-wired.json --lint --lint-strict \
+  --details --nc examples/spare-nc.csv --json build/spare-wired.json --html build/spare-wired.html
+```
+
+实测第一个命令退出 0，J1.4 与 UID 绑定的清单一致且保持空网。第二个命令退出 1，J1.4 已接入 `+3V3`，不能仅凭清单放行。模型还提醒核对连接器型号、脚序和实际铜线。该例的预期结果已经写入单板检查文档，因此这次复核不是盲测。
+
+### 复核接口对端变化
+
+> `examples/base` 改到 `examples/swap` 后，`J1` 的网名没有变化。请追踪 `J1` 的接口是否完全未受影响。
+
+```sh
+python3 -B boardproof.py examples/base examples/swap --watch J1 --strict \
+  --json build/watch-agent.json --html build/watch-agent.html
+```
+
+实测退出 1。模型指出 `J1.3` 的对端从 `U2.1` 变为 `U2.2`，`J1.4` 的对端从 `U2.2` 变为 `U2.1`，并注意到 `U2` 从 `TS-06A` 换成 `TS-06B`。它要求对照两款器件的数据手册和两版原理图，没有把同名网误判为接口不变。报告证据可回到两版 `Main.epcb2` 的第 14、15、33 和 34 行。
+
+### 复核清单 UID 失效
+
+在临时副本中只把 `examples/spare.json` 的 `J1` UID 改为 `connector-2`，仍使用原来的 `examples/spare-nc.csv`，再运行单板检查。实测退出 1，模型识别出原清单因 UID 不匹配而失效，同时保留当前 J1.4 未确认留空的警告。它要求核实实际器件后重新登记清单，没有自行替换 UID 或消除警告。
+
+这三次新增试验与前面的两次试验都只用于验证模型能否引用 BoardProof 的结构化证据。最终结论仍以命令行退出码、JSON 报告和 PCB 原文为准。

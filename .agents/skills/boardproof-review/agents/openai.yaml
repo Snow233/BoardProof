@@ -1,4 +1,4 @@
 interface:
-  display_name: "BoardProof 改版复核"
-  short_description: "核对两版嘉立创 EDA 工程，按改版意图定位计划外引脚和器件变化"
-  default_prompt: "用 $boardproof-review 比较这两版 PCB 和改版清单，列出计划外变化和需要核实的同网端点。"
+  display_name: "BoardProof 板级复核"
+  short_description: "检查嘉立创 EDA 单板预留脚，追踪接口同网引脚并核对改版清单"
+  default_prompt: "用 $boardproof-review 核对我提供的 PCB 和清单，列出需要复核的引脚及其依据。"
