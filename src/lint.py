@@ -209,7 +209,7 @@ def findings(board: Mapping[str, Any], *, ignore_unconnected: Sequence[tuple[str
                     issues.append(_finding(
                         board, severity="warning", rule="unassigned-pin", ref=ref, pin=pin,
                         message=f"{ref}.{pin} 未分配网络，可能是有意 NC 引脚",
-                        index=index, intentional_unconnected_possible=True))
+                        uid=uid, index=index, intentional_unconnected_possible=True))
                 continue
             endpoints[net].append((ref, pin))
 

@@ -1,0 +1,2 @@
+ref,pin,uid,reason
+J1,4,connector-1,探头线束仅使用前三脚，第四脚预留且不得接电源

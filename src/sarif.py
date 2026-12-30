@@ -103,6 +103,8 @@ def render(cases: list[dict[str, Any]]) -> str:
             }
             if "endpoints" in finding:
                 result["properties"]["endpoints"] = finding["endpoints"]
+            if "plan_source" in finding:
+                result["properties"]["plan_source"] = finding["plan_source"]
             location = _location(finding, "source")
             if location:
                 result["locations"] = [location]

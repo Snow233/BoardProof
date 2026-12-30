@@ -41,6 +41,9 @@ def _evidence(issue: dict[str, Any]) -> str:
     if not traces and isinstance(source, dict) and source.get("file") and source.get("lines"):
         lines = ",".join(str(line) for line in source["lines"])
         traces.append(f"源 {_code(str(source['file']) + '#' + lines)}")
+    plan = issue.get("plan_source")
+    if plan and plan != source:
+        traces.append(f"清单 {_code(plan['file'] + '#' + str(plan['lines'][0]))}")
     return "<br>".join(traces)
 
 
@@ -66,7 +69,7 @@ def _summary_rows(result: dict[str, Any]) -> list[tuple[str, Any]]:
         errors = counts.get("error", 0)
         warnings = counts.get("warning", 0)
         status = "通过" if lint["ok"] else "需处理"
-        return [
+        rows = [
             ("板名", board.get("name", "")),
             ("格式", board.get("format", "")),
             ("器件数量", board.get("parts", 0)),
@@ -74,6 +77,10 @@ def _summary_rows(result: dict[str, Any]) -> list[tuple[str, Any]]:
             ("静态检查", f"错误 {errors}，警告 {warnings}，提示 "
              f"{counts.get('info', 0)}"),
         ]
+        if "nc" in lint:
+            nc = lint["nc"]
+            rows.append(("NC 清单", f"已确认 {len(nc['accepted'])}，失效 {len(nc['stale'])}"))
+        return rows
     rows = [
         ("结论", _verdict(result)),
         ("器件匹配", result.get("matched", 0)),
@@ -120,6 +127,15 @@ def render(cases: list[dict[str, Any]]) -> str:
         issues = result.get("issues", [])
         lint = result.get("lint")
         lint_findings = lint.get("findings", []) if isinstance(lint, dict) else []
+        if lint and "nc" in lint:
+            lines.extend(["### NC 核对记录", "", "| 状态 | 引脚 | 清单 UID | 留空理由 | 证据 |",
+                          "| --- | --- | --- | --- | --- |"])
+            for field, status in (("accepted", "已确认"), ("stale", "已失效")):
+                for row in lint["nc"][field]:
+                    label = endpoint_label(row["ref"], row["pin"])
+                    lines.append("| " + " | ".join((status, _code(label), _code(row["uid"]),
+                                                     _code(row["reason"]), _evidence(row))) + " |")
+            lines.append("")
         if not issues and not lint_findings:
             lines.extend(["未发现静态检查问题。" if lint else "没有发现逐条变更。", ""])
             continue

@@ -41,6 +41,8 @@ python3 -B boardproof.py examples/base examples/swap --details --intent examples
 | 计划外物料 | `python3 boardproof.py examples/base examples/swap --intent examples/swap-intent.json --details` | 退出 1，2 项匹配，1 项计划外，0 遗漏 |
 | 空网与误接电源 | `python3 boardproof.py examples/base examples/broken --strict --details` | 退出 1，C1.1 失去 +3V3，J1.5 从 ALERT 改接 +3V3，同网引脚对减少 12、新增 9 |
 | 选错板 | `python3 boardproof.py examples/base examples/swap --after-pcb Wrong` | 退出 2，提示可选板名 Main，停止判定 |
+| 备用脚按约定留空 | `python3 boardproof.py examples/spare.json --lint --nc examples/spare-nc.csv --lint-strict --details` | 退出 0，确认 J1.4 留空，显示线束要求 |
+| 备用脚误接电源 | `python3 boardproof.py examples/spare-wired.json --lint --nc examples/spare-nc.csv --lint-strict --details` | 退出 1，清单第 2 行失效，J1.4 已接入 +3V3 |
 | 多板、冲突记录、空网与缺脚等边界 | `python3 -B -m unittest discover -s tests -v` | 必测全部通过。未放置官方工程或桌面导出时跳过相应可选测试 |
 | 示例可复现 | `python3 examples/generate.py --check` | 四份文件夹工程与生成器结果一致 |
 | 万件板性能与正确性 | `python3 -B tools/benchmark.py` | 2 万脚中 100 脚改接，减少 990000 对、新增 800 对，反向对称 |
@@ -63,7 +65,7 @@ python3 boardproof.py old/project.eprj3 new/project.eprj3 --before-pcb Main --af
 - `--sarif build/review.sarif` 可输出 SARIF 2.1.0，接入 CI 或代码扫描平台，把每条变更定位到 PCB 原始行号。详见[SARIF CI 报告](docs/sarif.md)。
 - `--markdown build/review.md` 可输出适合 GitHub Actions Summary 或 Pull Request 的 Markdown 摘要，包含逐条变更和 PCB 证据行号。详见[Markdown CI 摘要](docs/markdown.md)。
 - `--bom` 可汇总型号、参数和封装的物料影响，区分同一器件替换与整件增删，并列出物料组数量变化。详见[BOM 影响摘要](docs/bom.md)。
-- `--lint` 可在单板进入改版比较前扫描空网引脚、单端网络和结构声明问题，并复用 SARIF、JSON、Markdown 输出。`--lint-strict` 会在错误或警告时返回 1。详见[单板静态电气检查](docs/lint.md)。
+- 只有一份工程时，用 `--lint` 检查空网引脚、单端网络及多个引脚共用的同名 NC 网络。`--nc` 按位号、脚号和器件 UID 核对预留脚清单，原本应留空的脚被接线时会报警。`--lint-strict` 会在错误或警告时返回 1。详见[单板检查与备用脚复核](docs/lint.md)。
 - 本地脚本不会上传工程。HTML 嵌入了两版解析数据，JSON 也含设计信息，请把输出放到工程目录之外。分享前请核查保密要求。若使用可选模型复核，请先确认数据可交给相应模型宿主。
 
 ## 方法与边界

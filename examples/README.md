@@ -36,3 +36,7 @@ python3 examples/generate.py
 ```
 
 每组文件夹有一份 `.eprj3` 索引和一份 `pcb/Main.epcb2`。生成器使用[嘉立创 EDA 公开的文件夹工程格式](https://github.com/easyeda/easyeda-eprj3-format)，保留改版分析需要的元件中心坐标（mil）、位号、型号、封装标记、值和焊盘网络指派。生成的器件型号、标识及连接均为原创测试数据。文件省略封装库、板框、真实铜线和原理图，未验证编辑器导入，不可直接制板。空网仅表示该焊盘没有网络指派。
+
+## 独立案例 · 探头备用脚
+
+[spare.json](spare.json) 和 [spare-wired.json](spare-wired.json) 是两份原创的规范化网表，展示另一个四器件小板。J1.4 按[线束清单](spare-nc.csv)应当留空。第二版仅把这一脚接入 +3V3，因而与 J1.1、U1.3、R1.1 和 C1.1 新增四对同网关系。这两份网表独立于上面的文件夹工程生成器。见[三步复查](../docs/lint.md#备用脚反复报警怎么办)。

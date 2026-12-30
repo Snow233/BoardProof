@@ -1,0 +1,29 @@
+{
+  "name": "单总线温度探头转接板",
+  "parts": [
+    {
+      "ref": "J1", "uid": "connector-1",
+      "device": "探头接口", "footprint": "PinHeader-1x04",
+      "x": 120, "y": 280,
+      "pins": {"1": "+3V3", "2": "GND", "3": "DATA", "4": ""}
+    },
+    {
+      "ref": "U1", "uid": "sensor-1",
+      "device": "单总线温度传感器", "footprint": "TO-92",
+      "x": 890, "y": 280,
+      "pins": {"1": "GND", "2": "DATA", "3": "+3V3"}
+    },
+    {
+      "ref": "R1", "uid": "pullup-1",
+      "device": "电阻", "value": "4.7k", "footprint": "R0603",
+      "x": 510, "y": 445,
+      "pins": {"1": "+3V3", "2": "DATA"}
+    },
+    {
+      "ref": "C1", "uid": "bypass-1",
+      "device": "电容", "value": "100nF", "footprint": "C0603",
+      "x": 620, "y": 120,
+      "pins": {"1": "+3V3", "2": "GND"}
+    }
+  ]
+}

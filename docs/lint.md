@@ -19,3 +19,30 @@ python3 -B boardproof.py examples/broken --lint --details \
 结果中的 `source` 会在加载 EasyEDA Pro PCB 时带出原始文件和记录行号。局部网络及共用 NC 网络会列出涉及的全部引脚 `endpoints` 及对应的焊盘行号。SARIF 定位首行，完整行号在 `properties.lines`。Markdown 适合贴进 CI Summary 或 Pull Request。
 
 命令默认在完成检查后返回 0。JSON 的 `lint.ok` 表示能否通过严格检查，存在错误或警告即为 `false`。加上 `--lint-strict` 时会在写完报告后用退出码 1 表示未通过，信息提示不会阻断构建。静态检查不替代原理图 ERC、PCB DRC 或实际电气验证。
+
+## 备用脚反复报警怎么办
+
+探头线束只用 J1 的前三脚，第四脚必须留空。第一次运行看到空网警告时，先对照线束定义和器件手册。确认留空后，记录位号、脚号、器件 UID 和理由。用同一张清单复查每次改版，能发现原本应该留空的引脚何时被接入网络。
+
+在仓库根目录依次单独运行以下命令。预期退出码为 1、0、1。
+
+```sh
+python3 boardproof.py examples/spare.json --lint --lint-strict --details
+python3 boardproof.py examples/spare.json --lint --nc examples/spare-nc.csv --lint-strict --details
+python3 boardproof.py examples/spare-wired.json --lint --nc examples/spare-nc.csv --lint-strict --details --json build/nc.json --markdown build/nc.md
+```
+
+1. 第一次显示 `J1.4` 空网和 `UID connector-1`，严格检查要求人工确认。
+2. 第二次显示确认依据，清单第 2 行与仍然留空的 J1.4 匹配。
+3. 第三次报告 `stale-nc`，指出该脚已接入 `+3V3`。即使电源网上有许多其他引脚，清单失效也会触发警告。此时应对照设计意图复核接线，切勿为了消警直接删除记录。
+
+[示例 CSV](../examples/spare-nc.csv) 使用 UTF-8 编码，允许 BOM，首行固定为下列四个字段。标识按文本原样比较，`04` 与 `4` 不同。每项占一行，含英文逗号的理由需要双引号。空字段、重复引脚、标识中出现通配符或首尾空白都会报出行号并退出 2。
+
+```csv
+ref,pin,uid,reason
+J1,4,connector-1,探头线束仅使用前三脚，第四脚预留且不得接电源
+```
+
+- `--nc` 仅可与 `--lint` 合用，每项只能确认一个明确的空网警告。位号、引脚或 UID 变化，或器件缺失，都会使原记录失效。UID 缺失时不能通过该清单确认。其他告警不会被消除。
+- UID 标识器件实例。同一实例即使换了型号也可能沿用 UID，换型后请重新核对引脚定义。清单只适用于对应项目和板，跨工程复用前要核实身份。
+- JSON 的 `lint.nc.accepted` 与 `lint.nc.stale` 保留理由、清单行号和可用的 PCB 行号。Markdown 分别显示两类记录。SARIF 只发布仍需复核的发现，清单失效时优先定位 PCB 记录，无相应记录时定位到 CSV。清单和报告可能含内部设计信息，分享前请核查。
