@@ -89,6 +89,19 @@ def _summary(board, endpoints, nets):
         "unassigned": sum(not net for net in endpoints.values())}
 
 
+def _pin_sources(left, right, p, q, pin):
+    """Resolve each side using its own designator, including renumbered parts."""
+    sources = {}
+    for key, board, part in (("before_source", left, p), ("after_source", right, q)):
+        trace = board.get("trace")
+        if not trace or pin not in part["pins"]:
+            continue
+        lines = trace["lines"].get(part["ref"], {}).get(pin)
+        if lines:
+            sources[key] = {"file": trace["file"], "lines": lines.copy()}
+    return sources
+
+
 def compare(left, right):
     old, new, match, via_id = _align(left, right)
     old_idx = {r: i for i, r in enumerate(sorted(old))}
@@ -162,7 +175,8 @@ def compare(left, right):
                 other = transitions[y, target][0]
             record(kind, ref, pin, x, y, mate=other,
                    old=_witness(x, (idx, pin), an, old_parts, aw),
-                   new=_witness(y, (idx, pin), bn, new_parts, bw), **refs)
+                   new=_witness(y, (idx, pin), bn, new_parts, bw), **refs,
+                   **_pin_sources(left, right, p, q, pin))
 
     issues.sort(key=lambda v: (("change", "review", "info").index(v["severity"]),
                                v["ref"], v["pin"], v["kind"], v["before"] or ""))

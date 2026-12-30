@@ -55,6 +55,7 @@ def _add_pin(pins, number, net, ref):
     if net is None:
         raise ValueError(f"{ref}.{pin} 缺少网络字段，未连接请写空字符串")
     _assign(pins, pin, _text(net, f"{ref}.{pin} 网络"), f"{ref} 引脚")
+    return pin
 
 
 def _part(ref, uid, device, footprint, value, pins, x=None, y=None):
@@ -196,6 +197,7 @@ def _records(path):
 
 def _pcb(path, *, board_id="", title="", fmt="epcb2"):
     devices, footprints, components, attrs, pins = {}, {}, {}, {}, {}
+    pad_lines = {}
     doc, doc_id, seen_pcb = "", "", False
     for kind, ident, body, i in _records(path):
         if kind == "DOCHEAD":
@@ -229,7 +231,9 @@ def _pcb(path, *, board_id="", title="", fmt="epcb2"):
                 if not isinstance(key, list) or len(key) not in (3, 4) or key[0] != "PAD_NET":
                     raise ValueError(f"第 {i} 行 PAD_NET.id 格式错误")
                 uid = _text(key[1], "PAD_NET 元件 ID", required=True)
-                _add_pin(pins.setdefault(uid, {}), key[2], body.get("padNet"), uid)
+                pin = _add_pin(pins.setdefault(uid, {}), key[2], body.get("padNet"), uid)
+                # Designators can appear later and one pin can span multiple pads.
+                pad_lines.setdefault(uid, {}).setdefault(pin, []).append(i)
     if not seen_pcb:
         raise ValueError("缺少 docType 为 PCB 的 DOCHEAD")
     orphan = pins.keys() - components.keys()
@@ -243,7 +247,12 @@ def _pcb(path, *, board_id="", title="", fmt="epcb2"):
         dev, fp, value = _fields(props, devices, footprints)
         parts.append(_part(props.get("Designator"), uid, dev, fp, value, pins.get(uid, {}),
                            body.get("x"), body.get("y")))
-    return _board(title or path.stem, fmt, parts)
+    board = _board(title or path.stem, fmt, parts)
+    board["trace"] = {
+        "file": path.name,
+        "lines": {p["ref"]: pad_lines[p["uid"]] for p in board["parts"]},
+    }
+    return board
 
 
 def _project(path, selector):
