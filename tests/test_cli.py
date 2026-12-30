@@ -259,6 +259,7 @@ class CliTests(unittest.TestCase):
         self.assertIn("[已匹配] 引脚互换 U2.1  SDA → SCL", output)
         self.assertIn("旧 Main.epcb2#33  新 Main.epcb2#33", output)
         self.assertIn("[计划外] 型号变化 U2  TS-06A → TS-06B", output)
+        self.assertIn("TS-06A → TS-06B    旧 Main.epcb2#39  新 Main.epcb2#39", output)
         self.assertIn("位号改名  R1 → R11", output)
         self.assertNotIn("[已匹配] 位号", output)
 

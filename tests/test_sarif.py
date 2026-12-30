@@ -28,6 +28,8 @@ class SarifTests(unittest.TestCase):
         self.assertEqual(swap["level"], "error")
         self.assertEqual(swap["properties"]["ref"], "U2")
         self.assertEqual(swap["locations"][0]["physicalLocation"]["region"]["startLine"], 33)
+        device = next(item for item in run["results"] if item["ruleId"] == "boardproof/device")
+        self.assertEqual(device["locations"][0]["physicalLocation"]["region"]["startLine"], 39)
 
     def test_info_is_note_and_empty_cases_are_rejected(self):
         before = load(EXAMPLES / "base")

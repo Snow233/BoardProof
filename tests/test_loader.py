@@ -88,6 +88,21 @@ class LoaderTests(unittest.TestCase):
         part = load(self.board(sample() + placed))["parts"][0]
         self.assertEqual((part["value"], part["footprint"]), ("22 kΩ", "QFN-16"))
 
+    def test_trace_distinguishes_inherited_and_explicit_values(self):
+        # The writer adds a blank first row. DeviceName is on COMPONENT.
+        trace = load(self.board(sample()))["trace"]["fields"]["U1"]
+        self.assertEqual(trace, dict(uid=[13], ref=[11], device=[13],
+                                    footprint=[3, 7, 12], value=[7, 12]))
+        placed = [attr("Value", "22 kΩ"), attr("Footprint", "QFN-16")]
+        other = load(self.board(sample() + placed))["trace"]["fields"]["U1"]
+        self.assertEqual(other["value"], [16])
+        self.assertEqual(other["footprint"], [17])
+        data = sample()
+        data[11] = record("COMPONENT", {}, "chip")
+        self.assertEqual(load(self.board(data))["trace"]["fields"]["U1"]["device"], [7, 12])
+        data.append(attr("Manufacturer Part", "IC-2"))
+        self.assertEqual(load(self.board(data))["trace"]["fields"]["U1"]["device"], [16])
+
     def test_select_pcb_by_title_or_uuid(self):
         self.index(board="Main", b="控制板")
         self.board(sample())

@@ -443,14 +443,14 @@ function drawDetail() {
           (group.peers.length ? "　" + group.peers.join(" · ") + (suffix ? " …" : "") : "");
       }
       cell.append($("p",text,"peers mono"));
-      const source = i[version + "_source"];
-      if (source) {
-        const rows = source.lines.slice(0,6).join("、");
-        const rest = source.lines.length > 6 ? " 等 " + source.lines.length + " 条" : "";
-        cell.append($("p",source.file + " · 第 " + rows + " 行" + rest,"tiny"));
-      }
     } else if (i.anchors) {
       cell.append($("p","共 " + (old ? i.size_before : i.size_after) + " 个端点","peers"));
+    }
+    const source = i[version + "_source"];
+    if (source) {
+      const rows = source.lines.slice(0,6).join("、");
+      const rest = source.lines.length > 6 ? " 等 " + source.lines.length + " 条" : "";
+      cell.append($("p",source.file + " · 第 " + rows + " 行" + rest,"tiny"));
     }
     columns.append(cell);
   }

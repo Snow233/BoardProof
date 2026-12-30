@@ -67,8 +67,8 @@ class TraceTests(unittest.TestCase):
         self.assertEqual([i["kind"] for i in issues], ["detach", "ref_rename"])
         self.assertEqual(issues[0]["before_source"], {"file": "旧板.epcb2", "lines": [6, 8]})
         self.assertEqual(issues[0]["after_source"], {"file": "新板.epcb2", "lines": [7]})
-        self.assertNotIn("before_source", issues[1])
-        self.assertNotIn("after_source", issues[1])
+        self.assertEqual(issues[1]["before_source"], {"file": "旧板.epcb2", "lines": [10]})
+        self.assertEqual(issues[1]["after_source"], {"file": "新板.epcb2", "lines": [8]})
         issues[0]["before_source"]["lines"].clear()
         self.assertEqual(before["trace"]["lines"]["U1"]["1"], [6, 8])
         attach = compare(after, before)["issues"][0]
@@ -85,6 +85,29 @@ class TraceTests(unittest.TestCase):
         self.assertEqual(added["kind"], "pin_added")
         self.assertNotIn("before_source", added)
         self.assertEqual(added["after_source"], {"file": "B.epcb2", "lines": [7]})
+
+    def test_unplanned_device_and_designator_have_their_own_records(self):
+        before, after = load(EXAMPLES / "base"), load(EXAMPLES / "swap")
+        changes = {i["kind"]: i for i in compare(before, after)["issues"]}
+        for kind, n in (("device", 39), ("ref_rename", 54)):
+            issue = changes[kind]
+            for side, board in (("before", "base"), ("after", "swap")):
+                src = issue[side + "_source"]
+                self.assertEqual(src, {"file": "Main.epcb2", "lines": [n]})
+                records = (EXAMPLES / board / "pcb" / src["file"]).read_text(encoding="utf-8")
+                self.assertIn(issue[side], records.splitlines()[n - 1])
+
+    def test_part_addition_or_removal_and_json_have_only_real_evidence(self):
+        before = self.board("A.epcb2", "U1", pad("1", ""))
+        other = self.root / "other.json"
+        other.write_text('{"parts":[{"ref":"R1","pins":{"1":"GND"}}]}', encoding="utf-8")
+        after = load(other)
+        for left, right, side in ((before, after, "before"), (after, before, "after")):
+            changes = {i["ref"]: i for i in compare(left, right)["issues"]}
+            self.assertEqual(changes["U1"][side+"_source"], {"file": "A.epcb2", "lines": [7]})
+            for ref in ("R1", "U1"):
+                for name in ("before", "after"):
+                    self.assertEqual(name + "_source" in changes[ref], ref == "U1" and name == side)
 
     def test_json_cannot_supply_pcb_line_numbers(self):
         before = load(EXAMPLES / "base")

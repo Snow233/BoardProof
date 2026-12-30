@@ -27,6 +27,7 @@ class MarkdownReportTests(unittest.TestCase):
         self.assertIn("引脚互换", text)
         self.assertIn("`U2.1`", text)
         self.assertIn("旧 `Main.epcb2#33`", text)
+        self.assertIn("旧 `Main.epcb2#39`<br>新 `Main.epcb2#39`", text)
         self.assertIn("`SDA` → `SCL`", text)
 
     def test_multiple_cases_and_optional_sections(self):

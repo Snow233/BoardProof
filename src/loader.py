@@ -99,22 +99,44 @@ def _label(obj):
     return _text(obj), ""
 
 
-def _fields(attrs, devices, footprints):
+def _fields(attrs, devices, footprints, *, origins=None):
+    """Resolve a value and its source together, including library fallbacks."""
     device, device_id = _label(attrs.get("DeviceName"))
-    device_id = _text(attrs.get("Device")) or device_id
+    direct_id = _text(attrs.get("Device"))
+    device_id = direct_id or device_id
+    device_key = "Device" if direct_id else "DeviceName"
+    device_meta = (device_key, ("DEVICE", device_id))
     meta = devices.get(device_id, {})
     defaults = _object(meta.get("attributes", {}), "DEVICE.attributes")
-    device = (device or attrs.get("Manufacturer Part") or meta.get("title")
-              or defaults.get("Manufacturer Part") or device_id)
+    if device:
+        device_source = ("DeviceName",)
+    elif attrs.get("Manufacturer Part"):
+        device, device_source = attrs["Manufacturer Part"], ("Manufacturer Part",)
+    elif meta.get("title") or defaults.get("Manufacturer Part"):
+        device = meta.get("title") or defaults["Manufacturer Part"]
+        device_source = device_meta
+    else:
+        device, device_source = device_id, (device_key,)
     fp, fp_id = _label(attrs.get("FootprintName"))
-    fp_id = _text(attrs.get("Footprint")) or fp_id
-    if not fp_id:
-        fp_id = _text(defaults.get("Footprint"))
+    direct_fp = _text(attrs.get("Footprint"))
+    fp_source = ("FootprintName",)
     if not fp:
+        if direct_fp:
+            fp_id, fp_source = direct_fp, ("Footprint",)
+        elif not fp_id:
+            fp_id, fp_source = _text(defaults.get("Footprint")), device_meta
         fp = footprints.get(fp_id)
-        if not fp and (not fp_id or fp_id == defaults.get("Footprint")):
+        if fp:
+            fp_source += (("FOOTPRINT", fp_id),)
+        elif not fp_id or fp_id == defaults.get("Footprint"):
             fp = _label(defaults.get("FootprintName"))[0]
+            if fp:
+                fp_source += device_meta
     value = attrs.get("Value", defaults.get("Value"))
+    if origins is not None:
+        origins.update(ref=("Designator",), device=device_source if device else (),
+                       footprint=fp_source if fp or fp_id else (),
+                       value=("Value",) if "Value" in attrs else device_meta if "Value" in defaults else ())
     return device, fp or fp_id, value
 
 
@@ -198,6 +220,7 @@ def _records(path):
 def _pcb(path, *, board_id="", title="", fmt="epcb2"):
     devices, footprints, components, attrs, pins = {}, {}, {}, {}, {}
     pad_lines = {}
+    component_lines, attr_lines, library_lines = {}, {}, {}
     doc, doc_id, seen_pcb = "", "", False
     for kind, ident, body, i in _records(path):
         if kind == "DOCHEAD":
@@ -210,6 +233,8 @@ def _pcb(path, *, board_id="", title="", fmt="epcb2"):
                     raise ValueError("PCB 文档 UUID 与 .eprj3 索引不一致")
                 seen_pcb = True
         elif kind == "META" and doc_id:
+            if doc in {"DEVICE", "FOOTPRINT"}:
+                library_lines.setdefault((doc, doc_id), []).append(i)
             if doc == "DEVICE":
                 _assign(devices, doc_id, body, "器件库")
             elif doc == "FOOTPRINT":
@@ -220,12 +245,14 @@ def _pcb(path, *, board_id="", title="", fmt="epcb2"):
                 if uid in components:
                     raise ValueError(f"元件 uid 重复 {uid}")
                 components[uid] = body
+                component_lines[uid] = i
             elif kind == "ATTR" and body.get("parentId"):
                 parent = _text(body["parentId"])
                 key = _text(body.get("key"), "ATTR.key", required=True)
                 if key in {"Designator", "Device", "DeviceName", "Footprint", "FootprintName",
                            "Value", "Manufacturer Part"}:
                     _assign(attrs.setdefault(parent, {}), key, body.get("value"), f"{parent} 属性")
+                    attr_lines.setdefault(parent, {}).setdefault(key, []).append(i)
             elif kind == "PAD_NET":
                 key = json.loads(ident) if isinstance(ident, str) else ident
                 if not isinstance(key, list) or len(key) not in (3, 4) or key[0] != "PAD_NET":
@@ -239,18 +266,28 @@ def _pcb(path, *, board_id="", title="", fmt="epcb2"):
     orphan = pins.keys() - components.keys()
     if orphan:
         raise ValueError(f"PAD_NET 引用不存在的元件 {min(orphan)}")
-    parts = []
+    parts, field_lines = [], {}
     for uid, body in components.items():
         props = dict(_object(body.get("attrs", {}), f"{uid}.attrs"))
+        sources = {key: [component_lines[uid]] for key in props}
         for key, val in attrs.get(uid, {}).items():
             _assign(props, key, val, f"{uid} 属性")
-        dev, fp, value = _fields(props, devices, footprints)
-        parts.append(_part(props.get("Designator"), uid, dev, fp, value, pins.get(uid, {}),
-                           body.get("x"), body.get("y")))
+            sources.setdefault(key, []).extend(attr_lines[uid][key])
+        origins = {}
+        dev, fp, value = _fields(props, devices, footprints, origins=origins)
+        part = _part(props.get("Designator"), uid, dev, fp, value, pins.get(uid, {}),
+                     body.get("x"), body.get("y"))
+        parts.append(part)
+        fields = field_lines[part["ref"]] = {"uid": [component_lines[uid]]}
+        for field, keys in origins.items():
+            lines = {n for key in keys for n in sources.get(key, library_lines.get(key, []))}
+            if lines:
+                fields[field] = sorted(lines)
     board = _board(title or path.stem, fmt, parts)
     board["trace"] = {
         "file": path.name,
         "lines": {p["ref"]: pad_lines[p["uid"]] for p in board["parts"]},
+        "fields": field_lines,
     }
     return board
 

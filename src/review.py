@@ -102,6 +102,21 @@ def _pin_sources(left, right, p, q, pin):
     return sources
 
 
+def _field_sources(left, right, kind, refs):
+    """Attach only the lines responsible for the resolved property on each side."""
+    fields = {"identity": ("uid",), "ref_rename": ("ref",),
+              "part_added": ("uid", "ref", "device"), "part_removed": ("uid", "ref", "device")}
+    sources = {}
+    for side, board in (("before", left), ("after", right)):
+        trace = board.get("trace", {})
+        origin = trace.get("fields", {}).get(refs.get(side + "_ref"))
+        if origin:
+            lines = sorted({n for field in fields.get(kind, (kind,)) for n in origin.get(field, ())})
+            if lines:
+                sources[side + "_source"] = {"file": trace["file"], "lines": lines}
+    return sources
+
+
 def compare(left, right):
     old, new, match, via_id = _align(left, right)
     old_idx = {r: i for i, r in enumerate(sorted(old))}
@@ -123,6 +138,8 @@ def compare(left, right):
 
     def record(kind, ref="", pin="", before="", after="", **more):
         severity = "info" if kind in INFO else "change" if kind in PIN_KINDS else "review"
+        if ref and not pin:
+            more.update(_field_sources(left, right, kind, more))
         issues.append(dict(kind=kind, label=LABELS[kind], severity=severity, ref=ref,
                            pin=pin, before=before, after=after, **more))
 
