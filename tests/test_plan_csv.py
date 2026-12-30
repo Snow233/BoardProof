@@ -23,7 +23,8 @@ class PlanCsv(unittest.TestCase):
         self.path = Path(self.temp.name) / "plan.csv"
 
     def write(self, text, encoding="utf-8"):
-        self.path.write_text(text, encoding=encoding, newline="")
+        with self.path.open("w", encoding=encoding, newline="") as stream:
+            stream.write(text)
 
     def test_swap_matches_json_without_digests(self):
         plan = compile_plan(self.base, EXAMPLES / "swap-plan.csv")
