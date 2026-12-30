@@ -47,6 +47,8 @@ python3 -B boardproof.py examples/base examples/swap \
 python3 -B boardproof.py examples/base examples/swap --details --intent examples/swap-intent.json --html build/intent.html --json build/intent.json
 ```
 
+要生成与当前 Git 提交对应的公开交付包，先保持工作区干净，再运行 `python3 -B tools/package_release.py`。脚本只从 `HEAD` 打包公开文件，输出带短提交号的 ZIP，并打印 SHA-256。包内包含源码、中文说明、示例、测试、离线 HTML 和演示视频，不包含本机工程或 `.private/`。
+
 ### 只有一块板，如何复核预留脚
 
 探头线束只用前三脚，第四脚必须留空。用下一条命令检查单板，预期退出 **1**。打开 `build/nc.html`，在 “J1.4” 下方对照清单的留空理由与当前的 `+3V3` 网络，点 “U1.3” 查看传感器上的其他引脚。把输入换为 `examples/spare.json` 重跑，预期退出 **0**，在“已确认”中仍能看到这条记录。
