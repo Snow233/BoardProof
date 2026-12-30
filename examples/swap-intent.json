@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "before_sha256": "23353b632234de713fb8f3ef5878666516c85ab2d127434cf9fce1434b946150",
+  "after_sha256": "5f99fd75eaae53c25a5eefafb2a14304dad5d34c0626c373aca5f4e41121d3ad",
+  "lost": 6,
+  "gained": 6,
+  "changes": [
+    {
+      "kind": "swap",
+      "ref": "U2",
+      "before_ref": "U2",
+      "after_ref": "U2",
+      "pin": "1",
+      "mate": "2",
+      "before": "SDA",
+      "after": "SCL"
+    },
+    {
+      "kind": "swap",
+      "ref": "U2",
+      "before_ref": "U2",
+      "after_ref": "U2",
+      "pin": "2",
+      "mate": "1",
+      "before": "SCL",
+      "after": "SDA"
+    }
+  ]
+}
