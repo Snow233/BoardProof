@@ -43,6 +43,20 @@ class CliTests(unittest.TestCase):
         self.assertEqual([i["kind"] for i in self.result()["issues"]], ["detach", "reroute"])
         self.assertEqual(set(self.html.parent.iterdir()), {self.html, self.data})
 
+    def test_sarif_output_is_refreshable_and_contains_findings(self):
+        sarif = self.work / "build" / "review.sarif"
+        self.cli(BASE, SWAP, "--sarif", sarif)
+        report = json.loads(sarif.read_text(encoding="utf-8"))
+        self.assertEqual(report["version"], "2.1.0")
+        self.assertTrue(any(item["ruleId"] == "boardproof/swap"
+                            for item in report["runs"][0]["results"]))
+        self.cli(BASE, EXAMPLES / "broken", "--sarif", sarif)
+        self.assertTrue(sarif.is_file())
+
+    def test_sarif_collision_is_rejected(self):
+        sarif = self.work / "build" / "report.sarif"
+        self.cli(BASE, SWAP, "--json", sarif, "--sarif", sarif, status=2)
+
     def test_demo_is_relative_to_script_and_ordered(self):
         self.cli("--demo", "--html", self.html, "--json", self.data)
         self.assertTrue(self.html.is_file())

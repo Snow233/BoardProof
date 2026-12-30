@@ -1,0 +1,88 @@
+"""Render BoardProof findings as SARIF 2.1.0 for CI and code scanning tools."""
+from __future__ import annotations
+
+import json
+from typing import Any
+
+
+_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
+_URI = "https://github.com/Snow233/BoardProof"
+
+
+def _message(case: dict[str, Any], issue: dict[str, Any]) -> str:
+    before = issue.get("before", "")
+    after = issue.get("after", "")
+    ref = issue.get("ref", "")
+    pin = issue.get("pin", "")
+    endpoint = f"{ref}.{pin}" if ref and pin else ref
+    transition = f" {before!r} → {after!r}" if before != after else ""
+    where = f" {endpoint}" if endpoint else ""
+    return f"{case.get('title', 'BoardProof')}{where} {issue.get('label', issue.get('kind', 'change'))}{transition}".strip()
+
+
+def _location(issue: dict[str, Any], field: str) -> dict[str, Any] | None:
+    source = issue.get(field)
+    if not isinstance(source, dict) or not source.get("file") or not source.get("lines"):
+        return None
+    line = source["lines"][0]
+    if type(line) is not int or line < 1:
+        return None
+    return {
+        "physicalLocation": {
+            "artifactLocation": {"uri": str(source["file"])},
+            "region": {"startLine": line},
+        }
+    }
+
+
+def render(cases: list[dict[str, Any]]) -> str:
+    """Return a deterministic SARIF document containing every review issue."""
+    if not cases:
+        raise ValueError("SARIF 报告需要至少一个对比结果")
+    rules: dict[str, dict[str, Any]] = {}
+    results = []
+    for case in cases:
+        report = case.get("result", {})
+        for issue in report.get("issues", []):
+            kind = str(issue.get("kind", "change"))
+            rule_id = f"boardproof/{kind}"
+            rules.setdefault(rule_id, {
+                "id": rule_id,
+                "name": kind,
+                "shortDescription": {"text": issue.get("label", kind)},
+                "helpUri": _URI,
+            })
+            severity = issue.get("severity")
+            level = "note" if severity == "info" else "error"
+            locations = [loc for loc in (_location(issue, "before_source"),
+                                          _location(issue, "after_source")) if loc]
+            result = {
+                "ruleId": rule_id,
+                "level": level,
+                "message": {"text": _message(case, issue)},
+                "properties": {
+                    "case": case.get("title", ""),
+                    "kind": kind,
+                    "severity": severity,
+                    "ref": issue.get("ref", ""),
+                    "pin": issue.get("pin", ""),
+                    "before": issue.get("before", ""),
+                    "after": issue.get("after", ""),
+                },
+            }
+            if locations:
+                result["locations"] = locations
+            results.append(result)
+    document = {
+        "$schema": _SCHEMA,
+        "version": "2.1.0",
+        "runs": [{
+            "tool": {"driver": {
+                "name": "BoardProof",
+                "informationUri": _URI,
+                "rules": [rules[key] for key in sorted(rules)],
+            }},
+            "results": results,
+        }],
+    }
+    return json.dumps(document, ensure_ascii=False, indent=2, allow_nan=False) + "\n"

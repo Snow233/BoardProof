@@ -35,6 +35,7 @@ def _arguments(argv):
     parser.add_argument("--strict", action="store_true", help="有待核对的变更时退出码为 1")
     parser.add_argument("--html", type=Path, help="输出离线 HTML 报告")
     parser.add_argument("--json", type=Path, help="输出结果对象，演示模式输出三个结果的数组")
+    parser.add_argument("--sarif", type=Path, help="输出 SARIF 2.1.0 报告，便于接入 CI 和代码扫描")
     args = parser.parse_args(argv)
     if args.demo:
         if any(v is not None for v in (args.before, args.after, args.before_pcb,
@@ -82,6 +83,13 @@ def _prior_report(path, kind):
                 return False
             stream.seek(-len(HTML_MARK), 2)
             return stream.read() == HTML_MARK.encode("ascii")
+    if kind == "sarif":
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            return False
+        return (isinstance(data, dict) and data.get("version") == "2.1.0"
+                and isinstance(data.get("runs"), list) and bool(data["runs"]))
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except ValueError:
@@ -97,12 +105,14 @@ def _prior_report(path, kind):
 
 def _check_destinations(args):
     inputs = [p for p in (args.before, args.after, args.intent) if p]
-    if args.html and args.json:
-        html, data = args.html.resolve(), args.json.resolve()
-        if (str(html).casefold() == str(data).casefold()
-                or html in data.parents or data in html.parents):
-            raise ValueError("HTML 和 JSON 需要两个独立的文件路径")
-    for kind, path in (("html", args.html), ("json", args.json)):
+    destinations = [("html", args.html), ("json", args.json), ("sarif", args.sarif)]
+    paths = [(kind, path.resolve()) for kind, path in destinations if path]
+    for i, (kind, path) in enumerate(paths):
+        for other_kind, other in paths[i + 1:]:
+            if (str(path).casefold() == str(other).casefold()
+                    or path in other.parents or other in path.parents):
+                raise ValueError(f"{kind} 和 {other_kind} 需要两个独立的文件路径")
+    for kind, path in destinations:
         if not path:
             continue
         if path.is_symlink():
@@ -125,6 +135,10 @@ def _write_reports(args, cases):
         results = [case["result"] for case in cases]
         outputs[args.json] = json.dumps(results if args.demo else results[0],
                                         ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+    if args.sarif:
+        from src.sarif import render
+
+        outputs[args.sarif] = render(cases)
 
     # Finish both files before replacing either previous report.
     with ExitStack() as cleanup:
@@ -242,7 +256,7 @@ def main(argv=None):
             failed = True
         if args.intent and not result["intent"]["ok"]:
             failed = True
-    for path in (args.html, args.json):
+    for path in (args.html, args.json, args.sarif):
         if path:
             print(f"已写入 {path}")
     return int(failed)
