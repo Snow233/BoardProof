@@ -255,7 +255,7 @@ def _pcb(path, *, board_id="", title="", fmt="epcb2"):
     return board
 
 
-def _project(path, selector):
+def _select_pcb(path, selector):
     profile = _object(_json(path).get("profile"), "profile")
     pcbs = _object(profile.get("pcbs"), "profile.pcbs")
     choices = {}
@@ -274,7 +274,11 @@ def _project(path, selector):
                 if selector is None or selector in (key, title)]
     if len(selected) != 1:
         raise ValueError("请指定唯一 PCB 名称或 UUID，可选 " + ("、".join(choices.values()) or "无"))
-    uid, name = selected[0]
+    return selected[0]
+
+
+def _project(path, selector):
+    uid, name = _select_pcb(path, selector)
     file = path.parent / "pcb" / (name + ".epcb2")
     if not file.resolve().is_relative_to(path.parent.resolve()):
         raise ValueError("PCB 文件位于项目目录之外")
@@ -293,12 +297,18 @@ def load(path: str | Path, pcb: str | None = None) -> dict:
         ext = path.suffix.lower()
         if ext == ".eprj3":
             return _project(path, pcb)
+        if ext == ".zip":
+            from .project_zip import open_project_zip
+
+            with open_project_zip(path) as (index, board):
+                uid, name = _select_pcb(index, pcb)
+                return _pcb(board(name), board_id=uid, title=name, fmt="eprj3")
         if pcb is not None:
-            raise ValueError("仅工程目录或 .eprj3 可指定 PCB")
+            raise ValueError("仅工程目录、.eprj3 或 .zip 可指定 PCB")
         if ext == ".epcb2":
             return _pcb(path)
         if ext in (".json", ".net"):
             return _netlist(path)
-        raise ValueError("不支持的输入，请提供 .eprj3 工程、.epcb2 或 JSON 网表")
+        raise ValueError("不支持的输入，请提供 .eprj3 工程或其 .zip 包、.epcb2 或 JSON 网表")
     except (OSError, ValueError, RecursionError) as err:
         raise ValueError(f"{path.name}，{err}") from err
