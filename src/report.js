@@ -95,6 +95,45 @@ const selectCase = index => {
       watchBlock.append(line);
     }
   }
+  const impact = report.impact, impactBlock = byId("impact");
+  impactBlock.hidden = !impact;
+  if (impact) {
+    const labels = {added:"新增网络", removed:"移除网络", rename:"网络改名",
+      reroute:"网络改接", split:"网络拆分", merge:"网络合并",
+      repartition:"网络重分配", modified:"网络成员变化"};
+    impactBlock.replaceChildren($("summary", "全板网络影响　" + impact.changed +
+      " 个网络区域　移除端点 " + impact.removed_endpoints + "，新增端点 " + impact.added_endpoints));
+    for (const row of impact.rows) {
+      const before = row.before_nets.join("、") || "（无）";
+      const after = row.after_nets.join("、") || "（无）";
+      const flags = row.flags.length ? "　" + row.flags.join("、") : "";
+      const line = $("p", (labels[row.kind] || row.kind) + "　" + before + " → " + after +
+        "　保留 " + row.retained + "，移除 " + row.removed + "，新增 " + row.added + flags);
+      if (row.before_preview.length) line.append($("br"), $("span", "旧端点　" + row.before_preview.join("、")));
+      if (row.after_preview.length) line.append($("br"), $("span", "新端点　" + row.after_preview.join("、")));
+      impactBlock.append(line);
+    }
+  }
+  const bom = report.bom, bomBlock = byId("bom");
+  bomBlock.hidden = !bom;
+  if (bom) {
+    bomBlock.replaceChildren($("summary", "BOM 影响　" + bom.changes.length + " 件替换　" +
+      bom.added.length + " 件新增　" + bom.removed.length + " 件移除　" +
+      bom.group_deltas.length + " 个物料组数量变化"));
+    const itemText = item => [item.device, item.value, item.footprint].filter(Boolean).join(" / ") || "（未填写）";
+    for (const row of bom.changes) {
+      const line = $("p", "替换　" + row.before_ref + " → " + row.after_ref + "　" +
+        itemText(row.before) + " → " + itemText(row.after));
+      bomBlock.append(line);
+    }
+    for (const row of bom.added) bomBlock.append($("p", "新增　" + row.ref + "　" + itemText(row.key)));
+    for (const row of bom.removed) bomBlock.append($("p", "移除　" + row.ref + "　" + itemText(row.key)));
+    for (const row of bom.group_deltas) {
+      const delta = row.delta > 0 ? "+" + row.delta : String(row.delta);
+      bomBlock.append($("p", "数量　" + itemText(row.key) + "　" +
+        row.before_count + " → " + row.after_count + "（" + delta + "）"));
+    }
+  }
   reset();
 };
 function reset(group="all", keep=false) {

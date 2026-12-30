@@ -31,6 +31,9 @@ def _arguments(argv):
     parser.add_argument("--demo", action="store_true", help="依次审查换型、错接和改名三个案例")
     parser.add_argument("--intent", type=Path, help="核对改版意图清单，发现不符时退出码为 1")
     parser.add_argument("--watch", metavar="REF", help="追踪一个器件的同网端点变化")
+    parser.add_argument("--impact", action="store_true",
+                        help="汇总全板网络改名、分裂、合并和端点影响")
+    parser.add_argument("--bom", action="store_true", help="生成型号、参数和封装的 BOM 影响摘要")
     parser.add_argument("--details", action="store_true", help="逐条显示变更、旧新版行号及清单差异")
     parser.add_argument("--strict", action="store_true", help="有待核对的变更时退出码为 1")
     parser.add_argument("--html", type=Path, help="输出离线 HTML 报告")
@@ -40,7 +43,7 @@ def _arguments(argv):
     if args.demo:
         if any(v is not None for v in (args.before, args.after, args.before_pcb,
                                         args.after_pcb, args.intent, args.watch)):
-            parser.error("--demo 不能与工程路径、选板参数或 --intent 合用")
+            parser.error("--demo 不能与工程路径、选板参数、--intent 或 --watch 合用")
     elif not (args.before and args.after):
         parser.error("请同时提供旧版和新版路径，或使用 --demo")
     return parser, args
@@ -53,7 +56,20 @@ def _case(title, before, after):
 def _cases(args):
     if args.demo:
         base = load(EXAMPLES / "base")
-        return [_case(title, base, load(EXAMPLES / name)) for name, title in DEMOS]
+        cases = []
+        for name, title in DEMOS:
+            after = load(EXAMPLES / name)
+            case = _case(title, base, after)
+            if args.bom:
+                from src.bom import summarize
+
+                case["result"]["bom"] = summarize(base, after)
+            if args.impact:
+                from src.impact import summarize_impact
+
+                case["result"]["impact"] = summarize_impact(base, after)
+            cases.append(case)
+        return cases
     before = load(args.before, args.before_pcb)
     after = load(args.after, args.after_pcb)
     title = f"{args.before.name or before['name']} → {args.after.name or after['name']}"
@@ -72,6 +88,14 @@ def _cases(args):
         from src.watch import watch
 
         case["result"]["watch"] = watch(before, after, args.watch)
+    if args.impact:
+        from src.impact import summarize_impact
+
+        case["result"]["impact"] = summarize_impact(before, after)
+    if args.bom:
+        from src.bom import summarize
+
+        case["result"]["bom"] = summarize(before, after)
     return [case]
 
 
@@ -96,8 +120,14 @@ def _prior_report(path, kind):
         return False
     items = data if isinstance(data, list) else [data]
     keys = {"version", "before", "after", "matched", "matched_by_id", "lost", "gained",
-            "changed_pins", "review", "info", "verdict", "issues", "watch"}
-    allowed = (keys, keys - {"watch"})
+            "changed_pins", "review", "info", "verdict", "issues", "watch", "impact", "bom"}
+    optional = {"watch", "impact", "bom"}
+    required = keys - optional
+    optional = sorted(optional)
+    allowed = []
+    for mask in range(1 << len(optional)):
+        subset = {item for i, item in enumerate(optional) if mask & (1 << i)}
+        allowed.append(required | subset)
     return bool(items) and all(isinstance(r, dict) and any(r.keys() - {"intent"} == item
                                                            for item in allowed)
                                for r in items)
@@ -220,6 +250,37 @@ def _summary(case):
         identity = "，身份待核" if tracked["identity_changed"] else ""
         print(f"接口追踪 {tracked['before_ref']} → {tracked['after_ref'] or '已移除'} · "
               f"{changed} 个引脚有同网变化{identity}")
+    if "impact" in r:
+        impact = r["impact"]
+        print(f"全板网络影响 · {impact['changed']} 个网络区域 · "
+              f"移除端点 {impact['removed_endpoints']}，新增端点 {impact['added_endpoints']}")
+    if "bom" in r:
+        bom = r["bom"]
+        print(f"BOM 影响 · {len(bom['changes'])} 件替换，{len(bom['added'])} 件新增，"
+              f"{len(bom['removed'])} 件移除，{len(bom['group_deltas'])} 个物料组数量变化")
+
+
+def _bom_details(report):
+    bom = report.get("bom")
+    if not bom:
+        return
+    for item in bom["changes"]:
+        fields = "、".join(item["changed"])
+        print(f"  [BOM替换] {item['before_ref']} → {item['after_ref']} · 变更 {fields}")
+        before = item["before"]
+        after = item["after"]
+        print(f"    旧 {before['device']} / {before['value']} / {before['footprint']}")
+        print(f"    新 {after['device']} / {after['value']} / {after['footprint']}")
+    for item in bom["added"]:
+        key = item["key"]
+        print(f"  [BOM新增] {item['ref']} · {key['device']} / {key['value']} / {key['footprint']}")
+    for item in bom["removed"]:
+        key = item["key"]
+        print(f"  [BOM移除] {item['ref']} · {key['device']} / {key['value']} / {key['footprint']}")
+    for item in bom["group_deltas"]:
+        key = item["key"]
+        print(f"  [BOM数量] {key['device']} / {key['value']} / {key['footprint']} · "
+              f"{item['before_count']} → {item['after_count']}（{item['delta']:+d}）")
 
 
 def _watch_details(report):
@@ -237,6 +298,26 @@ def _watch_details(report):
             print("    新增同网 " + "、".join(row["added"]))
 
 
+def _impact_details(report):
+    impact = report.get("impact")
+    if not impact:
+        return
+    labels = {"added": "新增网络", "removed": "移除网络", "rename": "网络改名",
+              "reroute": "网络改接", "split": "网络拆分", "merge": "网络合并",
+              "repartition": "网络重分配", "modified": "网络成员变化"}
+    for row in impact["rows"]:
+        before = "、".join(row["before_nets"]) or "（无）"
+        after = "、".join(row["after_nets"]) or "（无）"
+        flags = "，".join(row["flags"])
+        suffix = f"，{flags}" if flags else ""
+        print(f"  [网络影响] {labels.get(row['kind'], row['kind'])}  {before} → {after}  "
+              f"保留 {row['retained']}，移除端点 {row['removed']}，新增端点 {row['added']}{suffix}")
+        if row["before_preview"]:
+            print("    旧端点 " + "、".join(row["before_preview"]))
+        if row["after_preview"]:
+            print("    新端点 " + "、".join(row["after_preview"]))
+
+
 def main(argv=None):
     parser, args = _arguments(argv)
     try:
@@ -252,6 +333,8 @@ def main(argv=None):
         if args.details:
             _details(result)
             _watch_details(result)
+            _impact_details(result)
+            _bom_details(result)
         if args.strict and result["verdict"] == "review":
             failed = True
         if args.intent and not result["intent"]["ok"]:

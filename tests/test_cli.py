@@ -109,6 +109,47 @@ class CliTests(unittest.TestCase):
         self.assertIn("接口追踪 U2 → U2", output)
         self.assertIn("移除同网", output)
 
+    def test_global_network_impact_summary(self):
+        output = self.cli(BASE, EXAMPLES / "broken", "--impact", "--details",
+                          "--html", self.html, "--json", self.data)
+        result = self.result()
+        self.assertIn("impact", result)
+        self.assertEqual(result["impact"]["changed"], 1)
+        row = result["impact"]["rows"][0]
+        self.assertEqual(row["kind"], "repartition")
+        self.assertIn("全板网络影响", output)
+        self.assertIn("网络重分配", output)
+        self.assertIn("全板网络影响", self.html.read_text(encoding="utf-8"))
+
+    def test_demo_can_include_global_network_impact(self):
+        self.cli("--demo", "--impact", "--json", self.data)
+        results = self.result()
+        self.assertEqual(len(results), 3)
+        self.assertTrue(all("impact" in item for item in results))
+
+    def test_demo_can_include_bom_summary(self):
+        self.cli("--demo", "--bom", "--json", self.data)
+        results = self.result()
+        self.assertEqual(len(results), 3)
+        self.assertTrue(all("bom" in item for item in results))
+        self.assertEqual(len(results[0]["bom"]["changes"]), 1)
+
+    def test_bom_summary_and_details(self):
+        output = self.cli(BASE, SWAP, "--bom", "--details", "--json", self.data,
+                          "--html", self.html)
+        report = self.result()
+        self.assertEqual(len(report["bom"]["changes"]), 1)
+        self.assertEqual(report["bom"]["changes"][0]["before_ref"], "U2")
+        self.assertEqual(report["bom"]["changes"][0]["changed"], ["device"])
+        self.assertIn("BOM 影响", output)
+        self.assertIn("[BOM替换] U2 → U2", output)
+        self.assertIn("[BOM数量] TS-06A", output)
+        self.assertIn("BOM 影响", self.html.read_text(encoding="utf-8"))
+
+        self.cli(BASE, EXAMPLES / "rename", "--bom", "--json", self.data)
+        self.assertEqual(self.result()["bom"]["changes"], [])
+        self.assertEqual(self.result()["bom"]["group_deltas"], [])
+
     def test_details_show_evidence_without_altering_verdict(self):
         args = (BASE, SWAP, "--intent", EXAMPLES / "swap-intent.json", "--json", self.data)
         compact = self.cli(*args, status=1)
