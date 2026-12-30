@@ -11,10 +11,10 @@
 h1,h2,p{margin:0}button,input,select{font:inherit;color:inherit}button,select{cursor:pointer;background:white;border:1px solid var(--line);border-radius:7px;padding:6px 11px}
 button:hover{background:#edf5f2}button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid #22ae99;outline-offset:1px}
 [hidden]{display:none!important}.flex,header,.brand{display:flex;align-items:center;gap:10px}.spread{justify-content:space-between}.wrap{flex-wrap:wrap}.tiny,footer{font-size:12px;color:var(--muted)}.mono,b,code{font-family:var(--mono)}
-header{padding:13px max(3vw,calc((100% - 1400px)/2));background:#fff;border-bottom:1px solid var(--line);justify-content:space-between}
+header{padding:10px max(3vw,calc((100% - 1400px)/2));background:#fff;border-bottom:1px solid var(--line);justify-content:space-between}
 .brand{font-weight:770;font-size:20px;letter-spacing:-.55px}.brand small{padding-left:13px;border-left:1px solid var(--line);font-size:13px;font-weight:500;color:var(--muted);letter-spacing:0}
 #chooser{max-width:100%;font-size:13px;font-weight:550}main,footer{width:min(94vw,1400px);margin:auto}
-#headline{margin:21px 0 15px;overflow-wrap:anywhere}h1{font-size:clamp(19px,2vw,27px);line-height:1.4;letter-spacing:-.4px}#context{margin-top:3px}
+#headline{margin:14px 0 12px;overflow-wrap:anywhere}h1{font-size:clamp(19px,2vw,27px);line-height:1.4;letter-spacing:-.4px}#context{margin-top:3px}
 #verdict,.badge{border-radius:5px;padding:3px 8px;font-weight:600;font-size:12px;white-space:nowrap}
 #verdict{background:#dcf3eb;color:#046854;padding:6px 12px}#verdict.warn,.review{color:#865109;background:#fff0cd}.change{background:#ffebe3;color:#ae421e}.info{background:#e0f4ee;color:#166956}
 .panel,#intent{background:white;border:1px solid var(--line);border-radius:13px;overflow:hidden;min-width:0;box-shadow:0 2px 5px #132e2d04}
@@ -78,6 +78,10 @@ h2{font-size:15px;font-weight:680}.tools input{width:100%;margin:13px 0 10px;pad
 .peerlist input{margin-top:8px;width:100%}.pager{padding:7px 0 0;font-size:12px}
 .pager button:disabled{cursor:default;opacity:.5}.pages .pager{padding:5px 16px 10px}.pages button{color:var(--ink)}
 .cols.singleCol{grid-template-columns:1fr}
+#guide{padding:10px 14px;margin:0 0 12px;border:1px solid #c7e1d7;border-radius:11px;background:#e6f3ef;font-size:13px;overflow-wrap:anywhere}
+#guide .hint{flex:1;min-width:min(100%,230px)}#step{color:#126e60;font-weight:700;white-space:nowrap;letter-spacing:.03em}
+#guide button,#guide summary{font-size:12px;color:#135d53;cursor:pointer}#guide button{background:#ffffff90;padding:4px 10px;border-color:#b6d6ce}
+#guide code{display:block;user-select:all;background:white;padding:9px;border-radius:6px;overflow-wrap:anywhere;margin-top:5px}
 #brief{padding:10px 14px;margin-bottom:12px;font-size:13px;overflow-wrap:anywhere}
 #brief summary{cursor:pointer;font-weight:600;color:var(--green)}#brief summary .tiny{font-weight:400;margin-left:12px}
 #brief p{margin:8px 0}#brief button,.briefAction button{font-size:12px;padding:5px 10px}
@@ -87,6 +91,23 @@ h2{font-size:15px;font-weight:680}.tools input{width:100%;margin:13px 0 10px;pad
 .briefAction{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
 .briefAction button:first-child,#saveBrief{background:#0c6b5b;color:white;border-color:#0c6b5b}
 .briefAction button:disabled{background:#e1f4ee;color:var(--green);border-color:transparent;cursor:default}
+#reviewTools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+#reviewTools details{flex:1 1 auto;margin:0;min-width:0;padding:9px 12px}
+#reviewTools details[open]{flex-basis:100%;order:1}
+#reviewTools summary{font-weight:560;line-height:1.6}
+#reviewTools details:not([open]) summary{white-space:normal}
+#reviewTools details:not([open]):hover{border-color:#8bc4b5}
+#reviewTools #brief:not([open]) .tiny{display:none}
+#reviewTools #brief:not([open]){flex:0 0 auto}
+#reviewTools #brief:only-child{flex:1}
+#reviewTools #brief[open]{border-color:#86b6a9}
+#reviewTools #intent.fail summary{color:#9c431e}
+.recordRef{display:block;font:11px/1.4 var(--mono);color:var(--muted);margin-top:6px;overflow-wrap:anywhere}
+#filters .filterBreak{flex-basis:100%;height:0;border-top:1px solid #ecf0ef}
+#filters button{min-width:0}
+#detail h2{line-height:1.4}
+@media(min-width:821px){aside{position:sticky;top:12px;max-height:calc(100vh - 24px)}.stage{gap:10px}}
+@media(min-width:821px) and (max-height:790px){#map svg{height:clamp(207px,30vh,238px)}.bar,.legend{padding:7px 14px}#finder{padding:6px 10px}#detail{padding:12px 16px}.cols{margin-top:8px}.side{padding:9px 12px}#guide{padding:7px 12px;margin-bottom:9px}#reviewTools{margin-bottom:9px}}
 #detail .flex{min-width:0}#detail b,.row b,#caption,#coord{min-width:0;overflow-wrap:anywhere}
 .lint #caption,.lint #coord{overflow-wrap:anywhere}.lint .row .flex b{min-width:0}
 #inventory{padding:10px 16px}#inventory summary{cursor:pointer;color:var(--muted);font-size:13px}#inventory p{font:13px/1.7 var(--mono);overflow-wrap:anywhere;padding:9px 0}
@@ -103,6 +124,11 @@ footer{padding:13px 0 20px}footer summary{cursor:pointer}footer p{max-width:890p
 </header>
 <main>
 <section id="headline" class="flex spread wrap"><div><h1 id="title"></h1><p id="context" class="tiny"></p></div><span id="verdict"></span></section>
+<section id="guide" hidden><div class="flex wrap">
+<span id="step" class="mono"></span><p id="tip" class="hint"></p>
+<button id="replay" aria-expanded="false">复现命令</button><button id="nextCase">下一例 →</button>
+</div><code id="command" hidden></code></section>
+<section id="reviewTools" aria-label="审查工具">
 <details id="intent" hidden></details>
 <details id="watch" class="panel" hidden></details>
 <details id="impact" class="panel" hidden></details>
@@ -117,6 +143,7 @@ footer{padding:13px 0 20px}footer summary{cursor:pointer}footer p{max-width:890p
 <div class="flex"><button id="selectBrief">选中全文</button><button id="saveBrief">保存 Markdown</button></div></div>
 </div>
 </details>
+</section>
 <div class="workspace">
 <aside class="panel">
 <div class="tools"><div class="flex spread"><h2><span class="comparison">变更清单</span><span class="single">引脚复核</span></h2><span id="count" class="tiny"></span></div>

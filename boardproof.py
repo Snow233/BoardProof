@@ -466,6 +466,14 @@ def _impact_details(report):
             print("    新端点 " + "、".join(map(_display, row["after_preview"])))
 
 
+def exit_status(args, result):
+    """Status for a successfully evaluated case, shared with the walkthrough."""
+    return int(bool((args.strict and result.get("verdict") == "review")
+                    or (args.sync and not result["sync"]["ok"])
+                    or (args.intent and not result["intent"]["ok"])
+                    or (args.lint_strict and not result["lint"]["ok"])))
+
+
 def main(argv=None):
     parser, args = _arguments(argv)
     try:
@@ -487,13 +495,7 @@ def main(argv=None):
             _impact_details(result)
             _bom_details(result)
             _lint_details(result)
-        if args.strict and result.get("verdict") == "review":
-            failed = True
-        if args.sync and not result["sync"]["ok"]:
-            failed = True
-        if args.intent and not result["intent"]["ok"]:
-            failed = True
-        if args.lint_strict and not result["lint"]["ok"]:
+        if exit_status(args, result):
             failed = True
     for path in (args.html, args.json, args.sarif, args.markdown):
         if path:

@@ -6,7 +6,9 @@ BoardProof 读取嘉立创 EDA 专业版的两个文件夹工程，按器件和�
 
 **[观看或下载演示视频](https://raw.githubusercontent.com/Snow233/BoardProof/main/docs/BoardProof.mp4)** · 1 分 52 秒，中文字幕，静音。[视频简介、章节和原始终端记录](docs/demo.md) · [目标验收表](#目标验收表) · [桌面版实测](docs/editor.md)
 
-![温度记录板的两处换脚符合计划，但 U2 换型未在清单内](docs/checklist.png)
+**无需安装即可试用。** [下载八个交互案例](https://raw.githubusercontent.com/Snow233/BoardProof/main/docs/BoardProof.html)，或在解压后的仓库双击 [docs/BoardProof.html](docs/BoardProof.html)。从「只批准了换脚」开始，点 U2.1 查看同网端点，再点「下一例」核对图纸和 PCB。每例的「复现命令」会显示生成方法与预期退出码。无需登录、联网或安装 EDA。
+
+![实际离线报告中两项换脚已匹配，U2 型号变化为计划外，第 39 行可核实](docs/walkthrough.jpg)
 
 ## 安装和首次运行
 
@@ -71,6 +73,7 @@ python3 -B boardproof.py examples/spare-wired.json --lint --nc examples/spare-nc
 | 备用脚误接电源 | `python3 boardproof.py examples/spare-wired.json --lint --nc examples/spare-nc.csv --lint-strict --details` | 退出 1，清单第 2 行失效，J1.4 已接入 +3V3 |
 | 多板、冲突记录、空网与缺脚等边界 | `python3 -B -m unittest discover -s tests -v` | 必测全部通过。未放置官方工程或桌面导出时跳过相应可选测试 |
 | 示例可复现 | `python3 examples/generate.py --check` | 四份文件夹工程与生成器结果一致 |
+| 离线交互演示可复现 | `python3 -B tools/showcase.py --check` | 八例结果和界面与仓库内的单文件演示逐字节一致 |
 | 万件板性能与正确性 | `python3 -B tools/benchmark.py` | 2 万脚中 100 脚改接，减少 990000 对、新增 800 对，反向对称 |
 | 官方样例与编辑器读数 | [桌面实测命令和验收记录](docs/editor.md) | 文件读取器 50 个案例通过，编辑器同版差异 0、交叉差异 2 |
 | 模型解释与事实核对 | [Codex Skill 的五次独立试验](docs/agent.md) | 覆盖换脚、误接电源、预留脚清单、接口对端变化和 UID 失效，结论均回到结构化证据 |

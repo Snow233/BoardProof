@@ -110,9 +110,33 @@ const selectCase = index => {
   entries = lint ? lintEntries() : reviewEntries();
   document.body.classList.toggle("lint", Boolean(lint));
   byId("title").textContent = current.title;
+  byId("guide").hidden = !current.guide;
+  if (current.guide) {
+    const guide = current.guide;
+    byId("step").textContent = "示例 " + (index+1) + " / " + cases.length;
+    byId("tip").textContent = guide.tip;
+    const command = byId("command"), replay = byId("replay");
+    command.textContent = guide.command;
+    command.hidden = true;
+    replay.textContent = "复现命令 · 退出 " + guide.exit;
+    replay.setAttribute("aria-expanded","false");
+    replay.onclick = ()=>{
+      command.hidden = !command.hidden;
+      replay.setAttribute("aria-expanded",String(!command.hidden));
+    };
+    byId("nextCase").textContent = index === cases.length-1 ? "回到首例" : "下一例 →";
+    byId("nextCase").onclick = ()=>{
+      chooser.value = String((index+1)%cases.length);
+      selectCase(Number(chooser.value));
+      window.scrollTo(0,0);
+    };
+  }
   byId("revisionHelp").hidden = !!report.sync;
   byId("syncHelp").hidden = !report.sync;
-  for (const id of ["intent","watch","impact","bom"]) byId(id).hidden = true;
+  for (const id of ["intent","watch","impact","bom"]) {
+    byId(id).hidden = true;
+    byId(id).open = false;
+  }
   if (lint) return initLint();
   document.title = "BoardProof · " + current.title;
   document.querySelector(".brand small").textContent = report.sync ? "原理图与 PCB 核对" : "板级改版审查";
@@ -146,10 +170,10 @@ const selectCase = index => {
       byId("verdict").className = "warn";
     }
     block.className = plan.ok ? "" : "fail";
-    block.open = !plan.ok;
+    block.open = Object.keys(plan.mismatches).length > 0;
     block.replaceChildren($("summary", (plan.ok ? "符合清单" : "清单不符") +
       "　已匹配 " + plan.matched + "/" + plan.expected + "　计划外 " + plan.unexpected.length +
-      "　未执行 " + plan.missing.length + (plan.bound ? "　已绑定版本" : "　未绑定版本")));
+      "　未执行 " + plan.missing.length), $("p",plan.bound ? "已绑定版本摘要" : "未绑定版本摘要","tiny"));
     for (const i of entries.filter(i => i.approval === "unexpected" || i.planned).slice(0,12)) {
       const item = i.planned || i;
       const text = approvalText[i.approval] + "　" + keyOf(item) + "  " + valueOf(item,"before") +
@@ -223,8 +247,8 @@ const selectCase = index => {
   bomBlock.hidden = !bom;
   if (bom) {
     bomBlock.replaceChildren($("summary", "BOM 影响　" + bom.changes.length + " 件替换　" +
-      bom.added.length + " 件新增　" + bom.removed.length + " 件移除　" +
-      bom.group_deltas.length + " 个物料组数量变化"));
+      bom.added.length + " 件新增　" + bom.removed.length + " 件移除"),
+      $("p",bom.group_deltas.length + " 个物料组数量变化","tiny"));
     const itemText = item => [item.device, item.value, item.footprint].filter(Boolean).join(" / ") || "（未填写）";
     for (const row of bom.changes) {
       const line = $("p", "替换　" + row.before_ref + " → " + row.after_ref + "　" +
@@ -278,8 +302,9 @@ function drawRows() {
     ["review",report.sync ? "器件" : "待核",report.review],...(report.sync ? [] : [["info","改名",report.info]])];
   if (report.intent) groups.push(["unexpected","计划外",report.intent.unexpected.length],
     ["missing","未执行",report.intent.missing.length],["matched","已匹配",report.intent.matched]);
-  byId("filters").replaceChildren(...groups.map(([id,label,n]) =>
-    control(label + " " + n, () => reset(id,true), id === filter)));
+  const buttons = groups.map(([id,label,n]) => control(label + " " + n, () => reset(id,true), id === filter));
+  if (report.intent) buttons.splice(4,0,$("span",null,"filterBreak"));
+  byId("filters").replaceChildren(...buttons);
   byId("count").textContent = visible.length + " / " + entries.length + " 项";
   const list = byId("rows"), frag = document.createDocumentFragment();
   for (const i of visible.slice(0,shown)) {
@@ -292,6 +317,11 @@ function drawRows() {
       ? "预期 " + valueOf(i.planned,"after") + " · 实际 " + valueOf(i,"after")
       : valueOf(i,"before") + " → " + valueOf(i,"after");
     button.append(head, $("p",summary));
+    const evidence = i.after_source || i.source || i.before_source || i.plan_source;
+    if (evidence) {
+      const source = i.after_source ? sideTitle("after") : i.before_source ? sideTitle("before") : "";
+      button.append($("span",source + " " + evidence.file + " · 第 " + evidence.lines[0] + " 行","recordRef"));
+    }
     frag.append(button);
   }
   if (!visible.length) {
