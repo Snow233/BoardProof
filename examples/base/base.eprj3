@@ -1,0 +1,23 @@
+{
+  "name": "base",
+  "format": "folder",
+  "pcb_count": 1,
+  "profile": {
+    "boards": {
+      "ba01000000000001": {
+        "uuid": "ba01000000000001",
+        "title": "Thermal Logger",
+        "zIndex": 1
+      }
+    },
+    "pcbs": {
+      "ba01000000000002": {
+        "uuid": "ba01000000000002",
+        "title": "Main",
+        "board": "ba01000000000001"
+      }
+    },
+    "schematics": {},
+    "sheets": {}
+  }
+}
