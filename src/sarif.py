@@ -35,6 +35,21 @@ def _location(issue: dict[str, Any], field: str) -> dict[str, Any] | None:
     }
 
 
+def _lint_location(finding: dict[str, Any]) -> dict[str, Any] | None:
+    source = finding.get("source")
+    if not isinstance(source, dict) or not source.get("file") or not source.get("lines"):
+        return None
+    line = source["lines"][0]
+    if type(line) is not int or line < 1:
+        return None
+    return {
+        "physicalLocation": {
+            "artifactLocation": {"uri": str(source["file"])},
+            "region": {"startLine": line},
+        }
+    }
+
+
 def render(cases: list[dict[str, Any]]) -> str:
     """Return a deterministic SARIF document containing every review issue."""
     if not cases:
@@ -72,6 +87,38 @@ def render(cases: list[dict[str, Any]]) -> str:
             }
             if locations:
                 result["locations"] = locations
+            results.append(result)
+        lint = report.get("lint")
+        for finding in lint.get("findings", []) if isinstance(lint, dict) else []:
+            rule_id = str(finding.get("rule", "boardproof/lint"))
+            message = str(finding.get("message", rule_id))
+            rules.setdefault(rule_id, {
+                "id": rule_id,
+                "name": rule_id.rsplit("/", 1)[-1],
+                "shortDescription": {"text": message},
+                "helpUri": _URI,
+            })
+            severity = finding.get("severity")
+            level = "error" if severity == "error" else "warning" if severity == "warning" else "note"
+            ref = finding.get("ref", "")
+            pin = finding.get("pin", "")
+            endpoint = f"{ref}.{pin}" if ref and pin else ref
+            where = f" {endpoint}" if endpoint else ""
+            result = {
+                "ruleId": rule_id,
+                "level": level,
+                "message": {"text": f"{case.get('title', 'BoardProof')}{where} {message}".strip()},
+                "properties": {
+                    "case": case.get("title", ""),
+                    "severity": severity,
+                    "ref": ref,
+                    "pin": pin,
+                    "net": finding.get("net", ""),
+                },
+            }
+            location = _lint_location(finding)
+            if location:
+                result["locations"] = [location]
             results.append(result)
     document = {
         "$schema": _SCHEMA,

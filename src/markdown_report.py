@@ -35,6 +35,10 @@ def _evidence(issue: dict[str, Any]) -> str:
             continue
         lines = ",".join(str(line) for line in source["lines"])
         traces.append(f"{label} {_code(str(source['file']) + '#' + lines)}")
+    source = issue.get("source")
+    if not traces and isinstance(source, dict) and source.get("file") and source.get("lines"):
+        lines = ",".join(str(line) for line in source["lines"])
+        traces.append(f"源 {_code(str(source['file']) + '#' + lines)}")
     return "<br>".join(traces)
 
 
@@ -53,6 +57,21 @@ def _verdict(result: dict[str, Any]) -> str:
 
 
 def _summary_rows(result: dict[str, Any]) -> list[tuple[str, Any]]:
+    lint = result.get("lint")
+    if isinstance(lint, dict) and "verdict" not in result:
+        board = lint.get("board", {})
+        counts = lint.get("counts", {})
+        errors = counts.get("error", 0)
+        warnings = counts.get("warning", 0)
+        status = "需处理" if errors or warnings else "通过"
+        return [
+            ("板名", board.get("name", "")),
+            ("格式", board.get("format", "")),
+            ("器件数量", board.get("parts", 0)),
+            ("结论", status),
+            ("静态检查", f"错误 {errors}，警告 {warnings}，提示 "
+             f"{counts.get('info', 0)}"),
+        ]
     rows = [
         ("结论", _verdict(result)),
         ("器件匹配", result.get("matched", 0)),
@@ -77,6 +96,10 @@ def _summary_rows(result: dict[str, Any]) -> list[tuple[str, Any]]:
         rows.append(("BOM 影响", f"替换 {len(bom.get('changes', []))}，新增 "
                     f"{len(bom.get('added', []))}，移除 {len(bom.get('removed', []))}，"
                     f"数量变化 {len(bom.get('group_deltas', []))}"))
+    if isinstance(lint, dict):
+        counts = lint.get("counts", {})
+        rows.append(("静态检查", f"错误 {counts.get('error', 0)}，警告 "
+                    f"{counts.get('warning', 0)}，提示 {counts.get('info', 0)}"))
     return rows
 
 
@@ -93,7 +116,9 @@ def render(cases: list[dict[str, Any]]) -> str:
         lines.append("")
 
         issues = result.get("issues", [])
-        if not issues:
+        lint = result.get("lint")
+        lint_findings = lint.get("findings", []) if isinstance(lint, dict) else []
+        if not issues and not lint_findings:
             lines.extend(["没有发现逐条变更。", ""])
             continue
         lines.extend([
@@ -102,7 +127,8 @@ def render(cases: list[dict[str, Any]]) -> str:
             "| 级别 | 类型 | 位号 / 引脚 | 变更 | 证据 |",
             "| --- | --- | --- | --- | --- |",
         ])
-        levels = {"change": "变更", "review": "待核", "info": "提示"}
+        levels = {"change": "变更", "review": "待核", "info": "提示",
+                  "error": "错误", "warning": "警告"}
         for issue in issues:
             severity = levels.get(issue.get("severity"), issue.get("severity", ""))
             ref = issue.get("ref", "")
@@ -115,6 +141,19 @@ def render(cases: list[dict[str, Any]]) -> str:
                 _transition(issue),
                 _evidence(issue),
             )) + " |")
+        if lint_findings:
+            for finding in lint_findings:
+                severity = levels.get(finding.get("severity"), finding.get("severity", ""))
+                ref = finding.get("ref", "")
+                pin = finding.get("pin", "")
+                endpoint = f"{ref}.{pin}" if ref and pin else ref
+                lines.append("| " + " | ".join((
+                    _cell(severity),
+                    _cell(finding.get("rule", "")),
+                    _code(endpoint),
+                    _cell(finding.get("message", "")),
+                    _evidence(finding),
+                )) + " |")
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"
 

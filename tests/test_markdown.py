@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 
 from src.loader import load
+from src.lint import scan
 from src.markdown_report import render
 from src.review import compare
 
@@ -55,6 +56,17 @@ class MarkdownReportTests(unittest.TestCase):
         text = render([{"title": "<script>| &", "result": result}])
         self.assertIn("&lt;script&gt;\\| &amp;", text)
         self.assertNotIn("<script>", text)
+
+    def test_lint_summary_uses_single_board_fields(self):
+        board = load(EXAMPLES / "broken")
+        text = render([{"title": "broken 静态检查", "result": {"version": 1,
+                       "lint": scan(board)}}])
+        self.assertIn("| 板名 | Main |", text)
+        self.assertIn("| 器件数量 | 11 |", text)
+        self.assertIn("| 结论 | 需处理 |", text)
+        self.assertIn("| 静态检查 | 错误 0，警告 1，提示 0 |", text)
+        self.assertNotIn("结论 | 未知", text)
+        self.assertNotIn("器件匹配", text)
 
 
 if __name__ == "__main__":

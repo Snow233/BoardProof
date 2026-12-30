@@ -34,6 +34,10 @@ def _arguments(argv):
     parser.add_argument("--impact", action="store_true",
                         help="汇总全板网络改名、分裂、合并和端点影响")
     parser.add_argument("--bom", action="store_true", help="生成型号、参数和封装的 BOM 影响摘要")
+    parser.add_argument("--lint", action="store_true",
+                        help="扫描单板的空网引脚和可疑网络结构")
+    parser.add_argument("--lint-strict", action="store_true",
+                        help="静态检查发现错误或警告时退出码为 1")
     parser.add_argument("--details", action="store_true", help="逐条显示变更、旧新版行号及清单差异")
     parser.add_argument("--strict", action="store_true", help="有待核对的变更时退出码为 1")
     parser.add_argument("--html", type=Path, help="输出离线 HTML 报告")
@@ -42,7 +46,17 @@ def _arguments(argv):
     parser.add_argument("--markdown", type=Path,
                         help="输出 Markdown 审查摘要，便于 GitHub Actions Summary 或 PR")
     args = parser.parse_args(argv)
-    if args.demo:
+    if args.lint:
+        if args.demo or args.after or args.after_pcb or args.intent or args.watch \
+                or args.impact or args.bom or args.strict:
+            parser.error("--lint 只接受一个工程，不能与 --demo、比较参数、--intent、--watch、--impact、--bom 或 --strict 合用")
+        if not args.before:
+            parser.error("--lint 需要提供一个工程或网表路径")
+        if args.html:
+            parser.error("--lint 暂不支持 --html，请使用 --json、--sarif 或 --markdown")
+    elif args.lint_strict:
+        parser.error("--lint-strict 需要与 --lint 合用")
+    elif args.demo:
         if any(v is not None for v in (args.before, args.after, args.before_pcb,
                                         args.after_pcb, args.intent, args.watch)):
             parser.error("--demo 不能与工程路径、选板参数、--intent 或 --watch 合用")
@@ -56,6 +70,17 @@ def _case(title, before, after):
 
 
 def _cases(args):
+    if args.lint:
+        from src.lint import scan
+
+        board = load(args.before, args.before_pcb)
+        report = scan(board)
+        result = {
+            "version": 1,
+            "lint": report,
+        }
+        title = f"{args.before.name or board['name']} 静态检查"
+        return [dict(title=title, before=board, after=board, result=result)]
     if args.demo:
         base = load(EXAMPLES / "base")
         cases = []
@@ -127,6 +152,11 @@ def _prior_report(path, kind):
     except ValueError:
         return False
     items = data if isinstance(data, list) else [data]
+    if all(isinstance(item, dict) and isinstance(item.get("lint"), dict)
+           for item in items):
+        return bool(items) and all(item["lint"].get("version") == 1
+                                   and isinstance(item["lint"].get("findings"), list)
+                                   for item in items)
     keys = {"version", "before", "after", "matched", "matched_by_id", "lost", "gained",
             "changed_pins", "review", "info", "verdict", "issues", "watch", "impact", "bom"}
     optional = {"watch", "impact", "bom"}
@@ -228,7 +258,7 @@ def _details(result):
         return item["kind"], item["ref"], item["pin"], item["before"]
 
     unexpected = set(map(identity, plan["unexpected"])) if plan else set()
-    for item in result["issues"]:
+    for item in result.get("issues", []):
         prefix = ""
         if plan and item["severity"] != "info":
             prefix = "[计划外] " if identity(item) in unexpected else "[已匹配] "
@@ -249,6 +279,12 @@ def _details(result):
 
 def _summary(case):
     r = case["result"]
+    if "lint" in r and "verdict" not in r:
+        lint = r["lint"]
+        counts = lint.get("counts", {})
+        print(f"{case['title']} · 静态检查 · {counts.get('error', 0)} 个错误，"
+              f"{counts.get('warning', 0)} 个警告，{counts.get('info', 0)} 个提示")
+        return
     print(f"{case['title']} · {VERDICTS[r['verdict']]} · 引脚变化 {r['changed_pins']}，"
           f"其他待核 {r['review']}，改名 {r['info']}，同网引脚对减少 {r['lost']}、新增 {r['gained']}")
     if "intent" in r:
@@ -271,6 +307,30 @@ def _summary(case):
         bom = r["bom"]
         print(f"BOM 影响 · {len(bom['changes'])} 件替换，{len(bom['added'])} 件新增，"
               f"{len(bom['removed'])} 件移除，{len(bom['group_deltas'])} 个物料组数量变化")
+    if "lint" in r:
+        lint = r["lint"]
+        counts = lint.get("counts", {})
+        print(f"静态检查 · {counts.get('error', 0)} 个错误，"
+              f"{counts.get('warning', 0)} 个警告，{counts.get('info', 0)} 个提示")
+
+
+def _lint_details(report):
+    lint = report.get("lint")
+    if not lint:
+        return
+    labels = {"error": "错误", "warning": "警告", "info": "提示"}
+    for item in lint.get("findings", []):
+        severity = labels.get(item.get("severity"), item.get("severity", ""))
+        endpoint = item.get("ref", "")
+        if item.get("pin"):
+            endpoint = endpoint_label(endpoint, item["pin"])
+        net = f" 网络 {item['net']}" if item.get("net") else ""
+        source = item.get("source") or {}
+        evidence = ""
+        if source.get("file") and source.get("lines"):
+            evidence = f"    {source['file']}#{','.join(map(str, source['lines']))}"
+        print(f"  [{severity}] {item.get('rule', '')} {endpoint}{net} · "
+              f"{item.get('message', '')}{evidence}")
 
 
 def _bom_details(report):
@@ -344,14 +404,20 @@ def main(argv=None):
         _summary(case)
         result = case["result"]
         if args.details:
-            _details(result)
+            if "issues" in result:
+                _details(result)
             _watch_details(result)
             _impact_details(result)
             _bom_details(result)
-        if args.strict and result["verdict"] == "review":
+            _lint_details(result)
+        if args.strict and result.get("verdict") == "review":
             failed = True
         if args.intent and not result["intent"]["ok"]:
             failed = True
+        if args.lint_strict and result.get("lint"):
+            counts = result["lint"].get("counts", {})
+            if counts.get("error", 0) or counts.get("warning", 0):
+                failed = True
     for path in (args.html, args.json, args.sarif, args.markdown):
         if path:
             print(f"已写入 {path}")

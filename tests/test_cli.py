@@ -22,6 +22,7 @@ class CliTests(unittest.TestCase):
         self.html = self.work / "build" / "审查.html"
         self.data = self.work / "build" / "审查.json"
         self.markdown = self.work / "build" / "审查.md"
+        self.sarif = self.work / "build" / "审查.sarif"
 
     def cli(self, *args, status=0):
         proc = subprocess.run([sys.executable, "-B", "-X", "utf8", ROOT / "boardproof.py", *args],
@@ -70,6 +71,45 @@ class CliTests(unittest.TestCase):
     def test_markdown_collision_is_rejected(self):
         markdown = self.work / "build" / "report.md"
         self.cli(BASE, SWAP, "--json", markdown, "--markdown", markdown, status=2)
+
+    def test_single_board_lint_and_strict_outputs(self):
+        self.cli(BASE, "--lint", "--json", self.data)
+        report = self.result()
+        self.assertEqual(report["lint"]["version"], 1)
+        self.assertEqual(report["lint"]["findings"], [])
+
+        output = self.cli(EXAMPLES / "broken", "--lint", "--details", "--json", self.data)
+        report = self.result()
+        self.assertTrue(report["lint"]["findings"])
+        self.assertIn("静态检查", output)
+        self.assertIn("unassigned-pin", output)
+        self.cli(EXAMPLES / "broken", "--lint", "--sarif", self.sarif)
+        broken_sarif = json.loads(self.sarif.read_text(encoding="utf-8"))
+        broken_result = next(item for item in broken_sarif["runs"][0]["results"]
+                             if item["ruleId"] == "boardproof/lint/unassigned-pin")
+        self.assertEqual(broken_result["locations"][0]["physicalLocation"]["region"]["startLine"], 75)
+
+        singleton = self.work / "singleton.json"
+        singleton.write_text(json.dumps({"name": "singleton", "parts": [
+            {"ref": "J1", "uid": "j1", "pins": {"1": "TEST_POINT"}}
+        ]}), encoding="utf-8")
+        output = self.cli(singleton, "--lint", "--lint-strict", "--details",
+                          "--json", self.data, "--sarif", self.sarif,
+                          "--markdown", self.markdown, status=1)
+        report = self.result()
+        self.assertTrue(report["lint"]["findings"])
+        self.assertIn("singleton-net", output)
+        sarif = json.loads(self.sarif.read_text(encoding="utf-8"))
+        rules = {item["ruleId"] for item in sarif["runs"][0]["results"]}
+        self.assertIn("boardproof/lint/singleton-net", rules)
+        self.assertIn("静态检查", self.markdown.read_text(encoding="utf-8"))
+        self.assertIn("singleton-net", self.markdown.read_text(encoding="utf-8"))
+
+    def test_lint_requires_single_board_and_protects_html(self):
+        self.cli("--lint", "--html", self.html, status=2)
+        self.cli(BASE, SWAP, "--lint", status=2)
+        self.cli(BASE, "--lint", "--strict", status=2)
+        self.cli("--lint-strict", status=2)
 
     def test_demo_is_relative_to_script_and_ordered(self):
         self.cli("--demo", "--html", self.html, "--json", self.data)

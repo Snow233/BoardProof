@@ -63,6 +63,7 @@ python3 boardproof.py old/project.eprj3 new/project.eprj3 --before-pcb Main --af
 - `--sarif build/review.sarif` 可输出 SARIF 2.1.0，接入 CI 或代码扫描平台，把每条变更定位到 PCB 原始行号。详见[SARIF CI 报告](docs/sarif.md)。
 - `--markdown build/review.md` 可输出适合 GitHub Actions Summary 或 Pull Request 的 Markdown 摘要，包含逐条变更和 PCB 证据行号。详见[Markdown CI 摘要](docs/markdown.md)。
 - `--bom` 可汇总型号、参数和封装的物料影响，区分同一器件替换与整件增删，并列出物料组数量变化。详见[BOM 影响摘要](docs/bom.md)。
+- `--lint` 可在单板进入改版比较前扫描空网引脚、单端网络和结构声明问题，并复用 SARIF、JSON、Markdown 输出。`--lint-strict` 会在错误或警告时返回 1。详见[单板静态电气检查](docs/lint.md)。
 - 本地脚本不会上传工程。HTML 嵌入了两版解析数据，JSON 也含设计信息，请把输出放到工程目录之外。分享前请核查保密要求。若使用可选模型复核，请先确认数据可交给相应模型宿主。
 
 ## 方法与边界
