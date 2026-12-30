@@ -130,6 +130,10 @@ const selectCase = index => {
       " 脚 · 网络不同 " + s.different + " 脚 · 仅原理图 " + s.only_schematic +
       " 脚 · 仅 PCB " + s.only_pcb + " 脚 · 未核对物料与实际布线";
     byId("verdict").textContent = s.ok ? "引脚网络一致" : "引脚网络不一致";
+    if (s.editor) {
+      byId("context").append($("br"),$("span","桌面交叉核对 · 原理图 " + s.editor.pages +
+        " 页，PCB 焊盘与文件一致 " + s.editor.verified_pins + " 脚，已验证 " + s.editor.verified_files + " 个输入文件未变"));
+    }
   }
   const plan = report.intent, block = byId("intent");
   block.hidden = !plan;

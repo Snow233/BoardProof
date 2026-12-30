@@ -21,7 +21,28 @@ python3 -B boardproof.py --sync examples/schematic.net examples/broken \
 
 接口追踪中 J1.1 的网名仍为 +3V3。同网端点少了 C1.1，多了 J1.5。这是上述两项差异对接口的影响，不能再算作两项接错。原理图网表没有位置坐标时只展示器件列表。
 
-## 自己的图纸
+## 用桌面版直接核对一个工程
+
+适合已有嘉立创 EDA 专业版桌面客户端的工程师。请先保存所有图纸，在工具仓库根目录运行。`EDA` 指向自己安装的可信客户端可执行文件，`PROJECT` 指向受信任的文件夹工程或 `.eprj3` 索引。报告路径放在原工程目录之外。
+
+```sh
+EDA="/path/to/LCEDA-Pro"
+PROJECT="/path/to/project"
+python3 -B boardproof.py --sync "$PROJECT" --eda "$EDA" --details \
+  --html build/live.html --json build/live.json
+```
+
+多板工程加 `--after-pcb PCB1`。同板组有多张原理图时，再加 `--schematic Schematic1`。两个参数均可用相应文档的 UUID。可同时加 `--watch R2 --impact`。此命令只读取磁盘中已保存的版本，未保存的编辑不会出现在报告中。
+
+1. 读取工程索引，按 `profile.pcbs` 和 `profile.schematics` 中相同的 `board` 找到对应文档，并检查 `profile.sheets`。不跨板组选择图纸，跳过仿真文档。
+2. 只复制所选索引、PCB、对应图页及存在的同名 `.ecfg` / `.evar`。在临时目录中解析原始 PCB，随后以离线无窗口模式打开这个副本。核对编辑器的文档 UUID 和图页列表，再分别导出 PCB 焊盘和原理图网表。
+3. 编辑器读到的 PCB 名称、逻辑引脚和网络必须与文件一致。确认后才检查原理图与 PCB 是否相符。结束时关闭确认属于临时副本的会话，复查输入文件内容摘要，清理临时副本和导出。
+
+退出 0 表示声明一致，1 表示发现差异，2 表示核对未完成。`sync.editor` 记录文档名、图页数、核验的 PCB 逻辑引脚数和输入文件数。发生超时、编辑器崩溃或未返回可确认的会话信息时，请检查客户端会话列表。工具不会尝试关闭来历不明的会话。
+
+已在 macOS 客户端 4.1.148.7025a4ca 的官方样例验证，原理图 Schematic1 有 3 页，PCB1 的 24 个逻辑引脚与文件一致，7 个输入文件内容未变。故障副本检出 C1.1 第 358 行为空网、R2.2 第 399 行接入 GND。测试只覆盖这一版客户端与文件夹格式。需要外部库、特殊层级结构、非标准目录或没有板组信息的工程，请先在 EDA 自行导出网表，再用下面的双输入方法。不要将不可信工程交给桌面客户端，也不要对纯 PCB 示例 `examples/base` 使用 `--eda`。
+
+## 已有原理图网表
 
 从嘉立创 EDA 专业版导出 JLCEDA 格式的原理图 JSON 网表，保留 `components`、`props.Designator` 和 `pinInfoMap`，文件后缀为 `.net` 或 `.json`。右侧可用文件夹工程、`.eprj3` 索引、工程 ZIP 或单个 `.epcb2`。两侧也支持[规范化 JSON](formats.md)。多板工程用 `--after-pcb` 选择 PCB。先确认网表与所选板对应，工具不会猜测正确的图纸。
 

@@ -11,6 +11,9 @@ if (!boards?.length) throw Error("未读到 PCB，请确认工程已加载");
 const pcbs = boards
   .filter(b => !requested || b.name === requested || b.uuid === requested);
 if (pcbs.length !== 1) throw Error("需要指定唯一的 PCB 名称或 UUID");
+if (__CLI__.args?.expectedUuid && pcbs[0].uuid !== __CLI__.args.expectedUuid) {
+  throw Error("PCB 与工程索引不符");
+}
 const editor = eda.dmt_EditorControl;
 const tab = await editor.openDocument(pcbs[0].uuid);
 if (!tab || !(await editor.activateDocument(tab)) || !(await editor.waitForDocumentReady(tab, 30000))) {

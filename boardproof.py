@@ -32,6 +32,9 @@ def _arguments(argv):
     parser.add_argument("--demo", action="store_true", help="依次审查换型、错接和改名三个案例")
     parser.add_argument("--sync", action="store_true",
                         help="按位号和脚号核对原理图网表与 PCB 的网络，不一致返回 1，只读")
+    parser.add_argument("--eda", type=Path, metavar="CLI",
+                        help="配合 --sync，只传一个可信文件夹工程，用桌面客户端在临时副本中导出并核对")
+    parser.add_argument("--schematic", help="配合 --sync --eda，指定相同板组的原理图名称或 UUID")
     parser.add_argument("--intent", type=Path, help="核对改版意图清单，发现不符时退出码为 1")
     parser.add_argument("--watch", metavar="REF", help="追踪一个器件的同网端点变化")
     parser.add_argument("--impact", action="store_true",
@@ -51,6 +54,10 @@ def _arguments(argv):
     parser.add_argument("--markdown", type=Path,
                         help="输出 Markdown 审查摘要，便于 GitHub Actions Summary 或 PR")
     args = parser.parse_args(argv)
+    if args.eda and (not args.sync or args.after or not args.before):
+        parser.error("--eda 需要 --sync 和一个受信任的本地文件夹工程或 .eprj3")
+    if args.schematic is not None and not args.eda:
+        parser.error("--schematic 只用于 --sync --eda")
     if args.sync and (args.lint or args.demo or args.intent or args.bom or args.before_pcb is not None):
         parser.error("--sync 需要原理图网表和 PCB，不能与 --lint、--demo、--intent、--bom 或 --before-pcb 合用")
     if args.watch is not None and not args.watch.strip():
@@ -67,7 +74,7 @@ def _arguments(argv):
         if any(v is not None for v in (args.before, args.after, args.before_pcb,
                                         args.after_pcb, args.intent, args.watch)):
             parser.error("--demo 不能与工程路径、选板参数、--intent 或 --watch 合用")
-    elif not (args.before and args.after):
+    elif not (args.before and (args.after or args.eda)):
         parser.error("请同时提供旧版和新版路径，或使用 --demo")
     return parser, args
 
@@ -108,12 +115,20 @@ def _cases(args):
                 case["result"]["impact"] = summarize_impact(base, after)
             cases.append(case)
         return cases
-    before = load(args.before, args.before_pcb)
-    after = load(args.after, args.after_pcb)
-    title = f"{args.before.name or before['name']} → {args.after.name or after['name']}"
+    if args.eda:
+        from src.desktop import check_project
+
+        before, after, evidence = check_project(args.before, args.eda, args.after_pcb, args.schematic)
+        title = f"{before['name']} → {after['name']}"
+    else:
+        before = load(args.before, args.before_pcb)
+        after = load(args.after, args.after_pcb)
+        title = f"{args.before.name or before['name']} → {args.after.name or after['name']}"
     if args.sync:
         case = dict(title="原理图与 PCB 核对 · " + title, before=before, after=after,
                     result=compare(before, after, sync=True))
+        if args.eda:
+            case["result"]["sync"]["editor"] = evidence
     else:
         case = _case(title, before, after)
     if args.intent:
@@ -181,11 +196,16 @@ def _prior_report(path, kind):
 
 
 def _check_destinations(args):
-    inputs = [p for p in (args.before, args.after, args.intent, args.nc) if p]
+    inputs = [p for p in (args.before, args.after, args.intent, args.nc, args.eda) if p]
     destinations = [("html", args.html), ("json", args.json), ("sarif", args.sarif),
                     ("markdown", args.markdown)]
     paths = [(kind, Path(unicodedata.normalize("NFC", str(path.resolve()).casefold())))
              for kind, path in destinations if path]
+    if args.eda:
+        root = args.before if args.before.is_dir() else args.before.parent
+        root = Path(unicodedata.normalize("NFC", str(root.resolve()).casefold()))
+        if any(path.is_relative_to(root) for _, path in paths):
+            raise ValueError("桌面核对的报告请保存在原工程目录之外")
     for i, (kind, path) in enumerate(paths):
         for other_kind, other in paths[i + 1:]:
             if path == other or path in other.parents or other in path.parents:
@@ -310,6 +330,10 @@ def _summary(case):
         return
     if "sync" in r:
         sync = r["sync"]
+        if "editor" in sync:
+            ed = sync["editor"]
+            print(f"桌面交叉核对 · 原理图 {ed['pages']} 页，PCB 焊盘与文件一致 {ed['verified_pins']} 脚，"
+                  f"已验证 {ed['verified_files']} 个输入文件未变")
         verdict = "引脚网络一致" if sync["ok"] else "引脚网络不一致"
         print(f"{_display(case['title'])} · {verdict} · 按位号匹配 {r['matched']} 件，"
               f"一致 {sync['same']} 脚，网络不同 {sync['different']} 脚，"
@@ -445,6 +469,8 @@ def _impact_details(report):
 def main(argv=None):
     parser, args = _arguments(argv)
     try:
+        if args.eda:
+            _check_destinations(args)
         cases = _cases(args)
         _check_destinations(args)
         _write_reports(args, cases)

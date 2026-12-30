@@ -1,6 +1,5 @@
 """用 JLCEDA Pro 桌面 CLI 复验官方 eprj3-example 及其改动副本。"""
 import argparse
-import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -11,36 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tools.check_editor import check
 from tools.check_reference import PINS, fingerprint, load, pin_map, read_pads, require
 from src.review import compare
-
-
-def run(executable, *args):
-    proc = subprocess.run([str(executable), *map(str, args)], capture_output=True,
-                          encoding="utf-8", timeout=120)
-    if proc.returncode:
-        raise ValueError(f"CLI {args[0]} 执行异常 {proc.stderr[:300]}")
-    result = json.loads(proc.stdout)
-    if not isinstance(result, dict) or result.get("ok") is not True:
-        raise ValueError(f"CLI {args[0]} 操作失败")
-    return result
-
-
-def export(executable, index, destination, schematic=None):
-    response = run(executable, "open", "--path", index, "--mode", "offline", "--headless")
-    data = response["value"]
-    session = str(data["sessionId"])
-    try:
-        require(data["headless"] is True and str(data["mode"]).upper() == "OFFLINE",
-                "需要离线无窗口模式")
-        require(Path(data["path"]).resolve() == index.resolve(), "编辑器打开的不是本次副本")
-        script = Path(__file__).with_name("editor_pins.js").resolve()
-        rows = run(executable, "invoke", "--session", session, "--code-file", script)
-        destination.write_text(json.dumps(rows, ensure_ascii=True), encoding="utf-8")
-        if schematic:
-            script = Path(__file__).with_name("editor_schematic.js").resolve()
-            netlist = run(executable, "invoke", "--session", session, "--code-file", script)
-            schematic.write_text(json.dumps(netlist, ensure_ascii=True), encoding="utf-8")
-    finally:
-        run(executable, "session", "close", "--session", session)
+from src.desktop import export
 
 
 def modify(pcb):

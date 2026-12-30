@@ -153,6 +153,10 @@ def _summary_rows(result: dict[str, Any]) -> list[tuple[str, Any]]:
             ("单侧引脚", f"仅原理图 {sync['only_schematic']} 脚，仅 PCB {sync['only_pcb']} 脚"),
             ("范围", "原理图 → PCB，仅核对位号、脚号和网名，未核对物料与实际布线"),
         ]
+        if "editor" in sync:
+            ed = sync["editor"]
+            rows.append(("桌面交叉核对", f"原理图 {ed['pages']} 页，PCB 焊盘与文件一致 "
+                         f"{ed['verified_pins']} 脚，已验证 {ed['verified_files']} 个输入文件未变"))
     intent = result.get("intent")
     if isinstance(intent, dict):
         rows.append(("改版意图", "符合" if intent.get("ok") else "不符"))

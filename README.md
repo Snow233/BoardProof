@@ -86,6 +86,7 @@ python3 boardproof.py old/project.eprj3 new/project.eprj3 --before-pcb Main --af
 - 默认成功生成结果返回 0。使用 `--strict` 时，有待核项返回 1。使用 `--intent` 时，清单不符也返回 1。二者同时启用时任一触发即返回 1。输入或输出异常返回 2，此时不要沿用旧报告。详见[改版意图](docs/intent.md)。
 - `--intent` 也接受五列 CSV 审批表，先按旧板逐项模拟，再核对新版结果。详见[CSV 审批表](docs/csv.md)。[接口追踪](docs/watch.md)可把 `--watch J1` 的同网端点增删写入 JSON、Markdown 与 HTML。
 - 原理图改完后，用 `--sync` 按位号、脚号核对 [原理图网表与 PCB](docs/sync.md)，无需两边的器件 ID 相同。此命令只读，分歧时退出 1。
+- 已安装桌面专业版时，用 `python3 boardproof.py --sync "$PROJECT" --eda "$EDA" --html build/live.html` 可以[直接核对同一工程的原理图与 PCB](docs/sync.md#用桌面版直接核对一个工程)。只打开独立副本，须使用可信客户端和可信工程。
 - `--impact` 可从全板视角汇总网络改名、改接、拆分、合并和端点增删，优先标出高扇出及疑似电源网络。详见[全板网络影响摘要](docs/impact.md)。
 - `--sarif build/review.sarif` 可输出 SARIF 2.1.0，接入 CI 或代码扫描平台，把每条变更定位到 PCB 原始行号。详见[SARIF CI 报告](docs/sarif.md)。
 - `--markdown build/review.md` 可输出适合 GitHub Actions Summary 或 Pull Request 的 Markdown 摘要，包含逐条变更和 PCB 证据行号。详见[Markdown CI 摘要](docs/markdown.md)。
