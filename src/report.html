@@ -21,6 +21,10 @@ header{padding:13px max(3vw,calc((100% - 1400px)/2));background:#fff;border-bott
 #intent{padding:10px 14px;margin-bottom:12px;border-left:4px solid var(--green);font-size:13px;overflow-wrap:anywhere}
 #intent.fail{border-left-color:#d36232}#intent p{margin-top:4px}#intent summary{cursor:pointer}
 #watch{padding:10px 14px;margin-bottom:12px;font-size:13px;overflow-wrap:anywhere}#watch summary{cursor:pointer}
+#watch[open]{max-height:240px;overflow:auto}
+#watch button{display:flex;align-items:center;gap:6px 20px;flex-wrap:wrap;width:100%;margin-top:6px;text-align:left}
+#watch button[aria-pressed=true]{border-color:#7bbdaf;box-shadow:inset 3px 0 #16806a;background:#f1faf7}
+#watch .gone{color:#a44b20}#watch .joined{color:var(--green)}
 #impact{padding:10px 14px;margin-bottom:12px;font-size:13px;overflow-wrap:anywhere}#impact summary{cursor:pointer}
 #bom{padding:10px 14px;margin-bottom:12px;font-size:13px;overflow-wrap:anywhere}#bom summary{cursor:pointer}
 .workspace{display:grid;grid-template-columns:clamp(272px,25%,340px) minmax(0,1fr);gap:16px;align-items:start}

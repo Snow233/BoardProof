@@ -23,6 +23,17 @@ python3 -B boardproof.py --demo --html build/demo.html --json build/demo.json
 
 本地双击 `build/demo.html`。从右上角切换三个案例，点选 U2.1，切换改版前后，查看同网端点、互换脚及原文行号。点板图上的任意器件查看它的引脚。板图按中心坐标定位，虚线表示声明的同网关系。无坐标时改为按位号查看。
 
+接口追踪的交互报告可以这样复现。
+
+```sh
+python3 -B boardproof.py examples/base examples/swap \
+  --watch J1 --details \
+  --markdown build/watch.md \
+  --html build/watch.html
+```
+
+打开 `build/watch.html` 后点击 `J1.3` 或 `J1.4`，可查看两版移除和新增的同网端点，并切换改版前后的板图。接口追踪同时出现在 `build/watch.md`，其中包含两版 PCB 原文行号。
+
 要复现上图的清单核验，运行以下命令。退出码 **1** 是预期结果。打开 `build/intent.html`，点击“计划外 U2”定位型号变化。
 
 ```sh
@@ -46,6 +57,7 @@ python3 -B boardproof.py examples/spare-wired.json --lint --nc examples/spare-nc
 | 无变化对照 | `python3 boardproof.py examples/base examples/base --strict` | 退出 0，没有差异 |
 | 只改名称 | `python3 boardproof.py examples/base examples/rename --strict --details` | 退出 0，8 个网络、1 个位号改名，同网引脚对增减均为 0 |
 | 换脚及换型 | `python3 boardproof.py examples/base examples/swap --strict --details` | 退出 1，U2.1 与 U2.2 对调，另列型号变化和位号变化，同网引脚对减少、新增各 6 |
+| 连接器接口追踪 | `python3 -B boardproof.py examples/base examples/swap --watch J1 --details --markdown build/watch.md --html build/watch.html` | 退出 0，报告列出 J1.3 与 J1.4 的移除、新增端点及两版 PCB 行号，HTML 可切换改版前后板图 |
 | 计划外物料 | `python3 boardproof.py examples/base examples/swap --intent examples/swap-intent.json --details` | 退出 1，2 项匹配，1 项计划外，0 遗漏 |
 | 空网与误接电源 | `python3 boardproof.py examples/base examples/broken --strict --details` | 退出 1，C1.1 失去 +3V3，J1.5 从 ALERT 改接 +3V3，同网引脚对减少 12、新增 9 |
 | 选错板 | `python3 boardproof.py examples/base examples/swap --after-pcb Wrong` | 退出 2，提示可选板名 Main，停止判定 |
@@ -55,7 +67,7 @@ python3 -B boardproof.py examples/spare-wired.json --lint --nc examples/spare-nc
 | 示例可复现 | `python3 examples/generate.py --check` | 四份文件夹工程与生成器结果一致 |
 | 万件板性能与正确性 | `python3 -B tools/benchmark.py` | 2 万脚中 100 脚改接，减少 990000 对、新增 800 对，反向对称 |
 | 官方样例与编辑器读数 | [桌面实测命令和验收记录](docs/editor.md) | 文件读取器 50 个案例通过，编辑器同版差异 0、交叉差异 2 |
-| 模型解释与事实核对 | [Codex Skill 的两次独立试验](docs/agent.md) | 指出未列入清单的换型，能用端点证据纠正“只改名”的错误前提 |
+| 模型解释与事实核对 | [Codex Skill 的五次独立试验](docs/agent.md) | 覆盖换脚、误接电源、预留脚清单、接口对端变化和 UID 失效，结论均回到结构化证据 |
 
 选错板时先查提示中的可选板名。将上例的 `Wrong` 改成 `Main` 再运行，工具会输出换脚与换型的汇总。若要据此拦截待核项，需加 `--strict`。
 

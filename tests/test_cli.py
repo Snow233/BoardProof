@@ -199,6 +199,27 @@ class CliTests(unittest.TestCase):
         self.assertIn("网络重分配", output)
         self.assertIn("全板网络影响", self.html.read_text(encoding="utf-8"))
 
+    def test_watch_unchanged_net_has_peer_delta_and_connector_location(self):
+        out = self.cli(BASE, SWAP, "--watch", "J1", "--details", "--markdown", self.markdown,
+                       "--html", self.html, "--json", self.data)
+        self.assertIn("J1.3  SDA → SDA  同网端点减少 1，新增 1    旧 Main.epcb2#14  新 Main.epcb2#14", out)
+        text = self.markdown.read_text(encoding="utf-8")
+        self.assertIn("接口追踪 · `J1` → `J1`", text)
+        self.assertIn("`J1.3` `SDA` | `J1.3` `SDA` | 1 · `U2.1` | 1 · `U2.2`", text)
+        self.assertIn("旧 `Main.epcb2#14`<br>新 `Main.epcb2#14`", text)
+        self.assertEqual(self.result()["watch"]["rows"][1]["after_source"]["lines"], [15])
+
+    def test_watch_empty_and_missing_pins_in_review_outputs(self):
+        old, new = self.work / "old.json", self.work / "new.json"
+        for path, ref, pin in ((old, "J1", "1"), (new, "J9", "2")):
+            path.write_text(json.dumps({"parts": [{"ref": ref, "uid": "j", "pins": {pin: ""}}]}))
+        out = self.cli(old, new, "--watch", "J1", "--details", "--markdown", self.markdown)
+        self.assertIn("[接口] J1.1  （空网） → （无此脚）", out)
+        self.assertIn("[接口] J9.2  （无此脚） → （空网）", out)
+        text = self.markdown.read_text(encoding="utf-8")
+        self.assertIn("| `J1.1` （空网） | （无此脚） |", text)
+        self.assertIn("| （无此脚） | `J9.2` （空网） |", text)
+
     def test_demo_can_include_global_network_impact(self):
         self.cli("--demo", "--impact", "--json", self.data)
         results = self.result()

@@ -120,15 +120,23 @@ const selectCase = index => {
   watchBlock.hidden = !tracked;
   if (tracked) {
     watchBlock.replaceChildren($("summary", "接口追踪　" + tracked.before_ref + " → " +
-      (tracked.after_ref || "已移除") + "　" + tracked.rows.length + " 个引脚有同网变化" +
+      (tracked.after_ref || "已移除") + "　" + tracked.rows.length + " 个引脚的声明或同网端点有变化" +
       (tracked.identity_changed ? "　身份待核" : "")));
+    watchBlock.open = true;
     for (const row of tracked.rows) {
-      const before = row.before || "（空网或无此脚）";
-      const after = row.after || "（空网或无此脚）";
-      const line = $("p", tracked.before_ref + "." + row.pin + "　" + before + " → " + after +
-        "　减少 " + row.lost + "，新增 " + row.gained);
-      if (row.removed.length) line.append($("br"), $("span", "移除同网　" + row.removed.join("、")));
-      if (row.added.length) line.append($("br"), $("span", "新增同网　" + row.added.join("、")));
+      const ref = row.before === null ? tracked.after_ref : tracked.before_ref;
+      const issue = {...row, ref, before_ref:tracked.before_ref, after_ref:tracked.after_ref,
+        kind:"watch", label:"接口追踪", old:{others:row.lost,peers:row.removed},
+        new:{others:row.gained,peers:row.added}};
+      const line = control("", () => {
+        choose(issue);
+        line.setAttribute("aria-pressed","true");
+        byId("mapTitle").scrollIntoView({block:"nearest"});
+      },false);
+      line.append($("b",keyOf(issue)), $("span",diff(row.before) + " → " + diff(row.after)),
+        $("span","减少 " + row.lost + "，新增 " + row.gained,"tiny"));
+      if (row.removed.length) line.append($("span","移除 " + row.removed.join("、"),"gone"));
+      if (row.added.length) line.append($("span","新增 " + row.added.join("、"),"joined"));
       watchBlock.append(line);
     }
   }
@@ -196,7 +204,9 @@ function jump(i) {
 function choose(i) {
   selected = i;
   focusRef = null;
-  side = lint ? "board" : i?.kind === "part_removed" || i?.kind === "pin_removed" ? "before" : "after";
+  side = lint ? "board" : i?.kind === "part_removed" || i?.kind === "pin_removed" ||
+    (i?.kind === "watch" && i.after === null) ? "before" : "after";
+  byId("watch").querySelector('[aria-pressed=true]')?.setAttribute("aria-pressed","false");
   drawRows();
   drawBoard();
   drawDetail();
@@ -421,11 +431,17 @@ function drawDetail() {
     const old = version === "before", group = old ? i.old : i.new;
     const cell = $("div",null,old ? "side" : "side new");
     const line = $("div",null,"flex spread wrap");
-    line.append($("span",old ? "改版前" : "改版后","tiny"),$("b",valueOf(i,version)));
+    let versionLabel = old ? "改版前" : "改版后";
+    if (i.kind === "watch" && i[version] !== null) versionLabel += " · " + endpoint(i[version+"_ref"], i.pin);
+    line.append($("span",versionLabel,"tiny"),$("b",valueOf(i,version)));
     cell.append(line);
     if (group) {
       const suffix = group.others > group.peers.length ? " 等 " + group.others + " 脚" : "";
-      const text = group.peers.length ? group.peers.join("  ·  ") + suffix : "无其他同网端点";
+      let text = group.peers.length ? group.peers.join("  ·  ") + suffix : "无其他同网端点";
+      if (i.kind === "watch") {
+        text = (old ? "移除同网 " : "新增同网 ") + group.others + " 个" +
+          (group.peers.length ? "　" + group.peers.join(" · ") + (suffix ? " …" : "") : "");
+      }
       cell.append($("p",text,"peers mono"));
       const source = i[version + "_source"];
       if (source) {
@@ -439,6 +455,11 @@ function drawDetail() {
     columns.append(cell);
   }
   const note = $("p",advice[i.kind],"advice");
+  if (i.kind === "watch") {
+    note.textContent = i.before === i.after
+      ? "网名相同，同网端点发生变化。请对照两版核实对端引脚。"
+      : "两侧列出该脚失去和新增的同网端点。请核实引脚定义和外部接口要求。";
+  }
   if (i.mate) {
     const mate = report.issues.find(r => r.ref === i.ref && r.pin === i.mate && r.mate === i.pin);
     if (mate) note.append(control("查看互换脚 " + keyOf(mate) + " ↗",()=>jump(mate)));

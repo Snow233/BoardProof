@@ -47,11 +47,42 @@ def _evidence(issue: dict[str, Any]) -> str:
     return "<br>".join(traces)
 
 
+def _net(value):
+    if value is None:
+        return "（无此脚）"
+    return _code(value) if value else "（空网）"
+
+
+def _watch_rows(tracked):
+    old, new = tracked["before_ref"], tracked["after_ref"]
+    identity = " · 身份待核" if tracked["identity_changed"] else ""
+    lines = [f"### 接口追踪 · {_code(old)} → {_code(new) if new else '已移除'}{identity}", ""]
+    if not tracked["rows"]:
+        return lines + ["未发现该接口的引脚声明或同网端点变化。", ""]
+    lines.extend(["| 旧版引脚与网络 | 新版引脚与网络 | 移除同网 | 新增同网 | 引脚证据 |",
+                  "| --- | --- | --- | --- | --- |"])
+
+    def peers(count, labels):
+        suffix = " …" if count > len(labels) else ""
+        return str(count) + (" · " + "、".join(map(_code, labels)) + suffix if labels else "")
+
+    for row in tracked["rows"]:
+        def side(ref, net):
+            label = _code(endpoint_label(ref, row["pin"])) + " " if net is not None else ""
+            return label + _net(net)
+        lines.append("| " + " | ".join((
+            side(old, row["before"]), side(new, row["after"]), peers(row["lost"], row["removed"]),
+            peers(row["gained"], row["added"]), _evidence(row))) + " |")
+    return lines + [""]
+
+
 def _transition(issue: dict[str, Any]) -> str:
     before = issue.get("before", "")
     after = issue.get("after", "")
     if before == after:
         return ""
+    if issue.get("pin"):
+        return f"{_net(before)} → {_net(after)}"
     return f"{_code(before)} → {_code(after)}"
 
 
@@ -127,6 +158,8 @@ def render(cases: list[dict[str, Any]]) -> str:
         issues = result.get("issues", [])
         lint = result.get("lint")
         lint_findings = lint.get("findings", []) if isinstance(lint, dict) else []
+        if "watch" in result:
+            lines.extend(_watch_rows(result["watch"]))
         if lint and "nc" in lint:
             lines.extend(["### NC 核对记录", "", "| 状态 | 引脚 | 清单 UID | 留空理由 | 证据 |",
                           "| --- | --- | --- | --- | --- |"])
@@ -152,7 +185,7 @@ def render(cases: list[dict[str, Any]]) -> str:
             severity = levels.get(issue.get("severity"), issue.get("severity", ""))
             ref = issue.get("ref", "")
             pin = issue.get("pin", "")
-            endpoint = f"{ref}.{pin}" if ref and pin else ref
+            endpoint = endpoint_label(ref, pin) if ref and pin else ref
             lines.append("| " + " | ".join((
                 _cell(severity),
                 _cell(issue.get("label", issue.get("kind", ""))),

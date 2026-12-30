@@ -255,6 +255,16 @@ def _describe(item):
     return f"{prefix}  {value(item['before'])} → {value(item['after'])}"
 
 
+def _trace_suffix(item):
+    traces = []
+    for field, side in (("before_source", "旧"), ("after_source", "新")):
+        if field in item:
+            src = item[field]
+            lines = ",".join(map(str, src["lines"]))
+            traces.append(f"{side} {_display(src['file'])}#{lines}")
+    return "    " + "  ".join(traces) if traces else ""
+
+
 def _details(result):
     plan = result.get("intent")
 
@@ -266,14 +276,7 @@ def _details(result):
         prefix = ""
         if plan and item["severity"] != "info":
             prefix = "[计划外] " if identity(item) in unexpected else "[已匹配] "
-        traces = []
-        for field, side in (("before_source", "旧"), ("after_source", "新")):
-            if field in item:
-                src = item[field]
-                lines = ",".join(map(str, src["lines"]))
-                traces.append(f"{side} {_display(src['file'])}#{lines}")
-        suffix = "    " + "  ".join(traces) if traces else ""
-        print(f"  {prefix}{_describe(item)}{suffix}")
+        print(f"  {prefix}{_describe(item)}{_trace_suffix(item)}")
     if plan:
         for item in plan["missing"]:
             print(f"  [未执行] {_describe(item)}")
@@ -304,8 +307,8 @@ def _summary(case):
         tracked = r["watch"]
         changed = len(tracked["rows"])
         identity = "，身份待核" if tracked["identity_changed"] else ""
-        print(f"接口追踪 {tracked['before_ref']} → {tracked['after_ref'] or '已移除'} · "
-              f"{changed} 个引脚有同网变化{identity}")
+        print(f"接口追踪 {_display(tracked['before_ref'])} → {_display(tracked['after_ref'] or '已移除')} · "
+              f"{changed} 个引脚的声明或同网端点有变化{identity}")
     if "impact" in r:
         impact = r["impact"]
         print(f"全板网络影响 · {impact['changed']} 个网络区域 · "
@@ -370,15 +373,18 @@ def _watch_details(report):
     tracked = report.get("watch")
     if not tracked:
         return
+    def net(value):
+        return "（无此脚）" if value is None else _display(value or "（空网）")
+
     for row in tracked["rows"]:
-        before = row["before"] if row["before"] else "（空网或无此脚）"
-        after = row["after"] if row["after"] else "（空网或无此脚）"
-        print(f"  [接口] {tracked['before_ref']}.{row['pin']}  {before} → {after}  "
-              f"同网端点减少 {row['lost']}，新增 {row['gained']}")
+        ref = tracked["after_ref"] if row["before"] is None else tracked["before_ref"]
+        label = _display(endpoint_label(ref, row["pin"]))
+        print(f"  [接口] {label}  {net(row['before'])} → {net(row['after'])}  "
+              f"同网端点减少 {row['lost']}，新增 {row['gained']}{_trace_suffix(row)}")
         if row["removed"]:
-            print("    移除同网 " + "、".join(row["removed"]))
+            print("    移除同网 " + "、".join(map(_display, row["removed"])))
         if row["added"]:
-            print("    新增同网 " + "、".join(row["added"]))
+            print("    新增同网 " + "、".join(map(_display, row["added"])))
 
 
 def _impact_details(report):

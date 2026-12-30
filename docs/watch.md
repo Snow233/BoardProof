@@ -24,3 +24,18 @@ python boardproof.py examples/base examples/swap --watch J1
 
 结果会同时保留原有比较报告，便于继续使用整体报告中的 `lost`、`gained` 和审核明细。
 
+## 在 Markdown 和 HTML 中复核
+
+接口追踪也会写入 Markdown 摘要和离线 HTML 报告。下面的命令会同时生成三种报告。
+
+```sh
+python3 -B boardproof.py examples/base examples/swap \
+  --watch J1 --details \
+  --markdown build/watch.md \
+  --html build/watch.html
+```
+
+Markdown 表会列出观察引脚、两版网名、减少和新增的同网端点，以及两版 PCB 原文行号。HTML 报告默认展开接口追踪。点击 `J1.3` 或 `J1.4` 后，板图会定位到连接器，并显示对应的旧版移除端点和新版新增端点。切换 `改版前` 与 `改版后` 可以核对两版器件位置和位号变化。再点击普通变更行会回到普通变更详情。
+
+示例中，`J1.3` 的 `U2.1` 被移除并新增 `U2.2`，`J1.4` 的 `U2.2` 被移除并新增 `U2.1`。网名仍然相同也需要对照两版器件数据手册和原理图，工具不会推断物理导通或功能正确性。
+
