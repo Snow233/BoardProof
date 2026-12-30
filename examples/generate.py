@@ -53,13 +53,23 @@ def pcb(name):
         header = {"type": kind}
         if identifier is not None:
             header.update(ticket=len(lines), id=identifier)
-        lines.append(encode(header) + "||" + (encode(body) if body is not None else "") + "|")
+        lines.append(encode(header) + "||" + encode(body) + "|")
 
     emit("DOCHEAD", None, {"docType": "PCB", "uuid": PCB})
-    emit("META", "META", {"title": "Main", "board": BOARD})
-    emit("NET", encode(["NET", ""]), None)
+    emit("META", "META", {
+        "title": "Main", "board": BOARD, "parent": "", "source": "", "zIndex": None,
+    })
+    emit("CANVAS", "CANVAS", {
+        "originX": 0, "originY": 0, "unit": "mil",
+        "gridXSize": 25, "gridYSize": 25, "snapXSize": 5, "snapYSize": 5,
+        "gridType": "GRID", "multiGridType": "GRID", "highlightValue": 0.5,
+        "layerBrightness": "NORMAL",
+    })
     for net in ALIASES:
-        emit("NET", encode(["NET", aliases.get(net, net)]), {"retLine": True})
+        emit("NET", encode(["NET", aliases.get(net, net)]), {
+            "retLine": True, "netType": None, "specialColor": None,
+            "differentialName": None, "isPositiveNet": False, "equalLengthGroupName": None,
+        })
 
     for key, ref, device, package, value, x, y, raw in PARTS:
         uid = f"bc{key:014x}"
@@ -78,16 +88,24 @@ def pcb(name):
         # Assignments can precede the component object in a .epcb2 stream.
         for num, net in enumerate(pins, start=1):
             pad = encode(["PAD_NET", uid, str(num), f"e{num}"])
-            emit("PAD_NET", pad, {"padNet": aliases.get(net, net)})
+            emit("PAD_NET", pad, {"padNet": aliases.get(net, net), "padLen": None})
         emit("COMPONENT", uid, {
             "layerId": 1, "x": x, "y": y, "angle": 0,
-            "attrs": {"Unique ID": f"sensor-{key}", "DeviceName": encode({"name": device})},
+            "groupId": 0, "locked": False, "zIndex": -1, "footprintPrimitives": True,
+            "attrs": {"Unique ID": f"sensor-{key}", "DeviceName": encode({"name": device}),
+                      "Devices": "[]", "Footprints": "[]"},
         })
         for i, (label, text) in enumerate((
             ("Designator", ref), ("Footprint", package), ("Value", value),
         ), start=20):
+            visible = label == "Designator"
             emit("ATTR", f"{uid}e{i}", {
                 "parentId": uid, "layerId": 3, "key": label, "value": text,
+                "locked": False, "zIndex": None, "keyVisible": False, "valueVisible": visible,
+                "x": x if visible else None, "y": y + 65 if visible else None,
+                "fontFamily": "default", "fontSize": 32, "strokeWidth": 5,
+                "bold": 0, "italic": 0, "origin": "CENTER_BOTTOM",
+                "angle": 0, "reverse": False, "expansion": 0, "mirror": False,
             })
     return "\n".join(lines) + "\n"
 

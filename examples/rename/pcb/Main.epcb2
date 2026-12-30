@@ -1,92 +1,92 @@
 {"type":"DOCHEAD"}||{"docType":"PCB","uuid":"ba01000000000002"}|
-{"type":"META","ticket":1,"id":"META"}||{"title":"Main","board":"ba01000000000001"}|
-{"type":"NET","ticket":2,"id":"[\"NET\",\"\"]"}|||
-{"type":"NET","ticket":3,"id":"[\"NET\",\"VDD_3V3\"]"}||{"retLine":true}|
-{"type":"NET","ticket":4,"id":"[\"NET\",\"GND_SYS\"]"}||{"retLine":true}|
-{"type":"NET","ticket":5,"id":"[\"NET\",\"I2C0_SDA\"]"}||{"retLine":true}|
-{"type":"NET","ticket":6,"id":"[\"NET\",\"I2C0_SCL\"]"}||{"retLine":true}|
-{"type":"NET","ticket":7,"id":"[\"NET\",\"SYS_RST\"]"}||{"retLine":true}|
-{"type":"NET","ticket":8,"id":"[\"NET\",\"TEMP_IRQ\"]"}||{"retLine":true}|
-{"type":"NET","ticket":9,"id":"[\"NET\",\"UART_TX\"]"}||{"retLine":true}|
-{"type":"NET","ticket":10,"id":"[\"NET\",\"UART_RX\"]"}||{"retLine":true}|
-{"type":"PAD_NET","ticket":11,"id":"[\"PAD_NET\",\"bc00000000000001\",\"1\",\"e1\"]"}||{"padNet":"VDD_3V3"}|
-{"type":"PAD_NET","ticket":12,"id":"[\"PAD_NET\",\"bc00000000000001\",\"2\",\"e2\"]"}||{"padNet":"GND_SYS"}|
-{"type":"PAD_NET","ticket":13,"id":"[\"PAD_NET\",\"bc00000000000001\",\"3\",\"e3\"]"}||{"padNet":"I2C0_SDA"}|
-{"type":"PAD_NET","ticket":14,"id":"[\"PAD_NET\",\"bc00000000000001\",\"4\",\"e4\"]"}||{"padNet":"I2C0_SCL"}|
-{"type":"PAD_NET","ticket":15,"id":"[\"PAD_NET\",\"bc00000000000001\",\"5\",\"e5\"]"}||{"padNet":"TEMP_IRQ"}|
-{"type":"COMPONENT","ticket":16,"id":"bc00000000000001"}||{"layerId":1,"x":100,"y":380,"angle":0,"attrs":{"Unique ID":"sensor-1","DeviceName":"{\"name\":\"BUS-5\"}"}}|
-{"type":"ATTR","ticket":17,"id":"bc00000000000001e20"}||{"parentId":"bc00000000000001","layerId":3,"key":"Designator","value":"J1"}|
-{"type":"ATTR","ticket":18,"id":"bc00000000000001e21"}||{"parentId":"bc00000000000001","layerId":3,"key":"Footprint","value":"HDR-5"}|
-{"type":"ATTR","ticket":19,"id":"bc00000000000001e22"}||{"parentId":"bc00000000000001","layerId":3,"key":"Value","value":"BUS"}|
-{"type":"PAD_NET","ticket":20,"id":"[\"PAD_NET\",\"bc00000000000002\",\"1\",\"e1\"]"}||{"padNet":"VDD_3V3"}|
-{"type":"PAD_NET","ticket":21,"id":"[\"PAD_NET\",\"bc00000000000002\",\"2\",\"e2\"]"}||{"padNet":"GND_SYS"}|
-{"type":"PAD_NET","ticket":22,"id":"[\"PAD_NET\",\"bc00000000000002\",\"3\",\"e3\"]"}||{"padNet":"I2C0_SDA"}|
-{"type":"PAD_NET","ticket":23,"id":"[\"PAD_NET\",\"bc00000000000002\",\"4\",\"e4\"]"}||{"padNet":"I2C0_SCL"}|
-{"type":"PAD_NET","ticket":24,"id":"[\"PAD_NET\",\"bc00000000000002\",\"5\",\"e5\"]"}||{"padNet":"TEMP_IRQ"}|
-{"type":"PAD_NET","ticket":25,"id":"[\"PAD_NET\",\"bc00000000000002\",\"6\",\"e6\"]"}||{"padNet":"SYS_RST"}|
-{"type":"PAD_NET","ticket":26,"id":"[\"PAD_NET\",\"bc00000000000002\",\"7\",\"e7\"]"}||{"padNet":"UART_TX"}|
-{"type":"PAD_NET","ticket":27,"id":"[\"PAD_NET\",\"bc00000000000002\",\"8\",\"e8\"]"}||{"padNet":"UART_RX"}|
-{"type":"COMPONENT","ticket":28,"id":"bc00000000000002"}||{"layerId":1,"x":450,"y":380,"angle":0,"attrs":{"Unique ID":"sensor-2","DeviceName":"{\"name\":\"LOG-08\"}"}}|
-{"type":"ATTR","ticket":29,"id":"bc00000000000002e20"}||{"parentId":"bc00000000000002","layerId":3,"key":"Designator","value":"U1"}|
-{"type":"ATTR","ticket":30,"id":"bc00000000000002e21"}||{"parentId":"bc00000000000002","layerId":3,"key":"Footprint","value":"SO-8"}|
-{"type":"ATTR","ticket":31,"id":"bc00000000000002e22"}||{"parentId":"bc00000000000002","layerId":3,"key":"Value","value":"MCU"}|
-{"type":"PAD_NET","ticket":32,"id":"[\"PAD_NET\",\"bc00000000000003\",\"1\",\"e1\"]"}||{"padNet":"I2C0_SDA"}|
-{"type":"PAD_NET","ticket":33,"id":"[\"PAD_NET\",\"bc00000000000003\",\"2\",\"e2\"]"}||{"padNet":"I2C0_SCL"}|
-{"type":"PAD_NET","ticket":34,"id":"[\"PAD_NET\",\"bc00000000000003\",\"3\",\"e3\"]"}||{"padNet":"GND_SYS"}|
-{"type":"PAD_NET","ticket":35,"id":"[\"PAD_NET\",\"bc00000000000003\",\"4\",\"e4\"]"}||{"padNet":"VDD_3V3"}|
-{"type":"PAD_NET","ticket":36,"id":"[\"PAD_NET\",\"bc00000000000003\",\"5\",\"e5\"]"}||{"padNet":"TEMP_IRQ"}|
-{"type":"PAD_NET","ticket":37,"id":"[\"PAD_NET\",\"bc00000000000003\",\"6\",\"e6\"]"}||{"padNet":"GND_SYS"}|
-{"type":"COMPONENT","ticket":38,"id":"bc00000000000003"}||{"layerId":1,"x":910,"y":380,"angle":0,"attrs":{"Unique ID":"sensor-3","DeviceName":"{\"name\":\"TS-06A\"}"}}|
-{"type":"ATTR","ticket":39,"id":"bc00000000000003e20"}||{"parentId":"bc00000000000003","layerId":3,"key":"Designator","value":"U2"}|
-{"type":"ATTR","ticket":40,"id":"bc00000000000003e21"}||{"parentId":"bc00000000000003","layerId":3,"key":"Footprint","value":"DFN-6"}|
-{"type":"ATTR","ticket":41,"id":"bc00000000000003e22"}||{"parentId":"bc00000000000003","layerId":3,"key":"Value","value":"TEMP"}|
-{"type":"PAD_NET","ticket":42,"id":"[\"PAD_NET\",\"bc00000000000004\",\"1\",\"e1\"]"}||{"padNet":"GND_SYS"}|
-{"type":"PAD_NET","ticket":43,"id":"[\"PAD_NET\",\"bc00000000000004\",\"2\",\"e2\"]"}||{"padNet":"UART_TX"}|
-{"type":"PAD_NET","ticket":44,"id":"[\"PAD_NET\",\"bc00000000000004\",\"3\",\"e3\"]"}||{"padNet":"UART_RX"}|
-{"type":"PAD_NET","ticket":45,"id":"[\"PAD_NET\",\"bc00000000000004\",\"4\",\"e4\"]"}||{"padNet":"SYS_RST"}|
-{"type":"COMPONENT","ticket":46,"id":"bc00000000000004"}||{"layerId":1,"x":1200,"y":380,"angle":0,"attrs":{"Unique ID":"sensor-4","DeviceName":"{\"name\":\"DBG-4\"}"}}|
-{"type":"ATTR","ticket":47,"id":"bc00000000000004e20"}||{"parentId":"bc00000000000004","layerId":3,"key":"Designator","value":"J2"}|
-{"type":"ATTR","ticket":48,"id":"bc00000000000004e21"}||{"parentId":"bc00000000000004","layerId":3,"key":"Footprint","value":"HDR-4"}|
-{"type":"ATTR","ticket":49,"id":"bc00000000000004e22"}||{"parentId":"bc00000000000004","layerId":3,"key":"Value","value":"UART"}|
-{"type":"PAD_NET","ticket":50,"id":"[\"PAD_NET\",\"bc00000000000005\",\"1\",\"e1\"]"}||{"padNet":"I2C0_SDA"}|
-{"type":"PAD_NET","ticket":51,"id":"[\"PAD_NET\",\"bc00000000000005\",\"2\",\"e2\"]"}||{"padNet":"VDD_3V3"}|
-{"type":"COMPONENT","ticket":52,"id":"bc00000000000005"}||{"layerId":1,"x":320,"y":690,"angle":0,"attrs":{"Unique ID":"sensor-5","DeviceName":"{\"name\":\"PU-472\"}"}}|
-{"type":"ATTR","ticket":53,"id":"bc00000000000005e20"}||{"parentId":"bc00000000000005","layerId":3,"key":"Designator","value":"R11"}|
-{"type":"ATTR","ticket":54,"id":"bc00000000000005e21"}||{"parentId":"bc00000000000005","layerId":3,"key":"Footprint","value":"R0603"}|
-{"type":"ATTR","ticket":55,"id":"bc00000000000005e22"}||{"parentId":"bc00000000000005","layerId":3,"key":"Value","value":"4.7k"}|
-{"type":"PAD_NET","ticket":56,"id":"[\"PAD_NET\",\"bc00000000000006\",\"1\",\"e1\"]"}||{"padNet":"I2C0_SCL"}|
-{"type":"PAD_NET","ticket":57,"id":"[\"PAD_NET\",\"bc00000000000006\",\"2\",\"e2\"]"}||{"padNet":"VDD_3V3"}|
-{"type":"COMPONENT","ticket":58,"id":"bc00000000000006"}||{"layerId":1,"x":560,"y":690,"angle":0,"attrs":{"Unique ID":"sensor-6","DeviceName":"{\"name\":\"PU-472\"}"}}|
-{"type":"ATTR","ticket":59,"id":"bc00000000000006e20"}||{"parentId":"bc00000000000006","layerId":3,"key":"Designator","value":"R2"}|
-{"type":"ATTR","ticket":60,"id":"bc00000000000006e21"}||{"parentId":"bc00000000000006","layerId":3,"key":"Footprint","value":"R0603"}|
-{"type":"ATTR","ticket":61,"id":"bc00000000000006e22"}||{"parentId":"bc00000000000006","layerId":3,"key":"Value","value":"4.7k"}|
-{"type":"PAD_NET","ticket":62,"id":"[\"PAD_NET\",\"bc00000000000007\",\"1\",\"e1\"]"}||{"padNet":"TEMP_IRQ"}|
-{"type":"PAD_NET","ticket":63,"id":"[\"PAD_NET\",\"bc00000000000007\",\"2\",\"e2\"]"}||{"padNet":"VDD_3V3"}|
-{"type":"COMPONENT","ticket":64,"id":"bc00000000000007"}||{"layerId":1,"x":800,"y":690,"angle":0,"attrs":{"Unique ID":"sensor-7","DeviceName":"{\"name\":\"PU-103\"}"}}|
-{"type":"ATTR","ticket":65,"id":"bc00000000000007e20"}||{"parentId":"bc00000000000007","layerId":3,"key":"Designator","value":"R3"}|
-{"type":"ATTR","ticket":66,"id":"bc00000000000007e21"}||{"parentId":"bc00000000000007","layerId":3,"key":"Footprint","value":"R0603"}|
-{"type":"ATTR","ticket":67,"id":"bc00000000000007e22"}||{"parentId":"bc00000000000007","layerId":3,"key":"Value","value":"10k"}|
-{"type":"PAD_NET","ticket":68,"id":"[\"PAD_NET\",\"bc00000000000008\",\"1\",\"e1\"]"}||{"padNet":"SYS_RST"}|
-{"type":"PAD_NET","ticket":69,"id":"[\"PAD_NET\",\"bc00000000000008\",\"2\",\"e2\"]"}||{"padNet":"VDD_3V3"}|
-{"type":"COMPONENT","ticket":70,"id":"bc00000000000008"}||{"layerId":1,"x":1040,"y":690,"angle":0,"attrs":{"Unique ID":"sensor-8","DeviceName":"{\"name\":\"PU-103\"}"}}|
-{"type":"ATTR","ticket":71,"id":"bc00000000000008e20"}||{"parentId":"bc00000000000008","layerId":3,"key":"Designator","value":"R4"}|
-{"type":"ATTR","ticket":72,"id":"bc00000000000008e21"}||{"parentId":"bc00000000000008","layerId":3,"key":"Footprint","value":"R0603"}|
-{"type":"ATTR","ticket":73,"id":"bc00000000000008e22"}||{"parentId":"bc00000000000008","layerId":3,"key":"Value","value":"10k"}|
-{"type":"PAD_NET","ticket":74,"id":"[\"PAD_NET\",\"bc00000000000009\",\"1\",\"e1\"]"}||{"padNet":"VDD_3V3"}|
-{"type":"PAD_NET","ticket":75,"id":"[\"PAD_NET\",\"bc00000000000009\",\"2\",\"e2\"]"}||{"padNet":"GND_SYS"}|
-{"type":"COMPONENT","ticket":76,"id":"bc00000000000009"}||{"layerId":1,"x":910,"y":135,"angle":0,"attrs":{"Unique ID":"sensor-9","DeviceName":"{\"name\":\"DC-104\"}"}}|
-{"type":"ATTR","ticket":77,"id":"bc00000000000009e20"}||{"parentId":"bc00000000000009","layerId":3,"key":"Designator","value":"C1"}|
-{"type":"ATTR","ticket":78,"id":"bc00000000000009e21"}||{"parentId":"bc00000000000009","layerId":3,"key":"Footprint","value":"C0603"}|
-{"type":"ATTR","ticket":79,"id":"bc00000000000009e22"}||{"parentId":"bc00000000000009","layerId":3,"key":"Value","value":"100nF"}|
-{"type":"PAD_NET","ticket":80,"id":"[\"PAD_NET\",\"bc0000000000000a\",\"1\",\"e1\"]"}||{"padNet":"VDD_3V3"}|
-{"type":"PAD_NET","ticket":81,"id":"[\"PAD_NET\",\"bc0000000000000a\",\"2\",\"e2\"]"}||{"padNet":"GND_SYS"}|
-{"type":"COMPONENT","ticket":82,"id":"bc0000000000000a"}||{"layerId":1,"x":450,"y":135,"angle":0,"attrs":{"Unique ID":"sensor-10","DeviceName":"{\"name\":\"DC-104\"}"}}|
-{"type":"ATTR","ticket":83,"id":"bc0000000000000ae20"}||{"parentId":"bc0000000000000a","layerId":3,"key":"Designator","value":"C2"}|
-{"type":"ATTR","ticket":84,"id":"bc0000000000000ae21"}||{"parentId":"bc0000000000000a","layerId":3,"key":"Footprint","value":"C0603"}|
-{"type":"ATTR","ticket":85,"id":"bc0000000000000ae22"}||{"parentId":"bc0000000000000a","layerId":3,"key":"Value","value":"100nF"}|
-{"type":"PAD_NET","ticket":86,"id":"[\"PAD_NET\",\"bc0000000000000b\",\"1\",\"e1\"]"}||{"padNet":"VDD_3V3"}|
-{"type":"PAD_NET","ticket":87,"id":"[\"PAD_NET\",\"bc0000000000000b\",\"2\",\"e2\"]"}||{"padNet":"GND_SYS"}|
-{"type":"COMPONENT","ticket":88,"id":"bc0000000000000b"}||{"layerId":1,"x":140,"y":95,"angle":0,"attrs":{"Unique ID":"sensor-11","DeviceName":"{\"name\":\"DC-106\"}"}}|
-{"type":"ATTR","ticket":89,"id":"bc0000000000000be20"}||{"parentId":"bc0000000000000b","layerId":3,"key":"Designator","value":"C3"}|
-{"type":"ATTR","ticket":90,"id":"bc0000000000000be21"}||{"parentId":"bc0000000000000b","layerId":3,"key":"Footprint","value":"C0805"}|
-{"type":"ATTR","ticket":91,"id":"bc0000000000000be22"}||{"parentId":"bc0000000000000b","layerId":3,"key":"Value","value":"10uF"}|
+{"type":"META","ticket":1,"id":"META"}||{"title":"Main","board":"ba01000000000001","parent":"","source":"","zIndex":null}|
+{"type":"CANVAS","ticket":2,"id":"CANVAS"}||{"originX":0,"originY":0,"unit":"mil","gridXSize":25,"gridYSize":25,"snapXSize":5,"snapYSize":5,"gridType":"GRID","multiGridType":"GRID","highlightValue":0.5,"layerBrightness":"NORMAL"}|
+{"type":"NET","ticket":3,"id":"[\"NET\",\"VDD_3V3\"]"}||{"retLine":true,"netType":null,"specialColor":null,"differentialName":null,"isPositiveNet":false,"equalLengthGroupName":null}|
+{"type":"NET","ticket":4,"id":"[\"NET\",\"GND_SYS\"]"}||{"retLine":true,"netType":null,"specialColor":null,"differentialName":null,"isPositiveNet":false,"equalLengthGroupName":null}|
+{"type":"NET","ticket":5,"id":"[\"NET\",\"I2C0_SDA\"]"}||{"retLine":true,"netType":null,"specialColor":null,"differentialName":null,"isPositiveNet":false,"equalLengthGroupName":null}|
+{"type":"NET","ticket":6,"id":"[\"NET\",\"I2C0_SCL\"]"}||{"retLine":true,"netType":null,"specialColor":null,"differentialName":null,"isPositiveNet":false,"equalLengthGroupName":null}|
+{"type":"NET","ticket":7,"id":"[\"NET\",\"SYS_RST\"]"}||{"retLine":true,"netType":null,"specialColor":null,"differentialName":null,"isPositiveNet":false,"equalLengthGroupName":null}|
+{"type":"NET","ticket":8,"id":"[\"NET\",\"TEMP_IRQ\"]"}||{"retLine":true,"netType":null,"specialColor":null,"differentialName":null,"isPositiveNet":false,"equalLengthGroupName":null}|
+{"type":"NET","ticket":9,"id":"[\"NET\",\"UART_TX\"]"}||{"retLine":true,"netType":null,"specialColor":null,"differentialName":null,"isPositiveNet":false,"equalLengthGroupName":null}|
+{"type":"NET","ticket":10,"id":"[\"NET\",\"UART_RX\"]"}||{"retLine":true,"netType":null,"specialColor":null,"differentialName":null,"isPositiveNet":false,"equalLengthGroupName":null}|
+{"type":"PAD_NET","ticket":11,"id":"[\"PAD_NET\",\"bc00000000000001\",\"1\",\"e1\"]"}||{"padNet":"VDD_3V3","padLen":null}|
+{"type":"PAD_NET","ticket":12,"id":"[\"PAD_NET\",\"bc00000000000001\",\"2\",\"e2\"]"}||{"padNet":"GND_SYS","padLen":null}|
+{"type":"PAD_NET","ticket":13,"id":"[\"PAD_NET\",\"bc00000000000001\",\"3\",\"e3\"]"}||{"padNet":"I2C0_SDA","padLen":null}|
+{"type":"PAD_NET","ticket":14,"id":"[\"PAD_NET\",\"bc00000000000001\",\"4\",\"e4\"]"}||{"padNet":"I2C0_SCL","padLen":null}|
+{"type":"PAD_NET","ticket":15,"id":"[\"PAD_NET\",\"bc00000000000001\",\"5\",\"e5\"]"}||{"padNet":"TEMP_IRQ","padLen":null}|
+{"type":"COMPONENT","ticket":16,"id":"bc00000000000001"}||{"layerId":1,"x":100,"y":380,"angle":0,"groupId":0,"locked":false,"zIndex":-1,"footprintPrimitives":true,"attrs":{"Unique ID":"sensor-1","DeviceName":"{\"name\":\"BUS-5\"}","Devices":"[]","Footprints":"[]"}}|
+{"type":"ATTR","ticket":17,"id":"bc00000000000001e20"}||{"parentId":"bc00000000000001","layerId":3,"key":"Designator","value":"J1","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":true,"x":100,"y":445,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"ATTR","ticket":18,"id":"bc00000000000001e21"}||{"parentId":"bc00000000000001","layerId":3,"key":"Footprint","value":"HDR-5","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":false,"x":null,"y":null,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"ATTR","ticket":19,"id":"bc00000000000001e22"}||{"parentId":"bc00000000000001","layerId":3,"key":"Value","value":"BUS","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":false,"x":null,"y":null,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"PAD_NET","ticket":20,"id":"[\"PAD_NET\",\"bc00000000000002\",\"1\",\"e1\"]"}||{"padNet":"VDD_3V3","padLen":null}|
+{"type":"PAD_NET","ticket":21,"id":"[\"PAD_NET\",\"bc00000000000002\",\"2\",\"e2\"]"}||{"padNet":"GND_SYS","padLen":null}|
+{"type":"PAD_NET","ticket":22,"id":"[\"PAD_NET\",\"bc00000000000002\",\"3\",\"e3\"]"}||{"padNet":"I2C0_SDA","padLen":null}|
+{"type":"PAD_NET","ticket":23,"id":"[\"PAD_NET\",\"bc00000000000002\",\"4\",\"e4\"]"}||{"padNet":"I2C0_SCL","padLen":null}|
+{"type":"PAD_NET","ticket":24,"id":"[\"PAD_NET\",\"bc00000000000002\",\"5\",\"e5\"]"}||{"padNet":"TEMP_IRQ","padLen":null}|
+{"type":"PAD_NET","ticket":25,"id":"[\"PAD_NET\",\"bc00000000000002\",\"6\",\"e6\"]"}||{"padNet":"SYS_RST","padLen":null}|
+{"type":"PAD_NET","ticket":26,"id":"[\"PAD_NET\",\"bc00000000000002\",\"7\",\"e7\"]"}||{"padNet":"UART_TX","padLen":null}|
+{"type":"PAD_NET","ticket":27,"id":"[\"PAD_NET\",\"bc00000000000002\",\"8\",\"e8\"]"}||{"padNet":"UART_RX","padLen":null}|
+{"type":"COMPONENT","ticket":28,"id":"bc00000000000002"}||{"layerId":1,"x":450,"y":380,"angle":0,"groupId":0,"locked":false,"zIndex":-1,"footprintPrimitives":true,"attrs":{"Unique ID":"sensor-2","DeviceName":"{\"name\":\"LOG-08\"}","Devices":"[]","Footprints":"[]"}}|
+{"type":"ATTR","ticket":29,"id":"bc00000000000002e20"}||{"parentId":"bc00000000000002","layerId":3,"key":"Designator","value":"U1","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":true,"x":450,"y":445,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"ATTR","ticket":30,"id":"bc00000000000002e21"}||{"parentId":"bc00000000000002","layerId":3,"key":"Footprint","value":"SO-8","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":false,"x":null,"y":null,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"ATTR","ticket":31,"id":"bc00000000000002e22"}||{"parentId":"bc00000000000002","layerId":3,"key":"Value","value":"MCU","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":false,"x":null,"y":null,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"PAD_NET","ticket":32,"id":"[\"PAD_NET\",\"bc00000000000003\",\"1\",\"e1\"]"}||{"padNet":"I2C0_SDA","padLen":null}|
+{"type":"PAD_NET","ticket":33,"id":"[\"PAD_NET\",\"bc00000000000003\",\"2\",\"e2\"]"}||{"padNet":"I2C0_SCL","padLen":null}|
+{"type":"PAD_NET","ticket":34,"id":"[\"PAD_NET\",\"bc00000000000003\",\"3\",\"e3\"]"}||{"padNet":"GND_SYS","padLen":null}|
+{"type":"PAD_NET","ticket":35,"id":"[\"PAD_NET\",\"bc00000000000003\",\"4\",\"e4\"]"}||{"padNet":"VDD_3V3","padLen":null}|
+{"type":"PAD_NET","ticket":36,"id":"[\"PAD_NET\",\"bc00000000000003\",\"5\",\"e5\"]"}||{"padNet":"TEMP_IRQ","padLen":null}|
+{"type":"PAD_NET","ticket":37,"id":"[\"PAD_NET\",\"bc00000000000003\",\"6\",\"e6\"]"}||{"padNet":"GND_SYS","padLen":null}|
+{"type":"COMPONENT","ticket":38,"id":"bc00000000000003"}||{"layerId":1,"x":910,"y":380,"angle":0,"groupId":0,"locked":false,"zIndex":-1,"footprintPrimitives":true,"attrs":{"Unique ID":"sensor-3","DeviceName":"{\"name\":\"TS-06A\"}","Devices":"[]","Footprints":"[]"}}|
+{"type":"ATTR","ticket":39,"id":"bc00000000000003e20"}||{"parentId":"bc00000000000003","layerId":3,"key":"Designator","value":"U2","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":true,"x":910,"y":445,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"ATTR","ticket":40,"id":"bc00000000000003e21"}||{"parentId":"bc00000000000003","layerId":3,"key":"Footprint","value":"DFN-6","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":false,"x":null,"y":null,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"ATTR","ticket":41,"id":"bc00000000000003e22"}||{"parentId":"bc00000000000003","layerId":3,"key":"Value","value":"TEMP","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":false,"x":null,"y":null,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"PAD_NET","ticket":42,"id":"[\"PAD_NET\",\"bc00000000000004\",\"1\",\"e1\"]"}||{"padNet":"GND_SYS","padLen":null}|
+{"type":"PAD_NET","ticket":43,"id":"[\"PAD_NET\",\"bc00000000000004\",\"2\",\"e2\"]"}||{"padNet":"UART_TX","padLen":null}|
+{"type":"PAD_NET","ticket":44,"id":"[\"PAD_NET\",\"bc00000000000004\",\"3\",\"e3\"]"}||{"padNet":"UART_RX","padLen":null}|
+{"type":"PAD_NET","ticket":45,"id":"[\"PAD_NET\",\"bc00000000000004\",\"4\",\"e4\"]"}||{"padNet":"SYS_RST","padLen":null}|
+{"type":"COMPONENT","ticket":46,"id":"bc00000000000004"}||{"layerId":1,"x":1200,"y":380,"angle":0,"groupId":0,"locked":false,"zIndex":-1,"footprintPrimitives":true,"attrs":{"Unique ID":"sensor-4","DeviceName":"{\"name\":\"DBG-4\"}","Devices":"[]","Footprints":"[]"}}|
+{"type":"ATTR","ticket":47,"id":"bc00000000000004e20"}||{"parentId":"bc00000000000004","layerId":3,"key":"Designator","value":"J2","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":true,"x":1200,"y":445,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"ATTR","ticket":48,"id":"bc00000000000004e21"}||{"parentId":"bc00000000000004","layerId":3,"key":"Footprint","value":"HDR-4","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":false,"x":null,"y":null,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"ATTR","ticket":49,"id":"bc00000000000004e22"}||{"parentId":"bc00000000000004","layerId":3,"key":"Value","value":"UART","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":false,"x":null,"y":null,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"PAD_NET","ticket":50,"id":"[\"PAD_NET\",\"bc00000000000005\",\"1\",\"e1\"]"}||{"padNet":"I2C0_SDA","padLen":null}|
+{"type":"PAD_NET","ticket":51,"id":"[\"PAD_NET\",\"bc00000000000005\",\"2\",\"e2\"]"}||{"padNet":"VDD_3V3","padLen":null}|
+{"type":"COMPONENT","ticket":52,"id":"bc00000000000005"}||{"layerId":1,"x":320,"y":690,"angle":0,"groupId":0,"locked":false,"zIndex":-1,"footprintPrimitives":true,"attrs":{"Unique ID":"sensor-5","DeviceName":"{\"name\":\"PU-472\"}","Devices":"[]","Footprints":"[]"}}|
+{"type":"ATTR","ticket":53,"id":"bc00000000000005e20"}||{"parentId":"bc00000000000005","layerId":3,"key":"Designator","value":"R11","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":true,"x":320,"y":755,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"ATTR","ticket":54,"id":"bc00000000000005e21"}||{"parentId":"bc00000000000005","layerId":3,"key":"Footprint","value":"R0603","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":false,"x":null,"y":null,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"ATTR","ticket":55,"id":"bc00000000000005e22"}||{"parentId":"bc00000000000005","layerId":3,"key":"Value","value":"4.7k","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":false,"x":null,"y":null,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"PAD_NET","ticket":56,"id":"[\"PAD_NET\",\"bc00000000000006\",\"1\",\"e1\"]"}||{"padNet":"I2C0_SCL","padLen":null}|
+{"type":"PAD_NET","ticket":57,"id":"[\"PAD_NET\",\"bc00000000000006\",\"2\",\"e2\"]"}||{"padNet":"VDD_3V3","padLen":null}|
+{"type":"COMPONENT","ticket":58,"id":"bc00000000000006"}||{"layerId":1,"x":560,"y":690,"angle":0,"groupId":0,"locked":false,"zIndex":-1,"footprintPrimitives":true,"attrs":{"Unique ID":"sensor-6","DeviceName":"{\"name\":\"PU-472\"}","Devices":"[]","Footprints":"[]"}}|
+{"type":"ATTR","ticket":59,"id":"bc00000000000006e20"}||{"parentId":"bc00000000000006","layerId":3,"key":"Designator","value":"R2","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":true,"x":560,"y":755,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"ATTR","ticket":60,"id":"bc00000000000006e21"}||{"parentId":"bc00000000000006","layerId":3,"key":"Footprint","value":"R0603","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":false,"x":null,"y":null,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"ATTR","ticket":61,"id":"bc00000000000006e22"}||{"parentId":"bc00000000000006","layerId":3,"key":"Value","value":"4.7k","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":false,"x":null,"y":null,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"PAD_NET","ticket":62,"id":"[\"PAD_NET\",\"bc00000000000007\",\"1\",\"e1\"]"}||{"padNet":"TEMP_IRQ","padLen":null}|
+{"type":"PAD_NET","ticket":63,"id":"[\"PAD_NET\",\"bc00000000000007\",\"2\",\"e2\"]"}||{"padNet":"VDD_3V3","padLen":null}|
+{"type":"COMPONENT","ticket":64,"id":"bc00000000000007"}||{"layerId":1,"x":800,"y":690,"angle":0,"groupId":0,"locked":false,"zIndex":-1,"footprintPrimitives":true,"attrs":{"Unique ID":"sensor-7","DeviceName":"{\"name\":\"PU-103\"}","Devices":"[]","Footprints":"[]"}}|
+{"type":"ATTR","ticket":65,"id":"bc00000000000007e20"}||{"parentId":"bc00000000000007","layerId":3,"key":"Designator","value":"R3","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":true,"x":800,"y":755,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"ATTR","ticket":66,"id":"bc00000000000007e21"}||{"parentId":"bc00000000000007","layerId":3,"key":"Footprint","value":"R0603","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":false,"x":null,"y":null,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"ATTR","ticket":67,"id":"bc00000000000007e22"}||{"parentId":"bc00000000000007","layerId":3,"key":"Value","value":"10k","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":false,"x":null,"y":null,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"PAD_NET","ticket":68,"id":"[\"PAD_NET\",\"bc00000000000008\",\"1\",\"e1\"]"}||{"padNet":"SYS_RST","padLen":null}|
+{"type":"PAD_NET","ticket":69,"id":"[\"PAD_NET\",\"bc00000000000008\",\"2\",\"e2\"]"}||{"padNet":"VDD_3V3","padLen":null}|
+{"type":"COMPONENT","ticket":70,"id":"bc00000000000008"}||{"layerId":1,"x":1040,"y":690,"angle":0,"groupId":0,"locked":false,"zIndex":-1,"footprintPrimitives":true,"attrs":{"Unique ID":"sensor-8","DeviceName":"{\"name\":\"PU-103\"}","Devices":"[]","Footprints":"[]"}}|
+{"type":"ATTR","ticket":71,"id":"bc00000000000008e20"}||{"parentId":"bc00000000000008","layerId":3,"key":"Designator","value":"R4","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":true,"x":1040,"y":755,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"ATTR","ticket":72,"id":"bc00000000000008e21"}||{"parentId":"bc00000000000008","layerId":3,"key":"Footprint","value":"R0603","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":false,"x":null,"y":null,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"ATTR","ticket":73,"id":"bc00000000000008e22"}||{"parentId":"bc00000000000008","layerId":3,"key":"Value","value":"10k","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":false,"x":null,"y":null,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"PAD_NET","ticket":74,"id":"[\"PAD_NET\",\"bc00000000000009\",\"1\",\"e1\"]"}||{"padNet":"VDD_3V3","padLen":null}|
+{"type":"PAD_NET","ticket":75,"id":"[\"PAD_NET\",\"bc00000000000009\",\"2\",\"e2\"]"}||{"padNet":"GND_SYS","padLen":null}|
+{"type":"COMPONENT","ticket":76,"id":"bc00000000000009"}||{"layerId":1,"x":910,"y":135,"angle":0,"groupId":0,"locked":false,"zIndex":-1,"footprintPrimitives":true,"attrs":{"Unique ID":"sensor-9","DeviceName":"{\"name\":\"DC-104\"}","Devices":"[]","Footprints":"[]"}}|
+{"type":"ATTR","ticket":77,"id":"bc00000000000009e20"}||{"parentId":"bc00000000000009","layerId":3,"key":"Designator","value":"C1","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":true,"x":910,"y":200,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"ATTR","ticket":78,"id":"bc00000000000009e21"}||{"parentId":"bc00000000000009","layerId":3,"key":"Footprint","value":"C0603","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":false,"x":null,"y":null,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"ATTR","ticket":79,"id":"bc00000000000009e22"}||{"parentId":"bc00000000000009","layerId":3,"key":"Value","value":"100nF","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":false,"x":null,"y":null,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"PAD_NET","ticket":80,"id":"[\"PAD_NET\",\"bc0000000000000a\",\"1\",\"e1\"]"}||{"padNet":"VDD_3V3","padLen":null}|
+{"type":"PAD_NET","ticket":81,"id":"[\"PAD_NET\",\"bc0000000000000a\",\"2\",\"e2\"]"}||{"padNet":"GND_SYS","padLen":null}|
+{"type":"COMPONENT","ticket":82,"id":"bc0000000000000a"}||{"layerId":1,"x":450,"y":135,"angle":0,"groupId":0,"locked":false,"zIndex":-1,"footprintPrimitives":true,"attrs":{"Unique ID":"sensor-10","DeviceName":"{\"name\":\"DC-104\"}","Devices":"[]","Footprints":"[]"}}|
+{"type":"ATTR","ticket":83,"id":"bc0000000000000ae20"}||{"parentId":"bc0000000000000a","layerId":3,"key":"Designator","value":"C2","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":true,"x":450,"y":200,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"ATTR","ticket":84,"id":"bc0000000000000ae21"}||{"parentId":"bc0000000000000a","layerId":3,"key":"Footprint","value":"C0603","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":false,"x":null,"y":null,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"ATTR","ticket":85,"id":"bc0000000000000ae22"}||{"parentId":"bc0000000000000a","layerId":3,"key":"Value","value":"100nF","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":false,"x":null,"y":null,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"PAD_NET","ticket":86,"id":"[\"PAD_NET\",\"bc0000000000000b\",\"1\",\"e1\"]"}||{"padNet":"VDD_3V3","padLen":null}|
+{"type":"PAD_NET","ticket":87,"id":"[\"PAD_NET\",\"bc0000000000000b\",\"2\",\"e2\"]"}||{"padNet":"GND_SYS","padLen":null}|
+{"type":"COMPONENT","ticket":88,"id":"bc0000000000000b"}||{"layerId":1,"x":140,"y":95,"angle":0,"groupId":0,"locked":false,"zIndex":-1,"footprintPrimitives":true,"attrs":{"Unique ID":"sensor-11","DeviceName":"{\"name\":\"DC-106\"}","Devices":"[]","Footprints":"[]"}}|
+{"type":"ATTR","ticket":89,"id":"bc0000000000000be20"}||{"parentId":"bc0000000000000b","layerId":3,"key":"Designator","value":"C3","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":true,"x":140,"y":160,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"ATTR","ticket":90,"id":"bc0000000000000be21"}||{"parentId":"bc0000000000000b","layerId":3,"key":"Footprint","value":"C0805","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":false,"x":null,"y":null,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
+{"type":"ATTR","ticket":91,"id":"bc0000000000000be22"}||{"parentId":"bc0000000000000b","layerId":3,"key":"Value","value":"10uF","locked":false,"zIndex":null,"keyVisible":false,"valueVisible":false,"x":null,"y":null,"fontFamily":"default","fontSize":32,"strokeWidth":5,"bold":0,"italic":0,"origin":"CENTER_BOTTOM","angle":0,"reverse":false,"expansion":0,"mirror":false}|
