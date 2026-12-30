@@ -46,11 +46,48 @@ const advice = {
   part_removed:"请确认删件意图，并核对原先依赖该器件的网络。",
   part_added:"请核对新增器件的引脚归属、物料清单及封装。"
 };
-let current, report, selected, side, filter, focusRef, visible, shown;
+let current, report, lint, entries, selected, side, filter, focusRef, visible, shown;
+const ruleLabels = new Map([
+  ["unassigned-pin", "空网引脚"], ["singleton-net", "单端网络"],
+  ["local-net", "局部网络"], ["shared-nc-net", "共用 NC 网络"],
+  ["stale-nc", "NC 清单失效"], ["approved", "已确认 NC"]
+]);
+function lintEntries() {
+  const stale = new Map(lint.nc?.stale.map(row => [row.line, row]));
+  const rows = lint.findings.map(item => {
+    const kind = item.rule.split("/").pop(), record = stale.get(item.plan_source?.lines[0]);
+    return {...item, kind, record, label:ruleLabels.get(kind) || kind, board_ref:item.ref,
+      board:item.net, severity:item.severity === "info" ? "info" : "review"};
+  });
+  for (const item of lint.nc?.accepted || []) {
+    rows.push({...item, record:item, label:ruleLabels.get("approved"), kind:"approved",
+      board_ref:item.ref, board:"", severity:"approved"});
+  }
+  return rows;
+}
+function initLint() {
+  const {counts, board} = lint;
+  const pending = counts.warning + counts.error;
+  const approved = lint.nc?.accepted.length || 0;
+  document.title = "BoardProof · " + current.title;
+  document.querySelector(".brand small").textContent = "单板静态检查";
+  byId("query").placeholder = "搜索位号、网络、规则或留空理由";
+  byId("query").setAttribute("aria-label","搜索检查记录");
+  byId("context").textContent = [board.name, board.parts + " 个器件", counts.error + " 个错误",
+    counts.warning + " 个警告", counts.info + " 个提示",
+    ...(lint.nc ? ["已确认 NC " + approved + " 项", "失效 " + lint.nc.stale.length + " 项"] : [])].join(" · ");
+  byId("verdict").textContent = lint.ok ? "严格检查通过" : "待核对 " + pending + " 项";
+  byId("verdict").className = lint.ok ? "" : "warn";
+  reset();
+}
 const selectCase = index => {
   current = cases[index];
   report = current.result;
+  lint = report.lint;
+  entries = lint ? lintEntries() : report.issues;
+  document.body.classList.toggle("lint", Boolean(lint));
   byId("title").textContent = current.title;
+  if (lint) return initLint();
   const a = report.before, b = report.after;
   const count = k => a[k] === b[k] ? b[k] : a[k] + " → " + b[k];
   byId("context").textContent = count("parts") + " 个器件 · " + count("pins") + " 个引脚 · " +
@@ -140,8 +177,11 @@ function reset(group="all", keep=false) {
   filter = group;
   if (!keep) byId("query").value = "";
   const query = byId("query").value.toLowerCase().trim();
-  visible = report.issues.filter(i => (filter === "all" || i.severity === filter) &&
-    [keyOf(i),i.before_ref,i.after_ref,i.label,i.before,i.after].some(v => String(v ?? "").toLowerCase().includes(query)));
+  const matches = v => String(v ?? "").toLowerCase().includes(query);
+  visible = entries.filter(i => (filter === "all" || i.severity === filter) &&
+    (!query || [keyOf(i),i.before_ref,i.after_ref,i.label,i.before,i.after,i.board,i.rule,i.message,
+      i.record?.reason,i.record?.uid,i.uid].some(matches) ||
+      i.endpoints?.some(p => matches(endpoint(p.ref,p.pin)))));
   shown = 100;
   byId("rows").scrollTop = 0;
   byId("rows").scrollLeft = 0;
@@ -156,61 +196,78 @@ function jump(i) {
 function choose(i) {
   selected = i;
   focusRef = null;
-  side = i?.kind === "part_removed" || i?.kind === "pin_removed" ? "before" : "after";
+  side = lint ? "board" : i?.kind === "part_removed" || i?.kind === "pin_removed" ? "before" : "after";
   drawRows();
   drawBoard();
   drawDetail();
 }
 function drawRows() {
-  const groups = [["all","全部",report.issues.length],["change","引脚",report.changed_pins],
+  const groups = lint ? [["all","全部",entries.length],["review","待核",lint.counts.error+lint.counts.warning],
+    ["info","提示",lint.counts.info], ...(lint.nc ? [["approved","已确认",lint.nc.accepted.length]] : [])]
+    : [["all","全部",entries.length],["change","引脚",report.changed_pins],
     ["review","待核",report.review],["info","改名",report.info]];
   byId("filters").replaceChildren(...groups.map(([id,label,n]) =>
     control(label + " " + n, () => reset(id,true), id === filter)));
-  byId("count").textContent = visible.length + " / " + report.issues.length + " 项";
+  byId("count").textContent = visible.length + " / " + entries.length + " 项";
   const list = byId("rows"), frag = document.createDocumentFragment();
   for (const i of visible.slice(0,shown)) {
     const button = control("", () => choose(i), i === selected);
     button.className = "row";
     const head = $("div",null,"flex spread");
     head.append($("b",keyOf(i)), $("span",i.label,"badge " + i.severity));
-    button.append(head, $("p",valueOf(i,"before") + " → " + valueOf(i,"after")));
+    const summary = lint ? i.record?.reason || i.message : valueOf(i,"before") + " → " + valueOf(i,"after");
+    button.append(head, $("p",summary));
     frag.append(button);
   }
-  if (!visible.length) frag.append($("p",report.issues.length ? "没有匹配的变更" : "这两版未检出差异","empty"));
+  if (!visible.length) {
+    const message = lint ? (entries.length ? "没有匹配的检查记录" : "未发现静态检查问题")
+      : (entries.length ? "没有匹配的变更" : "这两版未检出差异");
+    frag.append($("p", message, "empty"));
+  }
   if (visible.length > shown) frag.append(control("再显示 100 项", () => {shown += 100; drawRows();}));
   list.replaceChildren(frag);
 }
 function inspect(ref) {
-  const issues = report.issues.filter(i => i[side+"_ref"] === ref);
+  const issues = entries.filter(i => i[side+"_ref"] === ref || i.endpoints?.some(p => p.ref === ref));
   if (issues.length && !issues.includes(selected)) {
     const prior = side;
     jump(issues[0]);
     side = prior;
   }
   focusRef = ref;
+  // A board click selects a part, not the pin previously chosen in the detail panel.
+  for (const button of byId("detail").querySelectorAll(".links button")) {
+    button.setAttribute("aria-pressed","false");
+  }
   drawBoard();
   byId("inventory").open = true;
+  if (lint) byId("inventory").scrollIntoView({block:"nearest"});
 }
 function drawBoard() {
   const i = selected, parts = current[side].parts;
   const key = side + "_ref", ref = i?.[key], part = parts.find(p => p.ref === ref);
-  const net = i && (i.pin || i.anchors) ? i[side] : null;
+  const net = i && (lint || i.pin || i.anchors) ? i[side] : null;
   const peers = new Set(net ? parts.filter(p => p.ref !== ref && Object.values(p.pins).includes(net)).map(p=>p.ref) : []);
-  const changes = new Set(report.issues.map(x => x[key]).filter(Boolean));
+  const changes = new Set();
+  for (const item of entries) {
+    if (lint && item.severity !== "review") continue;
+    if (item[key]) changes.add(item[key]);
+    for (const p of item.endpoints || []) changes.add(p.ref);
+  }
   const located = parts.filter(p => p.x != null && p.y != null);
   const map = byId("map");
   map.replaceChildren();
   for (const s of ["before","after"]) byId(s).setAttribute("aria-pressed",String(side === s));
   byId("mapTitle").textContent = located.length ? "器件位置" : "器件列表";
-  byId("coord").textContent = part?.x != null && part?.y != null
-    ? part.ref + "  (" + part.x + ", " + part.y + ") mil" : current[side].name;
   const inspected = parts.find(p => p.ref === (focusRef || ref));
+  byId("coord").textContent = inspected?.x != null && inspected?.y != null
+    ? inspected.ref + "  (" + inspected.x + ", " + inspected.y + ") mil" : current[side].name;
   const inventory = byId("inventory");
   inventory.hidden = !inspected;
   inventory.open = !!focusRef;
   if (inspected) {
     inventory.querySelector("summary").textContent = [inspected.ref,inspected.device,inspected.value,
-      inspected.footprint,(side === "after" ? "改版后" : "改版前") + "全部引脚"].filter(Boolean).join(" · ");
+      inspected.footprint,(lint ? "" : side === "after" ? "改版后" : "改版前") + "全部引脚"].filter(Boolean).join(" · ");
     inventory.querySelector("p").textContent = Object.entries(inspected.pins)
       .map(([pin,n])=>endpoint(inspected.ref,pin) + "  " + diff(n)).join("　|　");
   }
@@ -219,8 +276,8 @@ function drawBoard() {
     const box = $("div",null,"fallback");
     const sorted = [...parts].sort((p,q)=>rank(q)-rank(p));
     for (const p of sorted.slice(0,500)) {
-      const b = control(p.ref + (peers.has(p.ref) ? " · 同网" : changes.has(p.ref) ? " · 变更" : ""),
-        () => inspect(p.ref), p.ref === ref);
+      const b = control(p.ref + (peers.has(p.ref) ? " · 同网" : changes.has(p.ref) ? (lint ? " · 待核" : " · 变更") : ""),
+        () => inspect(p.ref), p.ref === (focusRef || ref));
       box.append(b);
     }
     map.append(box);
@@ -281,9 +338,76 @@ function drawBoard() {
     board.append(group);
   }
 }
+function drawLintDetail(detail, i) {
+  if (!i) {
+    detail.append($("h2",entries.length ? "当前筛选没有匹配项" : "未发现静态检查问题"),
+      $("p","点选器件可查看全部引脚。此检查仅核对网络声明，不能确认实际布线导通。","advice"));
+    return;
+  }
+  const parts = current.board.parts, part = parts.find(p => p.ref === i.ref);
+  const heading = $("div",null,"flex spread wrap");
+  heading.append($("h2",keyOf(i) + "　" + i.label),
+    $("span",part ? [part.device,part.value,part.footprint].filter(Boolean).join(" · ") : "位号不存在","tiny"));
+  const cols = $("div",null,"cols");
+  const cell = (label,value,description,cls="") => {
+    const box = $("div",null,"side " + cls);
+    box.append($("span",label,"tiny"),$("b",value),$("p",description));
+    cols.append(box);
+  };
+  if (i.record) {
+    cell("清单要求","留空",i.record.reason);
+  }
+  const state = !part ? "无此器件" : i.pin && !Object.hasOwn(part.pins,i.pin) ? "无此引脚"
+    : i.board || "未分配网络";
+  cell("当前声明",state,i.message || "位号、脚号、器件 UID 和空网状态均与清单一致。",
+    i.severity === "review" ? "alert" : "new");
+  if (!i.record) {
+    const notes = {
+      "unassigned-pin":"对照原理图和器件手册确认是否应接线。" + (part?.uid ?
+        "确认需要留空后，可凭位号、脚号和 UID 登记 NC 清单。" : "此器件没有稳定 UID，请人工核对。"),
+      "singleton-net":"核对网络名称和另一端引脚。测试点、连接器引出也可能只有一个端点。",
+      "local-net":"核对同一器件上的这些引脚是否应当连接。请检查另一端的网络名是否一致。",
+      "shared-nc-net":"检查是否把占位标记写成了同一网络。多个 NC 引脚不一定应当互连。"
+    };
+    cell("下一步","回到设计复核",notes[i.kind] || "请在 EDA 中核实引脚声明。");
+  }
+  detail.append(heading,cols);
+  if (part && i.board) {
+    const links = $("div",null,"links");
+    let count = 0;
+    for (const p of parts) {
+      for (const [pin,net] of Object.entries(p.pins)) {
+        if (net !== i.board || (p.ref === i.ref && pin === i.pin)) continue;
+        if (++count <= 12) {
+          const b = control(endpoint(p.ref,pin), () => {
+            focusRef = p.ref;
+            drawBoard();
+            for (const other of links.children) other.setAttribute("aria-pressed",String(other === b));
+            byId("inventory").scrollIntoView({block:"nearest"});
+          },false);
+          links.append(b);
+        }
+      }
+    }
+    if (count) {
+      detail.append($("p",(i.pin ? "其他同网引脚" : "涉及引脚") + " · " + count +
+        (count > 12 ? " 个，显示前 12 个" : " 个") + "　点选查看器件全部引脚","tiny advice"),links);
+    }
+  }
+  const trace = $("div",null,"trace tiny mono");
+  if (part) trace.append($("span", part.uid ? "UID " + part.uid : "无器件 UID，无法登记 NC"));
+  if (i.record && part?.uid !== i.record.uid) trace.append($("span","清单 UID " + i.record.uid));
+  const source = i.source, plan = i.plan_source;
+  if (source && (!plan || source.file !== plan.file)) {
+    trace.append($("span",source.file + " · 第 " + source.lines.join("、") + " 行"));
+  }
+  if (plan) trace.append($("span","清单 " + plan.file + " · 第 " + plan.lines[0] + " 行"));
+  detail.append(trace);
+}
 function drawDetail() {
   const detail = byId("detail"), i = selected;
   detail.replaceChildren();
+  if (lint) return drawLintDetail(detail,i);
   if (!i) {
     detail.append($("h2", report.issues.length ? "请选择变更" : "声明的连接和器件信息一致"),
       $("p","点击任意器件，查看对应版本的全部引脚。","advice"));

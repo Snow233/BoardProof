@@ -54,8 +54,6 @@ def _arguments(argv):
             parser.error("--lint 只接受一个工程，不能与 --demo、比较参数、--intent、--watch、--impact、--bom 或 --strict 合用")
         if not args.before:
             parser.error("--lint 需要提供一个工程或网表路径")
-        if args.html:
-            parser.error("--lint 暂不支持 --html，请使用 --json、--sarif 或 --markdown")
     elif args.lint_strict or args.nc:
         parser.error("--lint-strict 和 --nc 只能在 --lint 模式使用")
     elif args.demo:
@@ -86,7 +84,7 @@ def _cases(args):
             "lint": report,
         }
         title = f"{args.before.name or board['name']} 静态检查"
-        return [dict(title=title, before=board, after=board, result=result)]
+        return [dict(title=title, board=board, result=result)]
     if args.demo:
         base = load(EXAMPLES / "base")
         cases = []

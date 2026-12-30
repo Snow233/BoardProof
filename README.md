@@ -29,6 +29,14 @@ python3 -B boardproof.py --demo --html build/demo.html --json build/demo.json
 python3 -B boardproof.py examples/base examples/swap --details --intent examples/swap-intent.json --html build/intent.html --json build/intent.json
 ```
 
+### 只有一块板，如何复核预留脚
+
+探头线束只用前三脚，第四脚必须留空。用下一条命令检查单板，预期退出 **1**。打开 `build/nc.html`，在 “J1.4” 下方对照清单的留空理由与当前的 `+3V3` 网络，点 “U1.3” 查看传感器上的其他引脚。把输入换为 `examples/spare.json` 重跑，预期退出 **0**，在“已确认”中仍能看到这条记录。
+
+```sh
+python3 -B boardproof.py examples/spare-wired.json --lint --nc examples/spare-nc.csv --lint-strict --html build/nc.html
+```
+
 ## 目标验收表
 
 以下命令均在仓库根目录独立执行。前六行对应[一键验收脚本](tests/test_acceptance.py)。逐项运行时请核对各行列出的退出码。用 `--details` 可在终端直接查看位号、网络、型号和可追溯的 PCB 行号，省略时只显示汇总。原始端点见[示例工程说明](examples/README.md)。
@@ -66,7 +74,7 @@ python3 boardproof.py old/project.eprj3 new/project.eprj3 --before-pcb Main --af
 - `--markdown build/review.md` 可输出适合 GitHub Actions Summary 或 Pull Request 的 Markdown 摘要，包含逐条变更和 PCB 证据行号。详见[Markdown CI 摘要](docs/markdown.md)。
 - `--bom` 可汇总型号、参数和封装的物料影响，区分同一器件替换与整件增删，并列出物料组数量变化。详见[BOM 影响摘要](docs/bom.md)。
 - 只有一份工程时，用 `--lint` 检查空网引脚、单端网络及多个引脚共用的同名 NC 网络。`--nc` 按位号、脚号和器件 UID 核对预留脚清单，原本应留空的脚被接线时会报警。`--lint-strict` 会在错误或警告时返回 1。详见[单板检查与备用脚复核](docs/lint.md)。
-- 本地脚本不会上传工程。HTML 嵌入了两版解析数据，JSON 也含设计信息，请把输出放到工程目录之外。分享前请核查保密要求。若使用可选模型复核，请先确认数据可交给相应模型宿主。
+- 本地脚本不会上传工程。HTML 嵌入所选板的解析数据，其他报告也含设计信息及清单内容，请把输出放到工程目录之外。分享前请核查保密要求。若使用可选模型复核，请先确认数据可交给相应模型宿主。
 
 ## 方法与边界
 

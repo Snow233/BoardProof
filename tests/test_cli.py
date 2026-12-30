@@ -129,7 +129,7 @@ class CliTests(unittest.TestCase):
                 self.assertEqual(item["properties"]["lines"], [75, 76])
                 self.assertEqual(item["properties"]["endpoints"], lint["findings"][0]["endpoints"])
 
-    def test_lint_requires_single_board_and_protects_html(self):
+    def test_lint_requires_single_board(self):
         self.cli("--lint", "--html", self.html, status=2)
         self.cli(BASE, SWAP, "--lint", status=2)
         self.cli(BASE, "--lint", "--strict", status=2)

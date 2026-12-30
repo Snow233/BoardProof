@@ -5,8 +5,12 @@
 ```sh
 python3 -B boardproof.py examples/broken --lint --details \
   --json build/lint.json --sarif build/lint.sarif \
-  --markdown build/lint.md
+  --markdown build/lint.md --html build/lint.html
 ```
+
+打开 `build/lint.html`，选中 C1.1，查看器件坐标、UID 和 `Main.epcb2` 第 75 行。单板只能发现该脚未分配网络。要判断它之前连接什么、J1.5 是否被误接，还需与旧版比较或提供独立清单。
+
+离线报告可按位号、规则、网络或留空理由搜索。待核、提示和已确认分开筛选。点同网引脚会展开相应器件的引脚表。详细面板最多列出 12 个同网引脚，图中最多画出 48 条同网示意线，无坐标或定位器件超过 1800 件时改用位号列表。图中仅展示声明的网络关系。
 
 当前规则只使用网表中可靠存在的信息。
 
@@ -29,7 +33,7 @@ python3 -B boardproof.py examples/broken --lint --details \
 ```sh
 python3 boardproof.py examples/spare.json --lint --lint-strict --details
 python3 boardproof.py examples/spare.json --lint --nc examples/spare-nc.csv --lint-strict --details
-python3 boardproof.py examples/spare-wired.json --lint --nc examples/spare-nc.csv --lint-strict --details --json build/nc.json --markdown build/nc.md
+python3 boardproof.py examples/spare-wired.json --lint --nc examples/spare-nc.csv --lint-strict --details --json build/nc.json --markdown build/nc.md --html build/nc.html
 ```
 
 1. 第一次显示 `J1.4` 空网和 `UID connector-1`，严格检查要求人工确认。
