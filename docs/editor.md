@@ -1,0 +1,65 @@
+# 用桌面编辑器独立复核
+
+工程师拿到两个版本时，既要知道哪里变了，也要确认审查器对焊盘网络的解释与编辑器一致。这里有两条独立读数路径。
+
+- BoardProof 从磁盘读取 `.eprj3` 索引、PCB 元件记录、属性和 `PAD_NET`。
+- [编辑器脚本](../tools/editor_pins.js) 通过嘉立创 EDA 专业版 CLI，选择工程中的唯一 PCB，激活文档并等待就绪。读取 `pcb_PrimitiveComponent.getAll()`、各器件的 `getAllPins()` 及每个焊盘的编号、网络。
+
+比较键为板名、位号、引脚编号，值为空串时仍保留该引脚。检查两侧全集，能发现缺项和多项。同号物理焊盘只有在网络一致时才能合并。这里验证逻辑引脚的网络，不验证物理焊盘个数或器件型号。板名相同不能证明样例版本相同，跨版本交叉检查用来确认工具确实能检出差异。
+
+## 一条命令复现
+
+实测环境为 macOS arm64，嘉立创 EDA 专业版 4.1.148.7025a4ca。以 Python 3.10 或更新版本运行。桌面交叉验证单独需要支持 `open`、`invoke`、`session close` 的专业版客户端。核心命令行比较无需安装该客户端。
+
+下载 [官方格式仓库的对应版本](https://github.com/easyeda/easyeda-eprj3-format/tree/211ebee8cb269a7c7b05950e4f9f1d443b293859/example/eprj3-example) 到本地，保留完整目录。进入 BoardProof 根目录，替换前两行路径。将 EDA 变量设为客户端可执行文件，不能只给 shell 别名。
+
+```sh
+SAMPLE="/path/to/easyeda-eprj3-format/example/eprj3-example"
+EDA="/Applications/嘉立创EDA(专业版).app/Contents/MacOS/LCEDA-Pro"
+python3 -B tools/verify_reference_editor.py "$SAMPLE" --eda "$EDA"
+```
+
+此脚本仅用于上述可信官方示例。它拒绝带符号链接的工程，在临时目录建立两份副本及对照快照。第二份将 C1.1 从 GND 改为空网，将 R2.2 从 VCC 改接 GND。脚本仅用离线无窗口会话打开副本，避免客户端的双向文件同步影响原件。结束时关闭本次成功创建的会话，检查原工程文件清单和内容摘要未变。客户端自身可能保留后台服务。
+
+| 磁盘工程 | 编辑器读数 | 实测引脚数 | 实测差异 |
+| --- | --- | ---: | --- |
+| 原版 | 原版 | 24 | 0 |
+| 原版 | 改动版 | 24 | 2，C1.1 与 R2.2 |
+| 改动版 | 原版 | 24 | 2，方向相反 |
+| 改动版 | 改动版 | 24 | 0，保留一个空网 |
+
+另有不启动客户端的 [逐脚故障注入](../tools/check_reference.py)。它在临时副本上依次修改每个编号引脚，核对位号、引脚、类型和变化方向，不覆盖原件。
+
+```sh
+python3 -B tools/check_reference.py "$SAMPLE"
+```
+
+2026-12-30 实测 24 个单脚空网、24 个单脚反接、一次完整双网改名及一次原样对照，共 50 个案例全部通过。编辑器独立对照为上表的四组，50 个案例如前所述由文件读取器运行。
+
+## 验证自己的受信任工程
+
+若已有测试工程的独立副本，可用下列命令单独导出 PCB 网络。记录 `open` 返回的 sessionId 后手动替换 SID。多板时选择同一板名或 UUID。只关闭自己新建的会话。命令示例适用于 POSIX shell。
+
+```sh
+mkdir -p build
+"$EDA" open --path "/path/to/copy/project.eprj3" --mode offline --headless
+SID="replace-with-new-session-id"
+"$EDA" invoke --session "$SID" --code-file tools/editor_pins.js --args '{"pcb":"Main"}' > build/editor.json
+"$EDA" session close --session "$SID"
+python3 -B tools/check_editor.py "/path/to/original" build/editor.json --pcb Main
+```
+
+仅用这份专用导出做独立对照，不要当作原理图网表导入。返回码 0 表示一致，1 表示不同，2 表示输入错误。导出的文件含设计数据，请妥善保管。
+
+## 文件格式与连接语义分别验收
+
+```sh
+for version in base swap broken rename
+do
+  "$EDA" format validate --file "examples/$version/pcb/Main.epcb2"
+done
+```
+
+看返回体的 `value.ok` 与 `value.summary`，外层 `ok` 仅表明命令成功执行。四份自建示例在该版本默认严格校验下，各 92 条记录，0 错误、0 警告。每份均有 38 条 REF_UNVERIFIABLE 提示，涉及板索引和封装内焊盘引用。示例没有完整封装库，不用于生产或桌面画布验收。特意错接的版本同样通过格式校验，仍会被 BoardProof 标为待核。
+
+官方旧示例原件在同一格式校验器下有 12 条模式错误。交叉对照保留了该版本原貌，编辑器实际可读出 24 个逻辑引脚。这个结果只覆盖已列出的输入、版本和 API。
