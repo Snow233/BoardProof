@@ -1,17 +1,66 @@
-# BoardProof · 板级改版审查
+# BoardProof · 板级改版审查与变更清单核验
 
-硬件团队做完一次改版，文本 diff 里满是坐标、编号和自动生成的网络名。评审者最关心的是「传感器的哪两根线和上版不同」「这个电容还是原来的料吗」「这次变化是改名还是改接」。BoardProof 从嘉立创 EDA 文件夹工程读取焊盘网络，比较两个版本，给出可逐个引脚核实的证据。
+改版单只批准了交换传感器的两根总线引脚。新版 PCB 确实交换了这两根线，还换了传感器型号。评审人如何在一大批重排的位号和网名中找出这条漏写的变化？
 
-## 一期验收目标
+BoardProof 读取嘉立创 EDA 专业版的两个文件夹工程，按器件和引脚核对网络归属，把改名、改接和物料变化分开。可用一份独立的变更清单检查计划外改动和遗漏。每条引脚证据都能回到对应版本的 PCB 文件行号。
 
-| 工程变更 | 应当看到的结果 |
-| --- | --- |
-| 同一份 PCB 重复比较 | 没有差异 |
-| 全局更改网络名，部分位号重排 | 单列重命名，不把它算作重接 |
-| 传感器的总线引脚互换，并更改型号 | 指向具体两脚，显示原来的同网端点及变更后的同网端点，单列物料变化 |
-| 去耦电容焊盘失去网络，告警脚改接电源 | 两条独立证据，可以定位到板上的器件 |
-| 工程多板或同一引脚出现冲突 | 不能给出虚假的通过结果 |
+![温度记录板的两处换脚符合计划，但 U2 换型未在清单内](docs/checklist.png)
 
-只读、本地计算。输入工程和审查报告不进入仓库。审查对象是设计文件声明的网络归属，实际走线导通、电气安全、封装适配和生产可行性仍需独立核验。
+## 一分钟运行
+
+需要 Python 3.10 或更新版本，核心工具只用标准库。下载并解压本仓库，或执行以下命令。Windows 可用 `py -3` 替代 `python3`。
+
+```sh
+git clone https://github.com/Snow233/BoardProof.git
+cd BoardProof
+python3 -B boardproof.py --demo --html build/demo.html --json build/demo.json
+```
+
+本地双击 `build/demo.html`。从右上角切换三个案例，点选 U2.1，切换改版前后，查看同网端点、互换脚及原文行号。点板图上的任意器件查看它的引脚。板图按中心坐标定位，虚线表示声明的同网关系。无坐标时改为按位号查看。
+
+要复现上图的清单核验，运行以下命令。退出码 **1** 是预期结果。打开 `build/intent.html`，点击“计划外 U2”定位型号变化。
+
+```sh
+python3 -B boardproof.py examples/base examples/swap \
+  --intent examples/swap-intent.json --html build/intent.html --json build/intent.json
+```
+
+## 目标验收表
+
+所有命令在仓库根目录执行。前三个改版案例的原始端点见[示例工程说明](examples/README.md)。
+
+| 验收任务 | 可执行命令 | 预期结果 |
+| --- | --- | --- |
+| 无变化对照 | `python3 boardproof.py examples/base examples/base --strict` | 退出 0，没有差异 |
+| 只改名称 | `python3 boardproof.py examples/base examples/rename --strict` | 退出 0，8 个网络、1 个位号改名，同网引脚对增减均为 0 |
+| 换脚及换型 | `python3 boardproof.py examples/base examples/swap --strict` | 退出 1，U2.1 与 U2.2 对调，另列型号变化和位号变化，同网引脚对减少、新增各 6 |
+| 计划外物料 | `python3 boardproof.py examples/base examples/swap --intent examples/swap-intent.json` | 退出 1，2 项匹配，1 项计划外，0 遗漏 |
+| 空网与误接电源 | `python3 boardproof.py examples/base examples/broken --strict` | 退出 1，C1.1 失去 +3V3，J1.5 从 ALERT 改接 +3V3，同网引脚对减少 12、新增 9 |
+| 选错板 | `python3 boardproof.py examples/base examples/swap --after-pcb Wrong` | 退出 2，提示可选板名 Main，停止判定 |
+| 多板、冲突记录、空网与缺脚等边界 | `python3 -B -m unittest discover -s tests -v` | 必测全部通过。未放置官方工程或桌面导出时跳过相应可选测试 |
+| 示例可复现 | `python3 examples/generate.py --check` | 四份文件夹工程与生成器结果一致 |
+| 万件板性能与正确性 | `python3 -B tools/benchmark.py` | 2 万脚中 100 脚改接，减少 990000 对、新增 800 对，反向对称 |
+| 官方样例与编辑器读数 | [桌面实测命令和验收记录](docs/editor.md) | 文件读取器 50 个案例通过，编辑器同版差异 0、交叉差异 2 |
+| 模型解释与事实核对 | [Codex Skill 的两次独立试验](docs/agent.md) | 指出未列入清单的换型，能用端点证据纠正“只改名”的错误前提 |
+
+## 用自己的工程
+
+```sh
+python3 boardproof.py old/project.eprj3 new/project.eprj3 \
+  --before-pcb Main --after-pcb Main --strict \
+  --html build/review.html --json build/review.json
+```
+
+- 单板可省略两个选板参数。支持工程目录、索引、单个 `.epcb2`、嘉立创原理图 JSON 网表及规范化网表。详见[输入与验证边界](docs/formats.md)。
+- 默认成功生成结果返回 0。使用 `--strict` 时，有待核项返回 1。使用 `--intent` 时，清单不符也返回 1。二者同时启用时任一触发即返回 1。输入或输出异常返回 2，此时不要沿用旧报告。详见[改版意图](docs/intent.md)。
+- 本地脚本不会上传工程。HTML 嵌入了两版解析数据，JSON 也含设计信息，请把输出放到工程目录之外。分享前请核查保密要求。若使用可选模型复核，请先确认数据可交给相应模型宿主。
+
+## 方法与边界
+
+先按持久元件 ID 全局匹配，剩余器件再用位号。相同位号对应不同非空 ID 时提示人工核对。网络改名的判定要求两版网名互不占用、成员一致且至少两个共同端点。单端网络改名、仅有多数重叠的候选网络进入待核。位号或网络名可能关联外部脚本和接口，改名后仍应检查这些引用。
+
+含 n 个引脚的非空网有 n(n−1)/2 个同网引脚对。对旧网与新网的每个交集做相同计数，就得到保留下来的关系数。分别从两侧总数中扣除它，可算出减少和新增的关系，无需显式生成大地网上的千万对组合。随机测试还用逐对枚举做双向对照。
+
+只比较声明的网络和已解析的器件属性。新增、删除整件时按器件计入待核，同网引脚对仍计入总数。器件摆放变化不单独报警。板图不还原实际走线。实际导通、电气安全、封装兼容性和可制造性需要独立核验。
 
 #嘉立创EDA AI生态热身赛
