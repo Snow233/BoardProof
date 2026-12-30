@@ -1,0 +1,177 @@
+"""Compare declared electrical partitions with stable part identities.
+
+Pin keys are tuples, never user-concatenated display labels. Count changed
+pairs from partition sizes instead of materializing every pair on a plane.
+"""
+from collections import Counter, defaultdict
+import hashlib
+import json
+from math import comb
+
+
+LABELS = {
+    "reroute": "改接网络", "detach": "失去网络", "attach": "新增连接",
+    "swap": "引脚互换", "part_removed": "移除元件", "part_added": "新增元件",
+    "pin_added": "新增引脚", "pin_removed": "移除引脚", "device": "型号变化",
+    "value": "参数变化", "footprint": "封装变化", "net_rename": "网络改名",
+    "ref_rename": "位号改名", "identity": "身份待核对", "net_candidate": "疑似改名",
+}
+PIN_KINDS = {"reroute", "detach", "attach", "swap", "pin_added", "pin_removed"}
+INFO = {"net_rename", "ref_rename"}
+
+
+def _align(left, right):
+    """Match persistent IDs globally before using designators as a fallback."""
+    old = {p["ref"]: p for p in left["parts"]}
+    new = {p["ref"]: p for p in right["parts"]}
+    by_id = {p["uid"]: ref for ref, p in new.items() if p["uid"]}
+    mapping = {r: by_id[p["uid"]] for r, p in old.items() if p["uid"] in by_id}
+    via_id = len(mapping)
+    available = set(new).difference(mapping.values())
+    for r in old:
+        if r not in mapping and r in available:
+            mapping[r] = r
+    return old, new, mapping, via_id
+
+
+def _index(parts, identities):
+    endpoints, nets = {}, defaultdict(set)
+    for ref, part in parts.items():
+        for pin, net in part["pins"].items():
+            key = identities[ref], pin
+            endpoints[key] = net
+            if net:
+                nets[net].add(key)
+    return endpoints, nets
+
+
+def _aliases(old, new, shared):
+    # Keep exact names as anchors. Only infer a new name when both names
+    # disappeared on the other side. Reused names may denote real swaps.
+    result = {}
+    for (a, b), count in sorted(shared.items()):
+        if a in new or b in old:
+            continue
+        exact = count == len(old[a]) == len(new[b])
+        if exact or (count >= 2 and 2 * count > max(len(old[a]), len(new[b]))):
+            result[a] = (b, count, exact)
+    return result
+
+
+def _endpoint(ref, pin):
+    if any(c in s for c in '.[]"\\' for s in (ref, pin)):
+        return json.dumps([ref, pin], ensure_ascii=False)
+    return f"{ref}.{pin}"
+
+
+def _witness(net, key, groups, parts, positions):
+    if not net:
+        return {"others": 0, "peers": []}
+    group = groups[net]
+    # Bound work per issue even if an entire power plane disappeared.
+    ids = positions[net]
+    return {"others": len(group) - 1,
+            "peers": [_endpoint(parts[idx]["ref"], pin) for idx, pin in ids
+                      if (idx, pin) != key][:6]}
+
+
+def board_digest(board):
+    """Bind intent to parsed data independently of filenames and record order."""
+    parts = sorted(board["parts"], key=lambda p: p["ref"])
+    raw = json.dumps(parts, ensure_ascii=True, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(raw.encode("ascii")).hexdigest()
+
+
+def _summary(board, endpoints, nets):
+    return {k: board[k] for k in ("name", "format")} | {
+        "sha256": board_digest(board),
+        "parts": len(board["parts"]), "pins": len(endpoints), "networks": len(nets),
+        "unassigned": sum(not net for net in endpoints.values())}
+
+
+def compare(left, right):
+    old, new, match, via_id = _align(left, right)
+    old_idx = {r: i for i, r in enumerate(sorted(old))}
+    new_idx = {b: old_idx[a] for a, b in match.items()}
+    for r in sorted(new.keys() - new_idx.keys()):
+        new_idx[r] = len(old) + len(new_idx)
+    old_parts = {i: old[r] for r, i in old_idx.items()}
+    new_parts = {i: new[r] for r, i in new_idx.items()}
+    a, an = _index(old, old_idx)
+    b, bn = _index(new, new_idx)
+    pairs = Counter((net, b[k]) for k, net in a.items() if net and b.get(k))
+    alias = _aliases(an, bn, pairs)
+    common = sum(comb(n, 2) for n in pairs.values())
+    lost = sum(comb(len(ps), 2) for ps in an.values()) - common
+    gained = sum(comb(len(ps), 2) for ps in bn.values()) - common
+    aw = {n: sorted(ps)[:7] for n, ps in an.items()}
+    bw = {n: sorted(ps)[:7] for n, ps in bn.items()}
+    issues = []
+
+    def record(kind, ref="", pin="", before="", after="", **more):
+        severity = "info" if kind in INFO else "change" if kind in PIN_KINDS else "review"
+        issues.append(dict(kind=kind, label=LABELS[kind], severity=severity, ref=ref,
+                           pin=pin, before=before, after=after, **more))
+
+    for name, (renamed, count, exact) in alias.items():
+        record("net_rename" if exact and count >= 2 else "net_candidate", before=name, after=renamed,
+               anchors=count, size_before=len(an[name]), size_after=len(bn[renamed]))
+    for idx in sorted(old_parts.keys() | new_parts.keys()):
+        p, q = old_parts.get(idx), new_parts.get(idx)
+        if p is None:
+            record("part_added", q["ref"], after=q["device"], after_ref=q["ref"])
+            continue
+        if q is None:
+            record("part_removed", p["ref"], before=p["device"], before_ref=p["ref"])
+            continue
+        ref = q["ref"]
+        refs = dict(before_ref=p["ref"], after_ref=ref)
+        if p["ref"] != ref:
+            record("ref_rename", ref, before=p["ref"], after=ref, **refs)
+        if p["uid"] and q["uid"] and p["uid"] != q["uid"]:
+            record("identity", ref, before=p["uid"], after=q["uid"], **refs)
+        for key in ("device", "footprint", "value"):
+            if p[key] != q[key]:
+                record(key, ref, before=p[key], after=q[key], **refs)
+        # A reciprocal move is only called a swap if each direction is unique.
+        transitions = defaultdict(list)
+        changed = []
+        for pin in sorted(p["pins"].keys() | q["pins"].keys()):
+            k = idx, pin
+            x, y = a.get(k), b.get(k)
+            target = alias[x][0] if x in alias else x
+            if target == y:
+                continue
+            if x is None:
+                kind = "pin_added"
+            elif y is None:
+                kind = "pin_removed"
+            elif not x:
+                kind = "attach"
+            elif not y:
+                kind = "detach"
+            else:
+                kind = "reroute"
+                transitions[target, y].append(pin)
+            changed.append((pin, x, y, target, kind))
+        for pin, x, y, target, kind in changed:
+            other = ""
+            if (kind == "reroute" and len(transitions[target, y]) == 1 and
+                    len(transitions[y, target]) == 1):
+                kind = "swap"
+                other = transitions[y, target][0]
+            record(kind, ref, pin, x, y, mate=other,
+                   old=_witness(x, (idx, pin), an, old_parts, aw),
+                   new=_witness(y, (idx, pin), bn, new_parts, bw), **refs)
+
+    issues.sort(key=lambda v: (("change", "review", "info").index(v["severity"]),
+                               v["ref"], v["pin"], v["kind"], v["before"] or ""))
+    counts = Counter(v["severity"] for v in issues)
+    return {
+        "version": 1, "before": _summary(left, a, an), "after": _summary(right, b, bn),
+        "matched": len(match), "matched_by_id": via_id, "lost": lost, "gained": gained,
+        "changed_pins": counts["change"], "review": counts["review"], "info": counts["info"],
+        "verdict": "review" if counts["change"] or counts["review"] or lost or gained
+                   else "renamed" if counts["info"] else "unchanged",
+        "issues": issues,
+    }
