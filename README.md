@@ -4,6 +4,8 @@
 
 BoardProof 读取嘉立创 EDA 专业版的两个文件夹工程，按器件和引脚核对网络归属，把改名、改接和物料变化分开。可用一份独立的变更清单检查计划外改动和遗漏。每条引脚证据都能回到对应版本的 PCB 文件行号。
 
+**[观看或下载演示视频](https://raw.githubusercontent.com/Snow233/BoardProof/main/docs/BoardProof.mp4)** · 1 分 52 秒，中文字幕，静音。[视频简介、章节和原始终端记录](docs/demo.md) · [目标验收表](#目标验收表) · [桌面版实测](docs/editor.md)
+
 ![温度记录板的两处换脚符合计划，但 U2 换型未在清单内](docs/checklist.png)
 
 ## 安装和首次运行
