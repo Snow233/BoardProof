@@ -47,6 +47,8 @@ class WatchFixtures(unittest.TestCase):
                     "gained": 1,
                     "removed": ["U2.1"],
                     "added": ["U2.2"],
+                    "before_source": {"file": "Main.epcb2", "lines": [14]},
+                    "after_source": {"file": "Main.epcb2", "lines": [14]},
                 },
                 {
                     "pin": "4",
@@ -56,6 +58,8 @@ class WatchFixtures(unittest.TestCase):
                     "gained": 1,
                     "removed": ["U2.2"],
                     "added": ["U2.1"],
+                    "before_source": {"file": "Main.epcb2", "lines": [15]},
+                    "after_source": {"file": "Main.epcb2", "lines": [15]},
                 },
             ],
         )
@@ -66,6 +70,31 @@ class WatchFixtures(unittest.TestCase):
         self.assertTrue(all(row["lost"] == row["gained"] == 0 for row in result["rows"]))
         self.assertEqual(result["rows"][2]["before"], "SDA")
         self.assertEqual(result["rows"][2]["after"], "I2C0_SDA")
+
+    def test_trace_uses_each_revision_ref_and_only_present_pins(self):
+        before = board(part("J1", {"1": "", "2": "A"}, "j"))
+        after = board(part("J9", {"2": "B", "3": ""}, "j"))
+        before["trace"] = {"file": "Old.epcb2", "lines": {"J1": {"1": [5], "2": [6, 9]}}}
+        after["trace"] = {"file": "New.epcb2", "lines": {"J9": {"2": [14], "3": [17]}}}
+        removed, moved, added = watch(before, after, "J1")["rows"]
+        self.assertEqual(removed["before_source"], {"file": "Old.epcb2", "lines": [5]})
+        self.assertNotIn("after_source", removed)
+        self.assertEqual(moved["before_source"], {"file": "Old.epcb2", "lines": [6, 9]})
+        self.assertEqual(moved["after_source"], {"file": "New.epcb2", "lines": [14]})
+        self.assertNotIn("before_source", added)
+        self.assertEqual(added["after_source"], {"file": "New.epcb2", "lines": [17]})
+        moved["before_source"]["lines"].clear()
+        self.assertEqual(before["trace"]["lines"]["J1"]["2"], [6, 9])
+
+    def test_deleted_component_keeps_only_the_old_pcb_evidence(self):
+        after = load(EXAMPLES / "swap")
+        after["parts"] = [p for p in after["parts"] if p["ref"] != "J1"]
+        del after["trace"]["lines"]["J1"]
+        result = watch(self.base, after, "J1")
+        self.assertIsNone(result["after_ref"])
+        self.assertEqual([r["before_source"]["lines"] for r in result["rows"]],
+                         [[12], [13], [14], [15], [16]])
+        self.assertTrue(all("after_source" not in r for r in result["rows"]))
 
     def test_deleted_watched_part_keeps_absent_after_values(self):
         before = board(part("J1", {"1": "N", "2": ""}, "j"), part("R1", {"1": "N"}, "r"))
@@ -147,6 +176,34 @@ class WatchFixtures(unittest.TestCase):
         row = watch(before, after, "J")["rows"][0]
         self.assertEqual((row["lost"], row["gained"]), (1, 0))
         self.assertLessEqual(len(row["removed"]), 8)
+
+    def test_preview_uses_new_designators_before_truncation(self):
+        before = board(part("J", {"1": "P"}),
+                       *(part(f"R{i:02d}", {"1": "M"}, str(i)) for i in range(12)))
+        after = board(part("J", {"1": "P"}),
+                      *(part(f"C{11-i:02d}", {"1": "P"}, str(i)) for i in range(12)))
+        first = [f"C{i:02d}.1" for i in range(8)]
+        row, = watch(before, after, "J")["rows"]
+        self.assertEqual((row["gained"], row["added"]), (12, first))
+        reverse, = watch(after, before, "J")["rows"]
+        self.assertEqual((reverse["lost"], reverse["removed"]), (12, first))
+
+    def test_new_components_and_pins_compete_with_previously_unconnected_peers(self):
+        before = board(part("J", {"1": "P"}), part("B", {"1": "M"}),
+                       *(part(f"Z{i}", {"1": ""}) for i in range(10)))
+        after = board(part("J", {"1": "P"}), part("B", {"1": "M", "2": "P"}),
+                      part("A", {"1": "P"}), *(part(f"Z{i}", {"1": "P"}) for i in range(10)))
+        row, = watch(before, after, "J")["rows"]
+        self.assertEqual(row["gained"], 12)
+        self.assertEqual(row["added"], ["A.1", "B.2"] + [f"Z{i}.1" for i in range(6)])
+
+    def test_preview_skips_self_without_losing_the_eighth_peer(self):
+        before = board(part("J", {"1": ""}))
+        after = board(part("J", {"1": "P"}),
+                      *(part(f"Z{i}", {"1": "P"}) for i in range(9)))
+        first = [f"Z{i}.1" for i in range(8)]
+        self.assertEqual(watch(before, after, "J")["rows"][0]["added"], first)
+        self.assertEqual(watch(after, before, "J")["rows"][0]["removed"], first)
 
     def test_unknown_designator_is_rejected(self):
         with self.assertRaises(ValueError):
