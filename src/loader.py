@@ -178,7 +178,7 @@ def _json(path):
     return _object(json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=_unique), path.name)
 
 
-def _netlist(path):
+def _netlist(path, fallback=None):
     data = _json(path)
     if "ok" in data and "value" in data:  # Desktop CLI invoke envelope.
         if data["ok"] is not True:
@@ -187,7 +187,7 @@ def _netlist(path):
         if isinstance(data, str):
             data = json.loads(data.removeprefix("\ufeff"), object_pairs_hook=_unique)
         data = _object(data, "CLI value")
-    name = _text(data.get("name") or data.get("projectId"), "name") or path.stem
+    name = _text(data.get("name") or data.get("projectId"), "name") or fallback or path.stem
     if "components" in data and "parts" in data:
         raise ValueError("同时提供 components 和 parts，无法确定权威网表")
     if "components" in data:
@@ -328,7 +328,7 @@ def _project(path, selector):
     return _pcb(file, board_id=uid, title=name, fmt="eprj3")
 
 
-def load(path: str | Path, pcb: str | None = None) -> dict:
+def load(path: str | Path, pcb: str | None = None, *, netlist_name: str | None = None) -> dict:
     """Read one board. For multi-board projects pass a PCB title or UUID."""
     path = Path(path)
     try:
@@ -351,7 +351,7 @@ def load(path: str | Path, pcb: str | None = None) -> dict:
         if ext == ".epcb2":
             return _pcb(path)
         if ext in (".json", ".net"):
-            return _netlist(path)
+            return _netlist(path, netlist_name)
         raise ValueError("不支持的输入，请提供 .eprj3 工程或其 .zip 包、.epcb2 或 JSON 网表")
     except (OSError, ValueError, RecursionError) as err:
         raise ValueError(f"{path.name}，{err}") from err

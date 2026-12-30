@@ -47,7 +47,7 @@ def _rows(path):
         raise ValueError("NC 清单第 2 行缺少记录，至少需要一项")
 
 
-def apply_nc_plan(board, report, path):
+def apply_nc_plan(board, report, path, *, filename=None):
     """Return a separate lint report, approving only actual empty-pin warnings."""
     result = deepcopy(report)
     parts = {p["ref"]: p for p in board["parts"]}
@@ -58,6 +58,8 @@ def apply_nc_plan(board, report, path):
     accepted, stale = [], []
     result["nc"] = {"accepted": accepted, "stale": stale}
     for row in _rows(Path(path)):
+        if filename:
+            row["plan_source"]["file"] = filename
         ref, pin = row["ref"], row["pin"]
         part = parts.get(ref)
         net = part["pins"].get(pin) if part else None

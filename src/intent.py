@@ -223,7 +223,7 @@ def observation_text(observed):
     return value or ("（空网）" if state == "pin" else "（空）")
 
 
-def evaluate_intent(before, after, result, path):
+def evaluate_intent(before, after, result, path, *, filename=None):
     """Annotate actual changes and unfulfilled approvals in a fresh comparison."""
     old, new, match, _ = _align(before, after)
     sources, targets = {}, {}
@@ -231,6 +231,9 @@ def evaluate_intent(before, after, result, path):
         from src.plan_csv import compile_approvals
 
         plan, sources = compile_approvals(before, path)
+        if filename:
+            for source in sources.values():
+                source["file"] = filename
         targets = {r: s for r, s in match.items() if old[r]["uid"] == new[s]["uid"]}
         intent = _check(result, plan, targets=targets)
     else:

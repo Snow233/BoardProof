@@ -1,0 +1,235 @@
+"""Run the optional BoardProof file picker on loopback, using only the standard library."""
+import argparse
+import base64
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import secrets
+import sys
+import tempfile
+from threading import Lock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import boardproof
+from src import markdown_report, report, sarif
+from src.loader import _unique
+
+
+LIMIT = 128 * 1024 * 1024
+META_LIMIT = 16384
+DESIGN = {".zip", ".epcb2", ".json", ".net"}
+NETLIST = {".net", ".json"}
+SAMPLES = {
+    "compare": {"left": "base/pcb/Main.epcb2", "right": "swap/pcb/Main.epcb2", "plan": "swap-plan.csv"},
+    "sync": {"left": "schematic.net", "right": "broken/pcb/Main.epcb2"},
+    "lint": {"left": "spare-wired.json", "plan": "spare-nc.csv"},
+}
+
+
+def page(secret):
+    """These public examples are compiled into the UI, never taken from a request."""
+    samples = {}
+    for mode, files in SAMPLES.items():
+        samples[mode] = {}
+        for role, name in files.items():
+            data = (ROOT / "examples" / name).read_bytes()
+            title = name.replace("/pcb/Main", "") if "/" in name else name
+            samples[mode][role] = [title, base64.b64encode(data).decode("ascii")]
+    raw = (ROOT / "src/workbench.html").read_text(encoding="utf-8")
+    js = (ROOT / "src/workbench.js").read_text(encoding="utf-8")
+    return raw.replace("@@SCRIPT@@", js).replace("@@KEY@@", secret).replace(
+        "@@SAMPLES@@", json.dumps(samples, separators=(",", ":"))).encode("utf-8")
+
+
+def _validate(meta, remaining):
+    fields = {"mode", "files", "before_pcb", "after_pcb", "watch", "impact", "bom", "strict"}
+    if not isinstance(meta, dict) or meta.keys() != fields or meta["mode"] not in ("compare", "sync", "lint"):
+        raise ValueError("请选择有效的检查方式")
+    if any(type(meta[k]) is not bool for k in ("impact", "bom", "strict")):
+        raise ValueError("检查选项无效")
+    for k in ("before_pcb", "after_pcb", "watch"):
+        s = meta[k]
+        if not isinstance(s, str) or s.strip() != s or not s.isprintable() or len(s) > 512:
+            raise ValueError("位号或板名无效")
+    mode = meta["mode"]
+    if ((mode == "lint" and any(meta[k] for k in ("watch", "impact", "bom", "after_pcb"))) or
+            (mode == "sync" and (meta["bom"] or meta["before_pcb"]))):
+        raise ValueError("选项与本次检查方式不符")
+    required = {"left"} if mode == "lint" else {"left", "right"}
+    allowed = required | ({"plan"} if mode != "sync" else set())
+    files = meta["files"]
+    if not isinstance(files, list) or len(files) > len(allowed):
+        raise ValueError("输入文件数量不正确")
+    seen = set()
+    for item in files:
+        if not isinstance(item, dict) or item.keys() != {"role", "name", "size"}:
+            raise ValueError("文件信息不完整")
+        role, name, size = item["role"], item["name"], item["size"]
+        if not isinstance(role, str) or role not in allowed or role in seen:
+            raise ValueError("文件角色不明确")
+        seen.add(role)
+        if (not isinstance(name, str) or not name.isprintable() or name.strip() != name
+                or not name or any(c in name for c in '/\\:*?"<>|') or len(name.encode()) > 255):
+            raise ValueError("只接受文件名，不接受本机路径或特殊字符")
+        ext = Path(name).suffix.lower()
+        extensions = DESIGN
+        if role == "plan":
+            extensions = {".csv"} if mode == "lint" else {".csv", ".json"}
+        if mode == "sync":
+            extensions = NETLIST if role == "left" else DESIGN
+        if ext not in extensions:
+            raise ValueError(f"不支持 {name}。文件夹工程请先保留目录结构打包为 ZIP")
+        if type(size) is not int or size <= 0 or size > remaining:
+            raise ValueError("文件为空或长度不符")
+        remaining -= size
+    if remaining or not required <= seen:
+        raise ValueError("文件不齐或总长度不符")
+
+
+def _read_files(stream, length, root):
+    if not 0 < length <= LIMIT + META_LIMIT:
+        raise ValueError("网页每次最多处理 128 MiB，请改用命令行处理较大工程")
+    header = stream.readline(min(length, META_LIMIT))
+    if not header.endswith(b"\n") or length - len(header) > LIMIT:
+        raise ValueError("文件描述过长或输入大小超限")
+    meta = json.loads(header.decode("utf-8"), object_pairs_hook=_unique)
+    _validate(meta, length - len(header))
+    paths = {}
+    for item in meta["files"]:
+        role = item["role"]
+        folder = root / role
+        folder.mkdir()
+        # Never use a browser-supplied filename as a filesystem path.
+        path = folder / ("input" + Path(item["name"]).suffix.lower())
+        with path.open("xb") as dest:
+            remaining = item["size"]
+            while remaining:
+                chunk = stream.read(min(remaining, 1024 * 1024))
+                if not chunk:
+                    raise ValueError("输入不完整，请重新选择文件")
+                dest.write(chunk)
+                remaining -= len(chunk)
+        paths[role] = path
+    return meta, paths
+
+
+def _command(meta, paths):
+    mode = meta["mode"]
+    argv = [str(paths["left"])]
+    if mode == "lint":
+        argv.append("--lint")
+        if meta["strict"]:
+            argv.append("--lint-strict")
+    else:
+        argv.append(str(paths["right"]))
+        if mode == "sync":
+            argv.append("--sync")
+        elif meta["strict"]:
+            argv.append("--strict")
+    if "plan" in paths:
+        argv.extend(["--nc" if mode == "lint" else "--intent", str(paths["plan"])])
+    for flag in ("impact", "bom"):
+        if meta[flag]:
+            argv.append("--" + flag)
+    for field in ("before_pcb", "after_pcb", "watch"):
+        if meta[field]:
+            argv.append("--" + field.replace("_", "-") + "=" + meta[field])
+    return boardproof._arguments(argv)[1]
+
+
+def review(stream, length):
+    with tempfile.TemporaryDirectory(prefix="boardproof-local-") as temp:
+        meta, paths = _read_files(stream, length, Path(temp))
+        args = _command(meta, paths)
+        # Safe fixed local names make user-controlled file paths impossible.
+        # Restore display labels in traces before evaluation using the loader hook.
+        labels = {paths[f["role"]]: f["name"] for f in meta["files"]}
+        cases = boardproof._cases(args, labels=labels)
+        case, = cases
+        result = case["result"]
+        return {"status": boardproof.exit_status(args, result),
+                "html": report.render(cases) + "\n" + boardproof.HTML_MARK,
+                "markdown": markdown_report.render(cases), "sarif": sarif.render(cases),
+                "json": json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n"}
+
+
+def allowed_request(headers, address, key, *, post):
+    host = f"127.0.0.1:{address[1]}"
+    if headers.get("Host") != host:
+        return False
+    if not post:
+        return True
+    supplied = headers.get("X-BoardProof-Key", "")
+    return (headers.get("Origin") == "http://" + host
+            and headers.get("Content-Type") == "application/octet-stream"
+            and "Transfer-Encoding" not in headers
+            and supplied.isascii() and secrets.compare_digest(supplied, key))
+
+
+class Handler(BaseHTTPRequestHandler):
+    timeout = 60
+
+    def log_message(self, *args):
+        pass  # Do not log engineering filenames, headers, or submitted data.
+
+    def send(self, code, data, content="application/json; charset=utf-8"):
+        self.send_response(code)
+        self.send_header("Content-Type", content)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; "
+                         "style-src 'unsafe-inline'; connect-src 'self'; frame-src blob:; "
+                         "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def reply(self, code, obj):
+        self.send(code, json.dumps(obj, ensure_ascii=True).encode("ascii"))
+
+    def do_GET(self):
+        if not allowed_request(self.headers, self.server.server_address, self.server.key, post=False):
+            return self.reply(403, {"error": "仅限本机访问"})
+        if self.path == "/":
+            return self.send(200, self.server.page, "text/html; charset=utf-8")
+        if self.path == "/examples":
+            return self.send(200, (ROOT / "docs/BoardProof.html").read_bytes(), "text/html; charset=utf-8")
+        self.reply(404, {"error": "没有此页面"})
+
+    def do_POST(self):
+        if self.path != "/review" or not allowed_request(
+                self.headers, self.server.server_address, self.server.key, post=True):
+            return self.reply(403, {"error": "请从终端提供的本机地址重新打开工作台"})
+        if not self.server.busy.acquire(blocking=False):
+            return self.reply(409, {"error": "正在处理另一份工程，请稍后重试"})
+        try:
+            try:
+                result = review(self.rfile, int(self.headers.get("Content-Length", "0")))
+            except (ValueError, OSError, RecursionError, RuntimeError) as exc:
+                return self.reply(400, {"error": str(exc)[:800]})
+            self.reply(200, result)
+        finally:
+            self.server.busy.release()
+
+
+def main():
+    argparse.ArgumentParser(description="启动本机 BoardProof 工作台。只监听 127.0.0.1，按 Ctrl+C 结束。").parse_args()
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        server.key = secrets.token_urlsafe(32)
+        server.busy = Lock()
+        server.page = page(server.key)
+        print(f"在本机浏览器打开 http://127.0.0.1:{server.server_port}/", flush=True)
+        print("按 Ctrl+C 结束本次工作台。仅处理本机选择的文件。", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
+if __name__ == "__main__":
+    main()

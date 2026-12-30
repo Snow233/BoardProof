@@ -83,21 +83,36 @@ def _case(title, before, after):
     return dict(title=title, before=before, after=after, result=compare(before, after))
 
 
-def _cases(args):
+def _cases(args, *, labels=None):
+    labels = labels or {}
+
+    def read(path, pcb):
+        name = labels.get(path)
+        try:
+            board = load(path, pcb, netlist_name=Path(name).stem if name else None)
+        except ValueError as exc:
+            if name:
+                raise ValueError(f"{name}，{str(exc).removeprefix(path.name + '，')}") from exc
+            raise
+        if name and board["format"] == "epcb2":
+            board["name"] = Path(name).stem
+            board["trace"]["file"] = name
+        return board
+
     if args.lint:
         from src.lint import scan
 
-        board = load(args.before, args.before_pcb)
+        board = read(args.before, args.before_pcb)
         report = scan(board)
         if args.nc:
             from src.nc_plan import apply_nc_plan
 
-            report = apply_nc_plan(board, report, args.nc)
+            report = apply_nc_plan(board, report, args.nc, filename=labels.get(args.nc))
         result = {
             "version": 1,
             "lint": report,
         }
-        title = f"{args.before.name or board['name']} 静态检查"
+        title = f"{labels.get(args.before) or args.before.name or board['name']} 静态检查"
         return [dict(title=title, board=board, result=result)]
     if args.demo:
         base = load(EXAMPLES / "base")
@@ -121,9 +136,10 @@ def _cases(args):
         before, after, evidence = check_project(args.before, args.eda, args.after_pcb, args.schematic)
         title = f"{before['name']} → {after['name']}"
     else:
-        before = load(args.before, args.before_pcb)
-        after = load(args.after, args.after_pcb)
-        title = f"{args.before.name or before['name']} → {args.after.name or after['name']}"
+        before = read(args.before, args.before_pcb)
+        after = read(args.after, args.after_pcb)
+        title = (f"{labels.get(args.before) or args.before.name or before['name']} → "
+                 f"{labels.get(args.after) or args.after.name or after['name']}")
     if args.sync:
         case = dict(title="原理图与 PCB 核对 · " + title, before=before, after=after,
                     result=compare(before, after, sync=True))
@@ -134,7 +150,7 @@ def _cases(args):
     if args.intent:
         from src.intent import evaluate_intent
 
-        evaluate_intent(before, after, case["result"], args.intent)
+        evaluate_intent(before, after, case["result"], args.intent, filename=labels.get(args.intent))
         case["strict"] = args.strict
     if args.watch:
         from src.watch import watch

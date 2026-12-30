@@ -4,7 +4,7 @@
 
 BoardProof 读取嘉立创 EDA 专业版的两个文件夹工程，按器件和引脚核对网络归属，把改名、改接和物料变化分开。可用一份独立的变更清单检查计划外改动和遗漏。每条引脚证据都能回到对应版本的 PCB 文件行号。
 
-**[观看或下载演示视频](https://raw.githubusercontent.com/Snow233/BoardProof/main/docs/BoardProof.mp4)** · 1 分 52 秒，中文字幕，静音。[视频简介、章节和原始终端记录](docs/demo.md) · [目标验收表](#目标验收表) · [桌面版实测](docs/editor.md)
+**[观看或下载演示视频](https://raw.githubusercontent.com/Snow233/BoardProof/main/docs/BoardProof.mp4)** · 中文字幕，静音。[视频简介、章节和原始终端记录](docs/demo.md) · [目标验收表](#目标验收表) · [桌面版实测](docs/editor.md)
 
 **无需安装即可试用。** [下载八个交互案例](https://raw.githubusercontent.com/Snow233/BoardProof/main/docs/BoardProof.html)，或在解压后的仓库双击 [docs/BoardProof.html](docs/BoardProof.html)。从「只批准了换脚」开始，点 U2.1 查看同网端点，再点「下一例」核对图纸和 PCB。每例的「复现命令」会显示生成方法与预期退出码。无需登录、联网或安装 EDA。
 
@@ -19,9 +19,10 @@ git clone https://github.com/Snow233/BoardProof.git
 cd BoardProof
 python3 -B tests/test_acceptance.py
 python3 -B boardproof.py --demo --html build/demo.html --json build/demo.json
+python3 -B tools/workbench.py
 ```
 
-验收脚本在临时目录调用命令行，逐项核对退出码、具体变更、同网关系及 HTML 与 JSON 的一致性。看到 6 行 `PASS` 且脚本退出 0 表示通过。第 6 例选错板时，脚本要求有明确提示且不能生成报告。
+验收脚本在临时目录调用命令行，逐项核对退出码、具体变更、同网关系、原理图核对、预留脚清单、全板影响及 HTML 与 JSON 的一致性。看到 12 行 `PASS` 且脚本退出 0 表示通过。第 6 例选错板时，脚本要求有明确提示且不能生成报告。工作台命令会打印一个只监听本机的地址，详见[本地文件工作台](docs/workbench.md)。
 
 本地双击 `build/demo.html`。从右上角切换三个案例，点选 U2.1，切换改版前后，查看同网端点、互换脚及原文行号。点板图上的任意器件查看它的引脚。板图按中心坐标定位，虚线表示声明的同网关系。无坐标时改为按位号查看。
 

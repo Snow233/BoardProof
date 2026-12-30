@@ -93,6 +93,60 @@ class Acceptance(unittest.TestCase):
         self.assertFalse(proc.stdout)
         self.assertEqual(list(self.work.iterdir()), [])
 
+    def test_07_watch(self):
+        """07  接口追踪  J1.3/J1.4 对端互换且报告含追踪证据"""
+        r = self.report("swap", 1, "review", 6, 6, "--strict", "--watch", "J1")
+        self.assertEqual(r["watch"]["before_ref"], "J1")
+        self.assertEqual({row["pin"] for row in r["watch"]["rows"]}, {"3", "4"})
+        self.assertTrue(all("removed" in row and "added" in row for row in r["watch"]["rows"]))
+
+    def test_08_sync_ok(self):
+        """08  原理图核对  base 与网表 37 脚一致"""
+        proc = subprocess.run(
+            [sys.executable, "-B", ROOT / "boardproof.py", "--sync", EXAMPLES / "schematic.net", EXAMPLES / "base", "--json", "sync.json"],
+            cwd=self.work, capture_output=True, encoding="utf-8", timeout=20)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        result = json.loads((self.work / "sync.json").read_text(encoding="utf-8"))
+        self.assertEqual(result["sync"]["same"], 37)
+        self.assertEqual(result["issues"], [])
+
+    def test_09_sync_broken(self):
+        """09  原理图核对  broken 保留 35 脚且报空网与电源误接"""
+        proc = subprocess.run(
+            [sys.executable, "-B", ROOT / "boardproof.py", "--sync", EXAMPLES / "schematic.net", EXAMPLES / "broken", "--json", "sync.json"],
+            cwd=self.work, capture_output=True, encoding="utf-8", timeout=20)
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        result = json.loads((self.work / "sync.json").read_text(encoding="utf-8"))
+        self.assertEqual(result["sync"]["same"], 35)
+        self.assertEqual({(i["ref"], i["pin"]) for i in result["issues"]}, {("C1", "1"), ("J1", "5")})
+
+    def test_10_nc_ok(self):
+        """10  预留脚正常  J1.4 与清单和 UID 一致"""
+        proc = subprocess.run(
+            [sys.executable, "-B", ROOT / "boardproof.py", EXAMPLES / "spare.json", "--lint", "--nc", EXAMPLES / "spare-nc.csv", "--lint-strict", "--json", "nc.json"],
+            cwd=self.work, capture_output=True, encoding="utf-8", timeout=20)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        result = json.loads((self.work / "nc.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(result["lint"]["nc"]["accepted"]), 1)
+        self.assertEqual(result["lint"]["nc"]["stale"], [])
+
+    def test_11_nc_broken(self):
+        """11  预留脚失效  J1.4 被接入 +3V3"""
+        proc = subprocess.run(
+            [sys.executable, "-B", ROOT / "boardproof.py", EXAMPLES / "spare-wired.json", "--lint", "--nc", EXAMPLES / "spare-nc.csv", "--lint-strict", "--json", "nc.json"],
+            cwd=self.work, capture_output=True, encoding="utf-8", timeout=20)
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        result = json.loads((self.work / "nc.json").read_text(encoding="utf-8"))
+        self.assertEqual(result["lint"]["nc"]["stale"][0]["ref"], "J1")
+        self.assertEqual(result["lint"]["nc"]["stale"][0]["net"], "+3V3")
+
+    def test_12_impact(self):
+        """12  全板影响  网络改接证据保持方向对称"""
+        r = self.report("swap", 1, "review", 6, 6, "--strict", "--impact")
+        self.assertIn("impact", r)
+        self.assertGreaterEqual(r["impact"]["lost"], 6)
+        self.assertGreaterEqual(r["impact"]["gained"], 6)
+
 
 if __name__ == "__main__":
     class ConsoleResult(unittest.TestResult):
@@ -103,4 +157,4 @@ if __name__ == "__main__":
     result = unittest.defaultTestLoader.loadTestsFromTestCase(Acceptance).run(ConsoleResult())
     for test, reason in result.failures + result.errors:
         print("FAIL", test.shortDescription(), reason, sep="\n", file=sys.stderr)
-    sys.exit(0 if result.wasSuccessful() and result.testsRun == 6 else 1)
+    sys.exit(0 if result.wasSuccessful() and result.testsRun == 12 else 1)
