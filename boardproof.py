@@ -4,6 +4,7 @@ from contextlib import ExitStack
 import json
 from pathlib import Path
 import tempfile
+import unicodedata
 
 from src.loader import load
 from src.review import LABELS, PIN_KINDS, compare, endpoint_label
@@ -144,27 +145,32 @@ def _prior_report(path, kind):
             stream.seek(-len(HTML_MARK), 2)
             return stream.read() == HTML_MARK.encode("ascii")
     if kind == "sarif":
+        from src.sarif import generated_by_boardproof
+
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-        except ValueError:
+        except (ValueError, RecursionError):
             return False
-        return (isinstance(data, dict) and data.get("version") == "2.1.0"
-                and isinstance(data.get("runs"), list) and bool(data["runs"]))
+        return generated_by_boardproof(data)
     if kind == "markdown":
+        from src.markdown_report import generated_by_boardproof
+
         try:
             text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeError):
             return False
-        return text.startswith("# BoardProof 审查摘要\n")
+        return generated_by_boardproof(text)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except ValueError:
+    except (ValueError, RecursionError):
         return False
     items = data if isinstance(data, list) else [data]
     if all(isinstance(item, dict) and isinstance(item.get("lint"), dict)
            for item in items):
-        return bool(items) and all(item["lint"].get("version") == 1
-                                   and isinstance(item["lint"].get("findings"), list)
+        return bool(items) and all(set(item) == {"version", "lint"} and item["version"] == 1
+                                   and item["lint"].get("version") == 1
+                                   and {"ok", "board", "counts", "findings"} <= item["lint"].keys()
+                                   and isinstance(item["lint"]["findings"], list)
                                    for item in items)
     required = {"version", "before", "after", "matched", "matched_by_id", "lost", "gained",
                 "changed_pins", "review", "info", "verdict", "issues"}
@@ -178,11 +184,11 @@ def _check_destinations(args):
     inputs = [p for p in (args.before, args.after, args.intent, args.nc) if p]
     destinations = [("html", args.html), ("json", args.json), ("sarif", args.sarif),
                     ("markdown", args.markdown)]
-    paths = [(kind, path.resolve()) for kind, path in destinations if path]
+    paths = [(kind, Path(unicodedata.normalize("NFC", str(path.resolve()).casefold())))
+             for kind, path in destinations if path]
     for i, (kind, path) in enumerate(paths):
         for other_kind, other in paths[i + 1:]:
-            if (str(path).casefold() == str(other).casefold()
-                    or path in other.parents or other in path.parents):
+            if path == other or path in other.parents or other in path.parents:
                 raise ValueError(f"{kind} 和 {other_kind} 需要两个独立的文件路径")
     for kind, path in destinations:
         if not path:
@@ -216,7 +222,7 @@ def _write_reports(args, cases):
 
         outputs[args.markdown] = render(cases)
 
-    # Finish both files before replacing either previous report.
+    # Finish every temporary file before replacing any previous report.
     with ExitStack() as cleanup:
         pending = []
         for path, text in outputs.items():
@@ -343,7 +349,7 @@ def _lint_details(report):
     labels = {"error": "错误", "warning": "警告", "info": "提示"}
     for row in lint.get("nc", {}).get("accepted", []):
         label = endpoint_label(row["ref"], row["pin"])
-        print(f"  [已确认 NC] {label} · {row['reason']}    "
+        print(f"  [已确认 NC] {_display(label)} · {_display(row['reason'])}    "
               f"{_display(row['plan_source']['file'])}#{row['line']}")
     for item in lint.get("findings", []):
         severity = labels.get(item.get("severity"), item.get("severity", ""))
@@ -367,22 +373,24 @@ def _bom_details(report):
     bom = report.get("bom")
     if not bom:
         return
+
+    def describe(key):
+        return " / ".join(_display(key[k]) for k in ("device", "value", "footprint"))
+
     for item in bom["changes"]:
         fields = "、".join(item["changed"])
-        print(f"  [BOM替换] {item['before_ref']} → {item['after_ref']} · 变更 {fields}")
-        before = item["before"]
-        after = item["after"]
-        print(f"    旧 {before['device']} / {before['value']} / {before['footprint']}")
-        print(f"    新 {after['device']} / {after['value']} / {after['footprint']}")
+        print(f"  [BOM替换] {_display(item['before_ref'])} → {_display(item['after_ref'])} · 变更 {fields}")
+        print(f"    旧 {describe(item['before'])}")
+        print(f"    新 {describe(item['after'])}")
     for item in bom["added"]:
         key = item["key"]
-        print(f"  [BOM新增] {item['ref']} · {key['device']} / {key['value']} / {key['footprint']}")
+        print(f"  [BOM新增] {_display(item['ref'])} · {describe(key)}")
     for item in bom["removed"]:
         key = item["key"]
-        print(f"  [BOM移除] {item['ref']} · {key['device']} / {key['value']} / {key['footprint']}")
+        print(f"  [BOM移除] {_display(item['ref'])} · {describe(key)}")
     for item in bom["group_deltas"]:
         key = item["key"]
-        print(f"  [BOM数量] {key['device']} / {key['value']} / {key['footprint']} · "
+        print(f"  [BOM数量] {describe(key)} · "
               f"{item['before_count']} → {item['after_count']}（{item['delta']:+d}）")
 
 
@@ -441,7 +449,7 @@ def main(argv=None):
         _check_destinations(args)
         _write_reports(args, cases)
     except (OSError, ValueError, RuntimeError) as error:
-        parser.error(str(error))
+        parser.error(_display(str(error)))
     failed = False
     for case in cases:
         _summary(case)
@@ -463,7 +471,7 @@ def main(argv=None):
             failed = True
     for path in (args.html, args.json, args.sarif, args.markdown):
         if path:
-            print(f"已写入 {path}")
+            print(f"已写入 {_display(str(path))}")
     return int(failed)
 
 

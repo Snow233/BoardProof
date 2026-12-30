@@ -1,6 +1,5 @@
 """SARIF output remains useful to CI without exposing project paths."""
 import json
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -39,6 +38,24 @@ class SarifTests(unittest.TestCase):
         self.assertTrue(all(item["level"] == "note" for item in data["runs"][0]["results"]))
         with self.assertRaises(ValueError):
             render([])
+
+    def test_primary_location_is_new_and_old_and_plan_are_distinct_related_evidence(self):
+        before, after = load(EXAMPLES / "base"), load(EXAMPLES / "swap")
+        result = compare(before, after)
+        item = result["issues"][0]
+        item["before_source"] = {"file": "Main #1.epcb2", "lines": [77, 79]}
+        item["after_source"] = {"file": "Main #1.epcb2", "lines": [13]}
+        item["plan_source"] = {"file": "plan.csv", "lines": [5]}
+        data = json.loads(render([{"title": "Review", "result": result}]))
+        finding = data["runs"][0]["results"][0]
+        main, = finding["locations"]
+        old, plan = finding["relatedLocations"]
+        self.assertEqual(main["properties"]["role"], "after_source")
+        self.assertEqual(main["physicalLocation"]["region"]["startLine"], 13)
+        self.assertEqual(main["physicalLocation"]["artifactLocation"]["uri"], "Main%20%231.epcb2")
+        self.assertEqual(old["properties"], {"role": "before_source", "lines": [77, 79]})
+        self.assertEqual(plan["properties"]["role"], "plan_source")
+        self.assertNotEqual(old["id"], plan["id"])
 
 
 if __name__ == "__main__":

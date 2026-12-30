@@ -7,27 +7,45 @@ files while rendering.
 """
 from __future__ import annotations
 
+import hashlib
+import re
 from typing import Any
 
 from .intent import observation_text
 from .review import endpoint_label
 
 
+def _stamp(body):
+    return "<!-- BoardProof CLI " + hashlib.sha256(body.encode("utf-8")).hexdigest() + " -->\n"
+
+
+def generated_by_boardproof(text):
+    """A manual summary, or one edited since export, is not a refresh target."""
+    body, _, stamp = text.rpartition("\n\n")
+    return body.startswith("# BoardProof 审查摘要\n") and stamp == _stamp(body)
+
+
+def _single_line(value):
+    return "".join(c if c.isprintable() else ascii(c)[1:-1] for c in str(value))
+
+
 def _cell(value: Any) -> str:
     """Escape text for a Markdown table cell without changing its meaning."""
     if value is None:
         return ""
-    text = str(value).replace("\\", "\\\\")
+    text = _single_line(value).replace("\\", "\\\\")
     text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    return text.replace("|", r"\|").replace("\r", " ").replace("\n", " ")
+    return re.sub(r"([|\[\]*_`~])", r"\\\1", text)
 
 
 def _code(value: Any) -> str:
-    text = _cell(value)
-    if not text:
+    if value is None or value == "":
         return ""
-    text = text.replace("`", "\\`")
-    return f"`{text}`"
+    text = _single_line(value).replace("|", r"\|")
+    # Backslashes do not escape backticks inside a CommonMark code span.
+    fence = "`" * (1 + max(map(len, re.findall("`+", text)), default=0))
+    pad = " " if text.startswith("`") or text.endswith("`") else ""
+    return fence + pad + text + pad + fence
 
 
 def _evidence(issue: dict[str, Any], sync=False) -> str:
@@ -279,7 +297,8 @@ def render(cases: list[dict[str, Any]]) -> str:
                     _evidence(finding),
                 )) + " |")
         lines.append("")
-    return "\n".join(lines).rstrip() + "\n"
+    body = "\n".join(lines).rstrip()
+    return body + "\n\n" + _stamp(body)
 
 
 __all__ = ["render"]

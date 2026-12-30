@@ -4,6 +4,10 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
+import re
+
+
+_SURROGATE = re.compile(r"[\ud800-\udfff]")
 
 
 def _unique(pairs):
@@ -27,6 +31,8 @@ def _text(value, key="", *, required=False):
     if type(value) not in (str, int, float) or (isinstance(value, float) and not math.isfinite(value)):
         raise ValueError(f"{key} 应为文本或有限数值")
     text = str(value).strip()
+    if _SURROGATE.search(text):
+        raise ValueError(f"{key} 包含无效 Unicode 字符")
     if required and not text:
         raise ValueError(f"缺少 {key}")
     return text

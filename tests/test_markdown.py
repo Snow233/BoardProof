@@ -69,6 +69,15 @@ class MarkdownReportTests(unittest.TestCase):
         self.assertNotIn("结论 | 未知", text)
         self.assertNotIn("器件匹配", text)
 
+    def test_markdown_delimiters_and_control_sequences_are_text(self):
+        case = self.case("swap")
+        case["title"] = "![preview](example)\n## Section"
+        case["result"]["issues"][0]["after"] = "``A|B`\x1bC"
+        text = render([case])
+        self.assertNotIn("![preview]", text)
+        self.assertNotIn("\n## Section", text)
+        self.assertIn(r"``` ``A\|B`\x1bC ```", text)
+
 
 if __name__ == "__main__":
     unittest.main()

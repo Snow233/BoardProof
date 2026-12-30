@@ -3,12 +3,27 @@ from __future__ import annotations
 
 import json
 from typing import Any
+from urllib.parse import quote
 
 from .intent import observation_text
 from .review import endpoint_label
 
 _SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
 _URI = "https://github.com/Snow233/BoardProof"
+
+
+def generated_by_boardproof(data):
+    if not isinstance(data, dict) or data.get("version") != "2.1.0" or data.get("$schema") != _SCHEMA:
+        return False
+    runs = data.get("runs")
+    if not isinstance(runs, list) or len(runs) != 1 or not isinstance(runs[0], dict):
+        return False
+    run = runs[0]
+    tool = run.get("tool")
+    driver = tool.get("driver") if isinstance(tool, dict) else None
+    return (isinstance(driver, dict) and driver.get("name") == "BoardProof"
+            and driver.get("informationUri") == _URI and isinstance(driver.get("rules"), list)
+            and isinstance(run.get("results"), list))
 
 
 def _message(case: dict[str, Any], issue: dict[str, Any]) -> str:
@@ -31,10 +46,31 @@ def _location(issue: dict[str, Any], field: str) -> dict[str, Any] | None:
         return None
     return {
         "physicalLocation": {
-            "artifactLocation": {"uri": str(source["file"])},
+            "artifactLocation": {"uri": quote(str(source["file"]).replace("\\", "/").rsplit("/", 1)[-1], safe="")},
             "region": {"startLine": line},
         }
     }
+
+
+def _locate(result, issue, sync=False):
+    """Use one primary finding, and give same-named files distinct roles."""
+    roles = (("after_source", "PCB" if sync else "新版"),
+             ("before_source", "原理图" if sync else "旧版"),
+             ("source", "检查记录"), ("plan_source", "清单"))
+    for field, label in roles:
+        if field == "plan_source" and issue.get(field) == issue.get("source"):
+            continue
+        loc = _location(issue, field)
+        if not loc:
+            continue
+        loc["message"] = {"text": label}
+        loc["properties"] = {"role": field, "lines": issue[field]["lines"]}
+        if "locations" not in result:
+            result["locations"] = [loc]
+        else:
+            related = result.setdefault("relatedLocations", [])
+            loc["id"] = len(related) + 1
+            related.append(loc)
 
 
 def _intent_findings(case, rules):
@@ -56,10 +92,7 @@ def _intent_findings(case, rules):
         if item.get("identity_changed"):
             text += "，器件身份变化，无法沿用审批"
         result = entry("intent-missing", "未按清单执行", text, item)
-        locations = [loc for field in ("after_source", "before_source", "plan_source")
-                     if (loc := _location(item, field))]
-        if locations:
-            result["locations"] = locations
+        _locate(result, item)
         yield result
     for field, values in plan.get("mismatches", {}).items():
         text = f"{field} 预期 {values['expected']}，实际 {values['actual']}"
@@ -87,8 +120,6 @@ def render(cases: list[dict[str, Any]]) -> str:
             })
             severity = issue.get("severity")
             level = "note" if severity == "info" else "error"
-            locations = [loc for loc in (_location(issue, "before_source"),
-                                          _location(issue, "after_source")) if loc]
             result = {
                 "ruleId": rule_id,
                 "level": level,
@@ -103,8 +134,7 @@ def render(cases: list[dict[str, Any]]) -> str:
                     "after": issue.get("after", ""),
                 },
             }
-            if locations:
-                result["locations"] = locations
+            _locate(result, issue, "sync" in report)
             if "approval" in issue:
                 matched = issue["approval"] == "matched"
                 result["properties"]["approval"] = issue["approval"]
@@ -150,9 +180,8 @@ def render(cases: list[dict[str, Any]]) -> str:
                 result["properties"]["endpoints"] = finding["endpoints"]
             if "plan_source" in finding:
                 result["properties"]["plan_source"] = finding["plan_source"]
-            location = _location(finding, "source")
-            if location:
-                result["locations"] = [location]
+            _locate(result, finding)
+            if finding.get("source"):
                 result["properties"]["lines"] = finding["source"]["lines"]
             results.append(result)
     document = {

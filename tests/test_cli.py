@@ -374,6 +374,42 @@ class CliTests(unittest.TestCase):
             self.cli(BASE, SWAP, "--html", other, "--json", self.data, status=2)
         self.assertFalse(self.data.exists())
 
+    def test_equivalent_unicode_paths_and_casefolded_ancestors_are_rejected(self):
+        for a, b in (("é", "e\u0301"), ("Result", "result/child")):
+            self.cli(BASE, SWAP, "--html", self.work / a, "--json", self.work / b, status=2)
+        self.assertEqual(list(self.work.iterdir()), [])
+
+    def test_foreign_and_manually_edited_reports_survive_reruns(self):
+        self.cli(BASE, SWAP, "--markdown", self.markdown, "--sarif", self.sarif)
+        document = json.loads(self.sarif.read_text(encoding="utf-8"))
+        edited = self.markdown.read_text(encoding="utf-8").replace("待核对", "手工记录")
+        document["runs"][0]["tool"]["driver"]["name"] = "SomeOtherTool"
+        for flag, dest, body in (
+                ("--markdown", self.markdown, "# BoardProof 审查摘要\n\n个人记录\n"),
+                ("--markdown", self.markdown, edited),
+                ("--sarif", self.sarif, json.dumps(document)),
+                ("--sarif", self.sarif, '{"version":"2.1.0","runs":[{}]}'),
+                ("--json", self.data, '{"lint":{"version":1,"findings":[]},"notes":["keep"]}'),
+                ("--json", self.data, "[" * 3000)):
+            dest.write_text(body, encoding="utf-8")
+            self.cli(BASE, BASE, flag, dest, "--html", self.html, status=2)
+            self.assertEqual(dest.read_text(encoding="utf-8"), body)
+            self.assertFalse(self.html.exists())
+
+    def test_reject_lone_surrogates_and_escape_control_characters_in_details(self):
+        board = self.work / "new.json"
+        part = {"ref": "U2", "device": "A\x1b[2JEND", "pins": {"1": "SDA\nNEW"}}
+        board.write_text(json.dumps({"parts": [part]}), encoding="utf-8")
+        out = self.cli(BASE, board, "--details", "--bom", "--impact")
+        self.assertNotIn("\x1b", out)
+        self.assertNotIn("SDA\nNEW", out)
+        self.assertIn(r"SDA\nNEW", out)
+        part["pins"]["1"] = "invalid\udfff"
+        board.write_text(json.dumps({"parts": [part]}), encoding="utf-8")
+        self.cli(BASE, board, "--details", "--html", self.html, "--json", self.data, status=2)
+        self.assertFalse(self.html.exists())
+        self.assertFalse(self.data.exists())
+
     def test_failed_second_write_keeps_previous_report(self):
         self.cli(BASE, SWAP, "--html", self.html)
         original = self.html.read_bytes()
