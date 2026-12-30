@@ -116,15 +116,9 @@ def _cases(args):
     else:
         case = _case(title, before, after)
     if args.intent:
-        from src.intent import check_intent
-        plan = args.intent
-        if args.intent.suffix.lower() == ".csv":
-            from src.plan_csv import compile_plan
+        from src.intent import evaluate_intent
 
-            plan = compile_plan(before, args.intent)
-
-        result = case["result"]
-        result["intent"] = check_intent(result, plan)
+        evaluate_intent(before, after, case["result"], args.intent)
     if args.watch:
         from src.watch import watch
 
@@ -270,24 +264,24 @@ def _trace_suffix(item, sync=False):
             src = item[field]
             lines = ",".join(map(str, src["lines"]))
             traces.append(f"{side} {_display(src['file'])}#{lines}")
+    if "plan_source" in item:
+        src = item["plan_source"]
+        traces.append(f"清单 {_display(src['file'])}#{src['lines'][0]}")
     return "    " + "  ".join(traces) if traces else ""
 
 
 def _details(result):
     plan = result.get("intent")
 
-    def identity(item):
-        return item["kind"], item["ref"], item["pin"], item["before"]
-
-    unexpected = set(map(identity, plan["unexpected"])) if plan else set()
     for item in result.get("issues", []):
         prefix = ""
         if plan and item["severity"] != "info":
-            prefix = "[计划外] " if identity(item) in unexpected else "[已匹配] "
+            prefix = "[计划外] " if item["approval"] == "unexpected" else "[已匹配] "
         print(f"  {prefix}{_describe(item)}{_trace_suffix(item, 'sync' in result)}")
     if plan:
         for item in plan["missing"]:
-            print(f"  [未执行] {_describe(item)}")
+            warning = "  身份变化，无法沿用审批" if item.get("identity_changed") else ""
+            print(f"  [未执行] {_describe(item)}{warning}{_trace_suffix(item)}")
         for field, values in plan["mismatches"].items():
             print(f"  [不符] {field}  预计 {values['expected']}  实际 {values['actual']}")
 

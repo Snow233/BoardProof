@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import re
 
-from src.review import INFO, PIN_KINDS
+from src.review import INFO, PIN_KINDS, _align
 
 
 _HEADER = {"version", "lost", "gained", "changes"}
@@ -127,19 +127,38 @@ def _index(items, *, planned):
 
 def check_intent(result, path):
     """Validate the plan at path and return a JSON-ready exact-match report."""
-    plan = _read(path)
+    return _check(result, _read(path))
+
+
+def _check(result, plan, *, targets=None):
     _check_header(plan)
     _check_header(result)
     if not isinstance(result.get("issues"), list):
         raise ValueError("比较结果缺少 issues 数组")
     expected = _index(plan["changes"], planned=True)
     actual = _index(result["issues"], planned=False)
+    blocked = set()
+    if targets is not None:
+        # CSV refers to old designators. Relocate *only* the destination label,
+        # after validating the independent plan. The before_ref in each key
+        # still distinguishes a removed part from a survivor reusing its name.
+        mapped = {}
+        for row in expected.values():
+            destination = targets.get(row["before_ref"])
+            if destination:
+                row = row | {"ref": destination, "after_ref": destination}
+            key = tuple(row.values())
+            mapped[key] = row
+            if not destination:
+                blocked.add(key)
+        expected = mapped
     counts = Counter(item["severity"] for item in result["issues"])
     for field, severity in (("changed_pins", "change"), ("review", "review"), ("info", "info")):
         if type(result.get(field)) is not int or result[field] != counts[severity]:
             raise ValueError(f"比较结果 {field} 与明细数不一致")
-    missing = [v for k, v in expected.items() if k not in actual]
-    unexpected = [v for k, v in actual.items() if k not in expected]
+    matched = (expected.keys() & actual.keys()) - blocked
+    missing = [v for k, v in expected.items() if k not in matched]
+    unexpected = [v for k, v in actual.items() if k not in matched]
     bound = "before_sha256" in plan
     observed = {k: result[k] for k in ("lost", "gained")}
     if bound:
@@ -161,3 +180,41 @@ def check_intent(result, path):
         "mismatches": mismatches,
         "bound": bound,
     }
+
+
+def _key(row):
+    return row["kind"], row.get("before_ref"), row["ref"], row["pin"], row["before"]
+
+
+def evaluate_intent(before, after, result, path):
+    """Annotate actual changes and unfulfilled approvals in a fresh comparison."""
+    old, new, match, _ = _align(before, after)
+    sources, targets = {}, {}
+    if Path(path).suffix.lower() == ".csv":
+        from src.plan_csv import compile_approvals
+
+        plan, sources = compile_approvals(before, path)
+        targets = {r: s for r, s in match.items() if old[r]["uid"] == new[s]["uid"]}
+        intent = _check(result, plan, targets=targets)
+    else:
+        intent = check_intent(result, path)
+    unexpected = {_key(row) for row in intent["unexpected"]}
+
+    def attach(row):
+        src = sources.get((row["kind"], row.get("before_ref"), row["pin"]))
+        if src:
+            row["plan_source"] = src
+
+    for issue in result["issues"]:
+        if issue["severity"] == "info":
+            continue
+        if _key(issue) in unexpected:
+            issue["approval"] = "unexpected"
+        else:
+            issue["approval"] = "matched"
+            attach(issue)
+    for missing in intent["missing"]:
+        attach(missing)
+        if sources and missing["before_ref"] in match and missing["before_ref"] not in targets:
+            missing["identity_changed"] = True
+    result["intent"] = intent

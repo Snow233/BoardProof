@@ -37,8 +37,8 @@ def _rows(path):
         yield number, row
 
 
-def compile_plan(before, path):
-    """Return an unbound version-1 plan without inspecting the revised board."""
+def compile_approvals(before, path):
+    """Compile the old-board approvals and retain each physical row separately."""
     target = {p["ref"]: dict(p, pins=p["pins"].copy()) for p in before["parts"]}
     pending = {}
     for number, (kind, ref, pin, old, new) in _rows(path):
@@ -72,7 +72,7 @@ def compile_plan(before, path):
     # connections are counted only once. Never approve inferred renames.
     result = compare(before, dict(name=before["name"], format=before["format"],
                                   parts=list(target.values())))
-    changes = []
+    changes, sources = [], {}
     for issue in result["issues"]:
         kind = issue["kind"]
         if kind in ("net_rename", "net_candidate"):
@@ -81,10 +81,16 @@ def compile_plan(before, path):
         key = "net" if move else kind, issue["ref"], issue["pin"]
         if key not in pending:
             raise ValueError("CSV 模拟出现未指定的变更，请改用 JSON 清单")
-        del pending[key]
+        sources[kind, issue["ref"], issue["pin"]] = {
+            "file": Path(path).name, "lines": [pending.pop(key)]}
         keys = _HEADER + ["before_ref", "after_ref"] + (["mate"] if move else [])
         changes.append({name: issue[name] for name in keys})
     if pending:
         number = next(iter(pending.values()))
         raise ValueError(f"CSV 第 {number} 行涉及网络改名或疑似改名，无法逐脚核验，请改用 JSON 清单")
-    return dict(version=1, lost=result["lost"], gained=result["gained"], changes=changes)
+    return dict(version=1, lost=result["lost"], gained=result["gained"], changes=changes), sources
+
+
+def compile_plan(before, path):
+    """Return an unbound version-1 plan without inspecting the revised board."""
+    return compile_approvals(before, path)[0]
