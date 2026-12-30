@@ -176,6 +176,60 @@ class CliTests(unittest.TestCase):
         self.cli(BASE, SWAP, "--intent", plan, "--strict", status=1)
         self.cli(BASE, BASE, "--intent", template, status=1)
 
+    def test_unchanged_board_does_not_hide_unfulfilled_approvals(self):
+        out = self.cli(BASE, BASE, "--intent", EXAMPLES / "swap-plan.csv", "--details",
+                       "--json", self.data, "--sarif", self.sarif, "--markdown", self.markdown,
+                       "--html", self.html, status=1)
+        self.assertNotIn("无差异", out)
+        self.assertIn("实际 SDA → SDA", out)
+        result = self.result()
+        self.assertEqual(result["verdict"], "unchanged")
+        self.assertFalse(result["intent"]["ok"])
+        self.assertFalse(result["issues"])
+        first, second = result["intent"]["missing"]
+        for i, item in enumerate([first, second]):
+            self.assertEqual(item["observed"]["after"]["value"], item["before"])
+            self.assertEqual(item["after_source"]["lines"], [33 + i])
+            self.assertEqual(item["plan_source"], {"file": "swap-plan.csv", "lines": [2 + i]})
+        md = self.markdown.read_text(encoding="utf-8")
+        for text in ("清单不符", "未按清单执行", "`SDA` → `SDA`", "`swap-plan.csv#2`", "`lost` | `6` | `0`"):
+            self.assertIn(text, md)
+        self.assertNotIn("没有发现逐条变更", md)
+        run = json.loads(self.sarif.read_text(encoding="utf-8"))["runs"][0]
+        self.assertEqual([i["ruleId"] for i in run["results"]],
+                         ["boardproof/intent-missing"] * 2 + ["boardproof/intent-mismatch"] * 2)
+        self.assertTrue(all(i["level"] == "error" for i in run["results"]))
+        self.assertIn("实际 SDA → SDA", run["results"][0]["message"]["text"])
+        self.assertIn("reviewEntries()", self.html.read_text(encoding="utf-8"))
+
+    def test_only_a_bound_digest_can_fail_the_review(self):
+        digest = "0" * 64
+        plan = self.work / "binding.json"
+        base_hash = json.loads((EXAMPLES / "swap-intent.json").read_text())["before_sha256"]
+        plan.write_text(json.dumps(dict(version=1, lost=0, gained=0, changes=[],
+                                        before_sha256=base_hash, after_sha256=digest)), encoding="utf-8")
+        self.cli(BASE, BASE, "--intent", plan, "--sarif", self.sarif, "--markdown", self.markdown, status=1)
+        record, = json.loads(self.sarif.read_text(encoding="utf-8"))["runs"][0]["results"]
+        self.assertEqual(record["properties"]["field"], "after_sha256")
+        self.assertEqual(record["properties"]["actual"], base_hash)
+        self.assertNotIn("locations", record)
+        md = self.markdown.read_text(encoding="utf-8")
+        for text in ("清单不符", "after_sha256", base_hash, digest):
+            self.assertIn(text, md)
+
+    def test_sarif_approval_level_respects_strict_mode(self):
+        for strict in ([], ["--strict"]):
+            self.cli(BASE, SWAP, "--intent", EXAMPLES / "swap-plan.csv", *strict, "--sarif",
+                     self.sarif, "--markdown", self.markdown, status=1)
+            items = json.loads(self.sarif.read_text(encoding="utf-8"))["runs"][0]["results"]
+            swap, _, device, rename = items
+            self.assertEqual(swap["level"], "error" if strict else "note")
+            self.assertEqual(swap["properties"]["plan_source"]["lines"], [2])
+            self.assertEqual(device["properties"]["approval"], "unexpected")
+            self.assertEqual(device["level"], "error")
+            self.assertEqual(rename["level"], "note")
+            self.assertIn("计划外 · 待核", self.markdown.read_text(encoding="utf-8"))
+
     def test_csv_intent_and_interface_watch(self):
         output = self.cli(BASE, SWAP, "--intent", EXAMPLES / "swap-plan.csv",
                           "--watch", "U2", "--details", "--json", self.data, status=1)

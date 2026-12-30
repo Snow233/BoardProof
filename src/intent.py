@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import re
 
-from src.review import INFO, PIN_KINDS, _align
+from src.review import INFO, PIN_KINDS, LABELS, _align, _field_sources
 
 
 _HEADER = {"version", "lost", "gained", "changes"}
@@ -186,6 +186,43 @@ def _key(row):
     return row["kind"], row.get("before_ref"), row["ref"], row["pin"], row["before"]
 
 
+def _observe(board, parts, counts, ref, side, row):
+    """Read actual values, never substitute an unfulfilled approval for a pin."""
+    kind, pin = row["kind"], row["pin"]
+    if kind == "net_candidate":
+        net = row[side]
+        return {"state": "network", "ref": "", "value": net, "count": counts[net]}
+    if ref not in parts:
+        return {"state": "part_missing", "ref": "", "value": None}
+    part = parts[ref]
+    if pin:
+        if pin not in part["pins"]:
+            return {"state": "pin_missing", "ref": ref, "value": None}
+        observed = {"state": "pin", "ref": ref, "value": part["pins"][pin]}
+        trace = board.get("trace", {})
+        lines = trace.get("lines", {}).get(ref, {}).get(pin)
+        if lines:
+            observed["source"] = {"file": trace["file"], "lines": lines.copy()}
+        return observed
+    key = {"identity": "uid", "part_added": "device", "part_removed": "device"}.get(kind, kind)
+    observed = {"state": "field", "ref": ref, "value": part[key]}
+    source = _field_sources(board, board, kind, {side + "_ref": ref}).get(side + "_source")
+    if source:
+        observed["source"] = source
+    return observed
+
+
+def observation_text(observed):
+    state, value = observed["state"], observed["value"]
+    if state == "part_missing":
+        return "无对应器件"
+    if state == "pin_missing":
+        return "无此脚"
+    if state == "network":
+        return f"{value} · {observed['count']} 个端点"
+    return value or ("（空网）" if state == "pin" else "（空）")
+
+
 def evaluate_intent(before, after, result, path):
     """Annotate actual changes and unfulfilled approvals in a fresh comparison."""
     old, new, match, _ = _align(before, after)
@@ -213,8 +250,20 @@ def evaluate_intent(before, after, result, path):
         else:
             issue["approval"] = "matched"
             attach(issue)
+    networks = {}
+    if any(row["kind"] == "net_candidate" for row in intent["missing"]):
+        for side, parts in (("before", old), ("after", new)):
+            networks[side] = Counter(net for p in parts.values() for net in p["pins"].values() if net)
     for missing in intent["missing"]:
         attach(missing)
+        missing["label"] = LABELS[missing["kind"]]
         if sources and missing["before_ref"] in match and missing["before_ref"] not in targets:
             missing["identity_changed"] = True
+        origin = missing.get("before_ref", missing["ref"])
+        destination = missing["ref"] if missing["kind"] == "part_added" else match.get(origin)
+        for side, board, parts, ref in (("before", before, old, origin), ("after", after, new, destination)):
+            actual = _observe(board, parts, networks.get(side), ref, side, missing)
+            missing.setdefault("observed", {})[side] = actual
+            if "source" in actual:
+                missing[side + "_source"] = actual.pop("source")
     result["intent"] = intent

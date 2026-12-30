@@ -58,7 +58,7 @@ python3 boardproof.py examples/base examples/swap \
 
 ## 读取结果
 
-Python 接口为 `src.intent.check_intent(result, path)`，其中 `result` 取自 `src.review.compare`，`path` 是清单路径。配置无效时抛出 `ValueError`。有效清单返回的对象与命令行 JSON 中的 `intent` 一致。
+Python 接口 `src.intent.check_intent(result, path)` 接收 `src.review.compare` 的结果及 JSON 清单路径，返回以下核对结果。配置无效时抛出 `ValueError`。命令行调用 `evaluate_intent(before, after, result, path)`，还会为结果补充核对证据，并支持 [CSV 审批表](csv.md)。
 
 | 字段 | 含义 |
 | --- | --- |
@@ -67,5 +67,16 @@ Python 接口为 `src.intent.check_intent(result, path)`，其中 `result` 取�
 | `missing`, `unexpected` | 未落实的计划和清单外的实际改动。前后值不符时两边各列一条 |
 | `mismatches` | 不符的计数或摘要，每项给出 `expected` 和 `actual` |
 | `bound` | 清单是否启用双侧摘要校验 |
+
+## 两版完全相同也可能不符合清单
+
+```sh
+python3 boardproof.py examples/base examples/base --intent examples/swap-plan.csv \
+  --details --html build/missed.html --markdown build/missed.md --sarif build/missed.sarif
+```
+
+这个例子故意选了两次原版，退出 1。U2.1 预期从 SDA 改为 SCL，实际两侧都是 SDA。打开 HTML，点「未执行」看两侧实测记录和原始行号。图上高亮实际网络。换成 `examples/swap-intent.json` 还能看到新版摘要不符。
+
+自动化接入时分别看 `verdict` 和 `intent.ok`。前者描述两块板之间的差异，后者表示是否满足清单。`issues[].approval` 标出 `matched` 或 `unexpected`，改名提示没有该字段。`intent.missing[].observed` 记录两版读取值，区分缺件、缺脚、空网和属性值。找不到对应器件时不会把复用位号的另一器件当作原件。对于疑似改名只列出指定网络的实际端点数，不能据此认定两个网络等价。
 
 对比只覆盖上表列出的字段。报告中的中文标签和同网伙伴举例用于人工复核。通过检查后，仍需按设计流程核对器件兼容性、实际走线及电气规则。

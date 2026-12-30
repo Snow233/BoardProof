@@ -119,6 +119,7 @@ def _cases(args):
         from src.intent import evaluate_intent
 
         evaluate_intent(before, after, case["result"], args.intent)
+        case["strict"] = args.strict
     if args.watch:
         from src.watch import watch
 
@@ -279,9 +280,13 @@ def _details(result):
             prefix = "[计划外] " if item["approval"] == "unexpected" else "[已匹配] "
         print(f"  {prefix}{_describe(item)}{_trace_suffix(item, 'sync' in result)}")
     if plan:
+        from src.intent import observation_text
+
         for item in plan["missing"]:
             warning = "  身份变化，无法沿用审批" if item.get("identity_changed") else ""
-            print(f"  [未执行] {_describe(item)}{warning}{_trace_suffix(item)}")
+            observed = item["observed"]
+            actual = " → ".join(_display(observation_text(observed[s])) for s in ("before", "after"))
+            print(f"  [未执行] {_describe(item)}  实际 {actual}{warning}{_trace_suffix(item)}")
         for field, values in plan["mismatches"].items():
             print(f"  [不符] {field}  预计 {values['expected']}  实际 {values['actual']}")
 
@@ -305,7 +310,8 @@ def _summary(case):
               f"仅原理图 {sync['only_schematic']} 脚，仅 PCB {sync['only_pcb']} 脚")
         print("仅核对位号、脚号和网名，未核对物料与实际布线。")
     else:
-        print(f"{_display(case['title'])} · {VERDICTS[r['verdict']]} · 引脚变化 {r['changed_pins']}，"
+        status = "清单不符" if "intent" in r and not r["intent"]["ok"] else VERDICTS[r["verdict"]]
+        print(f"{_display(case['title'])} · {status} · 引脚变化 {r['changed_pins']}，"
               f"其他待核 {r['review']}，改名 {r['info']}，同网引脚对减少 {r['lost']}、新增 {r['gained']}")
     if "intent" in r:
         plan = r["intent"]

@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from .intent import observation_text
 from .review import endpoint_label
 
 _SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
@@ -36,6 +37,35 @@ def _location(issue: dict[str, Any], field: str) -> dict[str, Any] | None:
     }
 
 
+def _intent_findings(case, rules):
+    plan = case["result"].get("intent", {})
+
+    def entry(name, label, text, properties):
+        rule_id = "boardproof/" + name
+        rules.setdefault(rule_id, {"id": rule_id, "name": name,
+                                   "shortDescription": {"text": label}, "helpUri": _URI})
+        return {"ruleId": rule_id, "level": "error",
+                "message": {"text": f"{case.get('title', 'BoardProof')} {label} · {text}"},
+                "properties": {"case": case.get("title", ""), **properties}}
+
+    for item in plan.get("missing", []):
+        actual = item.get("observed")
+        text = _message({"title": ""}, item)
+        if actual:
+            text += "，实际 " + " → ".join(observation_text(actual[k]) for k in ("before", "after"))
+        if item.get("identity_changed"):
+            text += "，器件身份变化，无法沿用审批"
+        result = entry("intent-missing", "未按清单执行", text, item)
+        locations = [loc for field in ("after_source", "before_source", "plan_source")
+                     if (loc := _location(item, field))]
+        if locations:
+            result["locations"] = locations
+        yield result
+    for field, values in plan.get("mismatches", {}).items():
+        text = f"{field} 预期 {values['expected']}，实际 {values['actual']}"
+        yield entry("intent-mismatch", "清单字段不符", text, {"field": field, **values})
+
+
 def render(cases: list[dict[str, Any]]) -> str:
     """Return a deterministic SARIF document containing every review issue."""
     if not cases:
@@ -44,6 +74,8 @@ def render(cases: list[dict[str, Any]]) -> str:
     results = []
     for case in cases:
         report = case.get("result", {})
+        if "intent" in report:
+            results.extend(_intent_findings(case, rules))
         for issue in report.get("issues", []):
             kind = str(issue.get("kind", "change"))
             rule_id = f"boardproof/{kind}"
@@ -73,6 +105,14 @@ def render(cases: list[dict[str, Any]]) -> str:
             }
             if locations:
                 result["locations"] = locations
+            if "approval" in issue:
+                matched = issue["approval"] == "matched"
+                result["properties"]["approval"] = issue["approval"]
+                result["message"]["text"] = ("已匹配 · " if matched else "计划外 · ") + result["message"]["text"]
+                if matched and not case.get("strict"):
+                    result["level"] = "note"
+                if "plan_source" in issue:
+                    result["properties"]["plan_source"] = issue["plan_source"]
             if "sync" in report:
                 result["properties"]["mode"] = "schematic-to-pcb"
             if "unmatched_pins" in issue:

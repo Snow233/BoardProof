@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .intent import observation_text
 from .review import endpoint_label
 
 
@@ -90,6 +91,8 @@ def _transition(issue: dict[str, Any]) -> str:
 
 
 def _verdict(result: dict[str, Any]) -> str:
+    if result.get("intent", {}).get("ok") is False:
+        return "清单不符"
     verdict = result.get("verdict")
     return {"unchanged": "无差异", "renamed": "仅改名", "review": "待核对"}.get(
         verdict, str(verdict or "未知"))
@@ -138,6 +141,8 @@ def _summary_rows(result: dict[str, Any]) -> list[tuple[str, Any]]:
         rows.append(("清单匹配", f"{intent.get('matched', 0)}/{intent.get('expected', 0)}"))
         rows.append(("计划外 / 未执行", f"{len(intent.get('unexpected', []))} / "
                     f"{len(intent.get('missing', []))}"))
+        if "bound" in intent:
+            rows.append(("版本绑定", "已绑定" if intent["bound"] else "未绑定"))
     impact = result.get("impact")
     if isinstance(impact, dict):
         rows.append(("全板网络影响", f"{impact.get('changed', 0)} 个区域，移除端点 "
@@ -153,6 +158,30 @@ def _summary_rows(result: dict[str, Any]) -> list[tuple[str, Any]]:
         rows.append(("静态检查", f"错误 {counts.get('error', 0)}，警告 "
                     f"{counts.get('warning', 0)}，提示 {counts.get('info', 0)}"))
     return rows
+
+
+def _intent_rows(plan):
+    lines = []
+    if plan.get("mismatches"):
+        lines.extend(["### 清单字段不符", "", "| 字段 | 清单预期 | 本次实际 |", "| --- | --- | --- |"])
+        for key, diff in plan["mismatches"].items():
+            lines.append(f"| {_code(key)} | {_code(diff['expected'])} | {_code(diff['actual'])} |")
+        lines.append("")
+    if plan.get("missing"):
+        lines.extend(["### 未按清单执行", "", "| 位置 | 预期改动 | 两版实际值 | 证据 |",
+                      "| --- | --- | --- | --- |"])
+        for item in plan["missing"]:
+            ref, pin = item.get("ref", ""), item.get("pin", "")
+            at = endpoint_label(ref, pin) if pin else ref
+            observed = item.get("observed")
+            actual = " → ".join(_code(observation_text(observed[side])) for side in ("before", "after")) \
+                if observed else "请核对两版工程"
+            if item.get("identity_changed"):
+                actual += "（器件身份变化，无法沿用审批）"
+            expected = _cell(item.get("label", item.get("kind", ""))) + " " + _transition(item)
+            lines.append(f"| {_code(at)} | {expected} | {actual} | {_evidence(item)} |")
+        lines.append("")
+    return lines
 
 
 def render(cases: list[dict[str, Any]]) -> str:
@@ -172,6 +201,8 @@ def render(cases: list[dict[str, Any]]) -> str:
         lint_findings = lint.get("findings", []) if isinstance(lint, dict) else []
         if "watch" in result:
             lines.extend(_watch_rows(result["watch"], "sync" in result))
+        if "intent" in result:
+            lines.extend(_intent_rows(result["intent"]))
         if lint and "nc" in lint:
             lines.extend(["### NC 核对记录", "", "| 状态 | 引脚 | 清单 UID | 留空理由 | 证据 |",
                           "| --- | --- | --- | --- | --- |"])
@@ -182,6 +213,9 @@ def render(cases: list[dict[str, Any]]) -> str:
                                                      _code(row["reason"]), _evidence(row))) + " |")
             lines.append("")
         if not issues and not lint_findings:
+            if result.get("intent", {}).get("ok") is False:
+                lines.extend(["两版没有实际改动，仍有清单要求未满足，请检查所选版本和审批记录。", ""])
+                continue
             lines.extend(["未发现静态检查问题。" if lint else "没有发现逐条变更。", ""])
             continue
         subject = "说明" if lint else "变更"
@@ -195,6 +229,8 @@ def render(cases: list[dict[str, Any]]) -> str:
                   "error": "错误", "warning": "警告"}
         for issue in issues:
             severity = levels.get(issue.get("severity"), issue.get("severity", ""))
+            if issue.get("approval"):
+                severity = ("计划外" if issue["approval"] == "unexpected" else "已匹配") + " · " + severity
             ref = issue.get("ref", "")
             pin = issue.get("pin", "")
             endpoint = endpoint_label(ref, pin) if ref and pin else ref

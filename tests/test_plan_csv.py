@@ -188,3 +188,19 @@ class PlanCsv(unittest.TestCase):
         self.assertEqual([(i["ref"], i["pin"], i["mate"], i["plan_source"]["lines"][0])
                           for i in result["issues"] if i["kind"] == "swap"],
                          [("U99", "1", "2", 3), ("U99", "2", "1", 2)])
+
+    def test_missed_connection_distinguishes_unassigned_pin_absent_pin_and_removed_part(self):
+        for state in ("pin", "pin_missing", "part_missing"):
+            board = deepcopy(self.base)
+            part = next(p for p in board["parts"] if p["ref"] == "U2")
+            if state == "pin":
+                part["pins"]["1"] = ""
+            elif state == "pin_missing":
+                del part["pins"]["1"]
+            else:
+                board["parts"].remove(part)
+            row, = self.evaluate(board, "net,U2,1,SDA,SCL\n")["intent"]["missing"]
+            observed = row["observed"]["after"]
+            self.assertEqual(observed["state"], state)
+            self.assertEqual(observed["value"], "" if state == "pin" else None)
+            self.assertEqual("after_source" in row, state == "pin")

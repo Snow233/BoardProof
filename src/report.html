@@ -30,7 +30,9 @@ header{padding:13px max(3vw,calc((100% - 1400px)/2));background:#fff;border-bott
 .workspace{display:grid;grid-template-columns:clamp(272px,25%,340px) minmax(0,1fr);gap:16px;align-items:start}
 aside{display:flex;flex-direction:column;max-height:calc(100vh - 184px);min-height:410px}.tools{padding:15px;border-bottom:1px solid var(--line)}
 h2{font-size:15px;font-weight:680}.tools input{width:100%;margin:13px 0 10px;padding:8px 10px;background:#f8faf9;border:1px solid var(--line);border-radius:7px;font-size:13px}
-#filters{display:flex;gap:3px;justify-content:space-between}#filters button{border:none;font-size:12px;flex:1 0 auto;padding:5px}
+#filters{display:flex;flex-wrap:wrap;gap:3px;justify-content:space-between}#filters button{border:none;font-size:12px;flex:1 0 auto;padding:5px}
+#intent button{display:block;text-align:left;margin-top:5px;overflow-wrap:anywhere;max-width:100%}
+.badge.missing,.badge.unexpected{background:#ffebe0;color:#973b1b}.badge.matched{background:#e2f3ed;color:#116b56}
 #filters button[aria-pressed=true],.toggle button[aria-pressed=true]{color:#fff;background:#126e60}
 #rows{overflow:auto;padding:6px;background:#fff}.row{display:block;width:100%;text-align:left;border:1px solid transparent;position:relative;padding:11px 12px 10px;margin:2px 0;overflow-wrap:anywhere}
 .row[aria-pressed=true]{border-color:#97cabc;background:#edf8f4;box-shadow:inset 3px 0 #16806a}

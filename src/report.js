@@ -25,6 +25,12 @@ const endpoint = (ref, pin) => !pin ? ref : /[."\[\]\\]/.test(ref + pin)
 const keyOf = i => endpoint(i.ref, i.pin) || "NET";
 const labelOf = i => i.kind === "part_removed" ? "已移除" : i.kind === "part_added" ? "已新增" : "";
 function valueOf(i, side) {
+  if (i.planned) {
+    const seen = i.planned.observed[side];
+    if (seen.state === "part_missing") return "无对应器件";
+    if (seen.state === "pin_missing") return "无此脚";
+    if (seen.state === "network") return seen.value + " · " + seen.count + " 个端点";
+  }
   if (labelOf(i) && !i[side + "_ref"]) return "无此器件";
   if (i.unmatched_pins) return Object.keys(i.unmatched_pins).length + " 个单侧引脚";
   if (i[side] === "" && !i.pin) return "未填写";
@@ -56,6 +62,17 @@ const ruleLabels = new Map([
   ["local-net", "局部网络"], ["shared-nc-net", "共用 NC 网络"],
   ["stale-nc", "NC 清单失效"], ["approved", "已确认 NC"]
 ]);
+function reviewEntries() {
+  if (!report.intent) return report.issues;
+  const missing = report.intent.missing.map(item => {
+    const {before,after} = item.observed;
+    return {...item, planned:item, approval:"missing", severity:"missing",
+      before:before.value, after:after.value, before_ref:before.ref, after_ref:after.ref};
+  });
+  return [...report.issues.filter(i=>i.approval === "unexpected"), ...missing,
+    ...report.issues.filter(i=>i.approval !== "unexpected")];
+}
+const approvalText = {unexpected:"计划外",matched:"已匹配",missing:"未执行"};
 function lintEntries() {
   const stale = new Map(lint.nc?.stale.map(row => [row.line, row]));
   const rows = lint.findings.map(item => {
@@ -88,7 +105,7 @@ const selectCase = index => {
   current = cases[index];
   report = current.result;
   lint = report.lint;
-  entries = lint ? lintEntries() : report.issues;
+  entries = lint ? lintEntries() : reviewEntries();
   document.body.classList.toggle("lint", Boolean(lint));
   byId("title").textContent = current.title;
   byId("revisionHelp").hidden = !!report.sync;
@@ -118,19 +135,22 @@ const selectCase = index => {
   const plan = report.intent, block = byId("intent");
   block.hidden = !plan;
   if (plan) {
+    if (!plan.ok) {
+      byId("verdict").textContent = "清单不符";
+      byId("verdict").className = "warn";
+    }
     block.className = plan.ok ? "" : "fail";
     block.open = !plan.ok;
     block.replaceChildren($("summary", (plan.ok ? "符合清单" : "清单不符") +
       "　已匹配 " + plan.matched + "/" + plan.expected + "　计划外 " + plan.unexpected.length +
       "　未执行 " + plan.missing.length + (plan.bound ? "　已绑定版本" : "　未绑定版本")));
-    for (const [title, items] of [["计划外",plan.unexpected],["未执行",plan.missing]]) {
-      for (const item of items) {
-        const issue = report.issues.find(i => i.kind === item.kind && i.ref === item.ref &&
-          i.pin === item.pin && i.before === item.before && i.after === item.after);
-        const text = title + "　" + keyOf(item) + "  " + valueOf(item,"before") + " → " + valueOf(item,"after");
-        block.append(issue ? control(text, () => jump(issue)) : $("p", text));
-      }
+    for (const i of entries.filter(i => i.approval === "unexpected" || i.planned).slice(0,12)) {
+      const item = i.planned || i;
+      const text = approvalText[i.approval] + "　" + keyOf(item) + "  " + valueOf(item,"before") +
+        " → " + valueOf(item,"after") + (i.planned ? " · 新版实际 " + valueOf(i,"after") : "");
+      block.append(control(text, () => jump(i)));
     }
+    if (plan.unexpected.length + plan.missing.length > 12) block.append($("p","更多差异请在下方按审批状态筛选。"));
     for (const [key,m] of Object.entries(plan.mismatches)) {
       block.append($("p", key + " 不符，预期 " + m.expected + "，实际 " + m.actual));
     }
@@ -205,9 +225,9 @@ function reset(group="all", keep=false) {
   if (!keep) byId("query").value = "";
   const query = byId("query").value.toLowerCase().trim();
   const matches = v => String(v ?? "").toLowerCase().includes(query);
-  visible = entries.filter(i => (filter === "all" || i.severity === filter) &&
+  visible = entries.filter(i => (filter === "all" || i.severity === filter || i.approval === filter) &&
     (!query || [keyOf(i),i.before_ref,i.after_ref,i.label,i.before,i.after,i.board,i.rule,i.message,
-      i.record?.reason,i.record?.uid,i.uid].some(matches) ||
+      i.planned?.before,i.planned?.after,approvalText[i.approval],i.record?.reason,i.record?.uid,i.uid].some(matches) ||
       i.endpoints?.some(p => matches(endpoint(p.ref,p.pin)))));
   shown = 100;
   byId("rows").scrollTop = 0;
@@ -223,7 +243,7 @@ function jump(i) {
 function choose(i) {
   selected = i;
   focusRef = null;
-  side = lint ? "board" : i?.kind === "part_removed" || i?.kind === "pin_removed" ||
+  side = lint ? "board" : i?.planned ? "after" : i?.kind === "part_removed" || i?.kind === "pin_removed" ||
     (i?.kind === "watch" && i.after === null) ? "before" : "after";
   byId("watch").querySelector('[aria-pressed=true]')?.setAttribute("aria-pressed","false");
   drawRows();
@@ -235,6 +255,8 @@ function drawRows() {
     ["info","提示",lint.counts.info], ...(lint.nc ? [["approved","已确认",lint.nc.accepted.length]] : [])]
     : [["all","全部",entries.length],["change","引脚",report.changed_pins],
     ["review",report.sync ? "器件" : "待核",report.review],...(report.sync ? [] : [["info","改名",report.info]])];
+  if (report.intent) groups.push(["unexpected","计划外",report.intent.unexpected.length],
+    ["missing","未执行",report.intent.missing.length],["matched","已匹配",report.intent.matched]);
   byId("filters").replaceChildren(...groups.map(([id,label,n]) =>
     control(label + " " + n, () => reset(id,true), id === filter)));
   byId("count").textContent = visible.length + " / " + entries.length + " 项";
@@ -243,14 +265,18 @@ function drawRows() {
     const button = control("", () => choose(i), i === selected);
     button.className = "row";
     const head = $("div",null,"flex spread");
-    head.append($("b",keyOf(i)), $("span",i.label,"badge " + i.severity));
-    const summary = lint ? i.record?.reason || i.message : valueOf(i,"before") + " → " + valueOf(i,"after");
+    const status = i.approval ? approvalText[i.approval] + " · " : "";
+    head.append($("b",keyOf(i)), $("span",status + i.label,"badge " + (i.approval || i.severity)));
+    const summary = lint ? i.record?.reason || i.message : i.planned
+      ? "预期 " + valueOf(i.planned,"after") + " · 实际 " + valueOf(i,"after")
+      : valueOf(i,"before") + " → " + valueOf(i,"after");
     button.append(head, $("p",summary));
     frag.append(button);
   }
   if (!visible.length) {
     const message = lint ? (entries.length ? "没有匹配的检查记录" : "未发现静态检查问题")
-      : (entries.length ? "没有匹配的变更" : report.sync ? "引脚网络一致" : "这两版未检出差异");
+      : (entries.length ? "没有匹配的变更" : report.intent?.ok === false ? "请核对上方清单不符字段"
+        : report.sync ? "引脚网络一致" : "这两版未检出差异");
     frag.append($("p", message, "empty"));
   }
   if (visible.length > shown) frag.append(control("再显示 100 项", () => {shown += 100; drawRows();}));
@@ -279,7 +305,7 @@ function drawBoard() {
   const peers = new Set(net ? parts.filter(p => p.ref !== ref && Object.values(p.pins).includes(net)).map(p=>p.ref) : []);
   const changes = new Set();
   for (const item of entries) {
-    if (lint && item.severity !== "review") continue;
+    if (item.planned || (lint && item.severity !== "review")) continue;
     if (item[key]) changes.add(item[key]);
     for (const p of item.endpoints || []) changes.add(p.ref);
   }
@@ -438,20 +464,21 @@ function drawDetail() {
   detail.replaceChildren();
   if (lint) return drawLintDetail(detail,i);
   if (!i) {
-    detail.append($("h2", report.issues.length ? "请选择变更" : report.sync ? "位号、脚号和网名一致" : "声明的连接和器件信息一致"),
+    detail.append($("h2", entries.length ? "请选择变更" : report.intent?.ok === false ? "清单字段与本次实际结果不符"
+      : report.sync ? "位号、脚号和网名一致" : "声明的连接和器件信息一致"),
       $("p","点击任意器件，查看对应版本的全部引脚。","advice"));
     return;
   }
   const heading = $("div",null,"flex spread wrap");
-  heading.append($("h2",keyOf(i) + "　" + i.label),$("span",
-    i.pin ? "同网端点证据" : i.anchors ? "共同端点 " + i.anchors + " 个" : "器件属性","tiny"));
+  heading.append($("h2",keyOf(i) + "　" + (i.approval ? approvalText[i.approval] + " · " : "") + i.label),$("span",
+    i.planned ? "两版实际记录" : i.pin ? "同网端点证据" : i.anchors ? "共同端点 " + i.anchors + " 个" : "器件属性","tiny"));
   const columns = $("div",null,"cols");
   for (const version of ["before","after"]) {
     const old = version === "before", group = old ? i.old : i.new;
     const cell = $("div",null,old ? "side" : "side new");
     const line = $("div",null,"flex spread wrap");
     let versionLabel = sideTitle(version);
-    if (i.kind === "watch" && i[version] !== null) versionLabel += " · " + endpoint(i[version+"_ref"], i.pin);
+    if ((i.kind === "watch" || i.planned) && i[version+"_ref"]) versionLabel += " · " + endpoint(i[version+"_ref"], i.pin);
     line.append($("span",versionLabel,"tiny"),$("b",valueOf(i,version)));
     cell.append(line);
     if (group) {
@@ -462,7 +489,7 @@ function drawDetail() {
           (group.peers.length ? "　" + group.peers.join(" · ") + (suffix ? " …" : "") : "");
       }
       cell.append($("p",text,"peers mono"));
-    } else if (i.anchors) {
+    } else if (i.anchors && !i.planned) {
       cell.append($("p","共 " + (old ? i.size_before : i.size_after) + " 个端点","peers"));
     }
     const source = i[version + "_source"];
@@ -484,7 +511,13 @@ function drawDetail() {
       ? "网名相同，同网端点发生变化。请对照两侧核实对端引脚。"
       : "两侧列出该脚失去和新增的同网端点。请核实引脚定义和外部接口要求。";
   }
-  if (i.mate) {
+  if (i.planned) {
+    note.textContent = "清单预期 " + valueOf(i.planned,"before") + " → " + valueOf(i.planned,"after") +
+      "。未完全匹配，请核对所选版本、位号和改动类型。" +
+      (i.identity_changed ? " 器件身份变化，无法沿用审批。" : "");
+  }
+  if (i.plan_source) note.append($("span","　清单 " + i.plan_source.file + " · 第 " + i.plan_source.lines[0] + " 行"));
+  if (i.mate && !i.planned) {
     const mate = report.issues.find(r => r.ref === i.ref && r.pin === i.mate && r.mate === i.pin);
     if (mate) note.append(control("查看互换脚 " + keyOf(mate) + " ↗",()=>jump(mate)));
   }
