@@ -19,7 +19,7 @@
 命令行输出中，观察结果位于 JSON 的 `watch` 字段。示例
 
 ```sh
-python -m src.cli compare examples/base examples/swap --watch J1
+python boardproof.py examples/base examples/swap --watch J1
 ```
 
 结果会同时保留原有比较报告，便于继续使用整体报告中的 `lost`、`gained` 和审核明细。

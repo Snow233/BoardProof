@@ -56,17 +56,16 @@ def _preview_removed(
 ) -> list[str]:
     if not old_net:
         return []
-    labels: list[str] = []
+    candidates: list[tuple[tuple[str, str], str]] = []
     for target in sorted(forward_preview.get(old_net, {}), key=_sort_key):
         if new_net and target == new_net:
             continue
         for endpoint in forward_preview[old_net][target]:
             if endpoint == watched:
                 continue
-            labels.append(_label_old(old_parts, endpoint))
-            if len(labels) == _PREVIEW_LIMIT:
-                return labels
-    return labels
+            candidates.append((endpoint, _label_old(old_parts, endpoint)))
+    candidates.sort(key=lambda item: item[0])
+    return [label for _endpoint, label in candidates[:_PREVIEW_LIMIT]]
 
 
 def _preview_added(
@@ -78,17 +77,16 @@ def _preview_added(
 ) -> list[str]:
     if not new_net:
         return []
-    labels: list[str] = []
+    candidates: list[tuple[tuple[str, str], str]] = []
     for source in sorted(reverse_preview.get(new_net, {}), key=_sort_key):
         if old_net and source == old_net:
             continue
         for endpoint in reverse_preview[new_net][source]:
             if endpoint == watched:
                 continue
-            labels.append(_label_new(new_parts, endpoint))
-            if len(labels) == _PREVIEW_LIMIT:
-                return labels
-    return labels
+            candidates.append((endpoint, _label_new(new_parts, endpoint)))
+    candidates.sort(key=lambda item: item[0])
+    return [label for _endpoint, label in candidates[:_PREVIEW_LIMIT]]
 
 
 def watch(before: dict[str, Any], after: dict[str, Any], ref: str) -> dict[str, Any]:
