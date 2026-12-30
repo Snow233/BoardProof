@@ -20,8 +20,6 @@ function svg(tag, attrs, label) {
   return element;
 }
 const diff = value => value === null ? "无该引脚" : value === "" ? "未分配" : value;
-const endpoint = (ref, pin) => !pin ? ref : /[."\[\]\\]/.test(ref + pin)
-  ? JSON.stringify([ref, pin]) : ref + "." + pin;
 const keyOf = i => endpoint(i.ref, i.pin) || "NET";
 const labelOf = i => i.kind === "part_removed" ? "已移除" : i.kind === "part_added" ? "已新增" : "";
 function valueOf(i, side) {
@@ -53,8 +51,8 @@ const advice = {
   part_removed:"请确认删件意图，并核对原先依赖该器件的网络。",
   part_added:"请核对新增器件的引脚归属、物料清单及封装。"
 };
-let current, report, lint, entries, selected, side, filter, focusRef, visible, shown;
-const sideTitle = version => report.sync
+let current, report, lint, entries, selected, side, filter, visible, shown;
+const sideTitle = version => version === "board" ? "当前板" : report.sync
   ? version === "before" ? "原理图" : "PCB"
   : version === "before" ? "改版前" : "改版后";
 const ruleLabels = new Map([
@@ -103,6 +101,7 @@ function initLint() {
 }
 const selectCase = index => {
   current = cases[index];
+  catalog = makeCatalog(current);
   report = current.result;
   lint = report.lint;
   entries = lint ? lintEntries() : reviewEntries();
@@ -257,7 +256,7 @@ function jump(i) {
 }
 function choose(i) {
   selected = i;
-  focusRef = null;
+  clearExplorer();
   side = lint ? "board" : i?.planned ? "after" : i?.kind === "part_removed" || i?.kind === "pin_removed" ||
     (i?.kind === "watch" && i.after === null) ? "before" : "after";
   byId("watch").querySelector('[aria-pressed=true]')?.setAttribute("aria-pressed","false");
@@ -277,7 +276,7 @@ function drawRows() {
   byId("count").textContent = visible.length + " / " + entries.length + " 项";
   const list = byId("rows"), frag = document.createDocumentFragment();
   for (const i of visible.slice(0,shown)) {
-    const button = control("", () => choose(i), i === selected);
+    const button = control("", () => choose(i), i === selected && !probe);
     button.className = "row";
     const head = $("div",null,"flex spread");
     const status = i.approval ? approvalText[i.approval] + " · " : "";
@@ -298,26 +297,16 @@ function drawRows() {
   list.replaceChildren(frag);
 }
 function inspect(ref) {
-  const issues = entries.filter(i => i[side+"_ref"] === ref || i.endpoints?.some(p => p.ref === ref));
-  if (issues.length && !issues.includes(selected)) {
-    const prior = side;
-    jump(issues[0]);
-    side = prior;
-  }
-  focusRef = ref;
-  // A board click selects a part, not the pin previously chosen in the detail panel.
-  for (const button of byId("detail").querySelectorAll(".links button")) {
-    button.setAttribute("aria-pressed","false");
-  }
-  drawBoard();
-  byId("inventory").open = true;
-  if (lint) byId("inventory").scrollIntoView({block:"nearest"});
+  openProbe(side,{ref});
 }
 function drawBoard() {
-  const i = selected, parts = current[side].parts;
-  const key = side + "_ref", ref = i?.[key], part = parts.find(p => p.ref === ref);
-  const net = i && (lint || i.pin || i.anchors) ? i[side] : null;
-  const peers = new Set(net ? parts.filter(p => p.ref !== ref && Object.values(p.pins).includes(net)).map(p=>p.ref) : []);
+  const i = probe || selected, parts = current[side].parts;
+  byId("scopeLabel").textContent = sideTitle(side);
+  if (!byId("matches").hidden) findOnBoard();
+  const key = side + "_ref", ref = i?.[key], part = catalog[side].parts.get(ref);
+  const net = i && (lint || i.pin || i.anchors || i.netName) ? i[side] : null;
+  const peers = new Set((catalog[side].nets.get(net) || []).map(p=>p.ref));
+  peers.delete(ref);
   const changes = new Set();
   for (const item of entries) {
     if (item.planned || (lint && item.severity !== "review")) continue;
@@ -329,31 +318,27 @@ function drawBoard() {
   map.replaceChildren();
   for (const s of ["before","after"]) byId(s).setAttribute("aria-pressed",String(side === s));
   byId("mapTitle").textContent = located.length ? "器件位置" : "器件列表";
-  const inspected = parts.find(p => p.ref === (focusRef || ref));
+  const inspected = part;
   byId("coord").textContent = inspected?.x != null && inspected?.y != null
     ? inspected.ref + "  (" + inspected.x + ", " + inspected.y + ") mil" : current[side].name;
   const inventory = byId("inventory");
-  inventory.hidden = !inspected;
-  inventory.open = !!focusRef;
-  if (inspected) {
+  inventory.hidden = !inspected || !!(probe && !probe.pin);
+  inventory.open = false;
+  if (!inventory.hidden) {
     inventory.querySelector("summary").textContent = [inspected.ref,inspected.device,inspected.value,
       inspected.footprint,(lint ? "" : sideTitle(side)) + "全部引脚"].filter(Boolean).join(" · ");
-    inventory.querySelector("p").textContent = Object.entries(inspected.pins)
-      .map(([pin,n])=>endpoint(inspected.ref,pin) + "  " + diff(n)).join("　|　");
+    listPins(byId("inventoryPins"),side,inspected);
   }
   const fallback = () => {
     map.append($("p",located.length ? "器件过多，切换到位号列表" : "网表无位置坐标，按位号查看","empty"));
-    const box = $("div",null,"fallback");
-    const sorted = [...parts].sort((p,q)=>rank(q)-rank(p));
-    for (const p of sorted.slice(0,500)) {
-      const b = control(p.ref + (peers.has(p.ref) ? " · 同网" : changes.has(p.ref) ? (lint ? " · 待核" : " · 变更") : ""),
-        () => inspect(p.ref), p.ref === (focusRef || ref));
-      box.append(b);
-    }
+    const box = $("div",null,"pages");
+    const sorted = [...parts].sort((p,q)=>rank(q)-rank(p) || collator.compare(p.ref,q.ref));
+    paged(box, sorted, p => control(p.ref + (peers.has(p.ref) ? " · 同网" : changes.has(p.ref)
+      ? (lint ? " · 待核" : " · 变更") : ""), ()=>inspect(p.ref), p.ref === ref), 48, "fallback");
     map.append(box);
-    byId("caption").textContent = "显示 " + Math.min(500,parts.length) + " / " + parts.length + " 件";
+    byId("caption").textContent = (net ? net + " · " : "") + "共 " + parts.length + " 件 · 可在上方查找全部器件";
   };
-  const rank = p => p.ref === ref ? 4 : p.ref === focusRef ? 3 : peers.has(p.ref) ? 2 : changes.has(p.ref) ? 1 : 0;
+  const rank = p => p.ref === ref ? 4 : peers.has(p.ref) ? 2 : changes.has(p.ref) ? 1 : 0;
   if (!located.length || located.length > 1800) return fallback();
   const xs = located.map(p => p.x), ys = located.map(p => p.y);
   const cx = (Math.min(...xs)+Math.max(...xs))/2, cy = (Math.min(...ys)+Math.max(...ys))/2;
@@ -375,9 +360,10 @@ function drawBoard() {
   }
   const caption = (net ? net + " · " : "") + (edges ? "同网示意 " + edges + "/" + peers.size + " · " : "") +
     "已定位 " + located.length + "/" + parts.length + " 件";
-  byId("caption").textContent = caption;
+  byId("caption").textContent = caption + (part && (part.x == null || part.y == null)
+    ? " · 当前器件无坐标" : located.length < parts.length ? " · 无坐标器件可在上方查找" : "");
   for (const p of located.sort((a,b)=>rank(a)-rank(b))) {
-    const [x,y] = pos(p), on = ref === p.ref, peer = peers.has(p.ref), chosen = p.ref === focusRef;
+    const [x,y] = pos(p), on = ref === p.ref, peer = peers.has(p.ref), chosen = !!probe && on;
     const stroke = on ? "#ffbc73" : peer ? "#6ee7c0" : changes.has(p.ref) ? "#ffe1b5" : "#73a69f";
     const group = svg("g",{transform:"translate("+x+" "+y+")",role:"button",tabindex:0,
       "aria-label":"查看 " + p.ref + " 引脚"});
@@ -442,28 +428,7 @@ function drawLintDetail(detail, i) {
     cell("下一步","回到设计复核",notes[i.kind] || "请在 EDA 中核实引脚声明。");
   }
   detail.append(heading,cols);
-  if (part && i.board) {
-    const links = $("div",null,"links");
-    let count = 0;
-    for (const p of parts) {
-      for (const [pin,net] of Object.entries(p.pins)) {
-        if (net !== i.board || (p.ref === i.ref && pin === i.pin)) continue;
-        if (++count <= 12) {
-          const b = control(endpoint(p.ref,pin), () => {
-            focusRef = p.ref;
-            drawBoard();
-            for (const other of links.children) other.setAttribute("aria-pressed",String(other === b));
-            byId("inventory").scrollIntoView({block:"nearest"});
-          },false);
-          links.append(b);
-        }
-      }
-    }
-    if (count) {
-      detail.append($("p",(i.pin ? "其他同网引脚" : "涉及引脚") + " · " + count +
-        (count > 12 ? " 个，显示前 12 个" : " 个") + "　点选查看器件全部引脚","tiny advice"),links);
-    }
-  }
+  if (part && i.board) listPeers(detail,"board",i.board,i.ref,i.pin,true);
   const trace = $("div",null,"trace tiny mono");
   if (part) trace.append($("span", part.uid ? "UID " + part.uid : "无器件 UID，无法登记 NC"));
   if (i.record && part?.uid !== i.record.uid) trace.append($("span","清单 UID " + i.record.uid));
@@ -477,6 +442,7 @@ function drawLintDetail(detail, i) {
 function drawDetail() {
   const detail = byId("detail"), i = selected;
   detail.replaceChildren();
+  if (probe) return drawProbe(detail);
   if (lint) return drawLintDetail(detail,i);
   if (!i) {
     detail.append($("h2", entries.length ? "请选择变更" : report.intent?.ok === false ? "清单字段与本次实际结果不符"
@@ -513,6 +479,7 @@ function drawDetail() {
       const rest = source.lines.length > 6 ? " 等 " + source.lines.length + " 条" : "";
       cell.append($("p",source.file + " · 第 " + rows + " 行" + rest,"tiny"));
     }
+    if (i.pin || i.anchors) listPeers(cell,version,i[version],i[version+"_ref"],i.pin);
     columns.append(cell);
   }
   const note = $("p",advice[i.kind],"advice");
@@ -544,5 +511,10 @@ byId("local").hidden = !chooser.hidden;
 cases.forEach((c,n) => chooser.add(new Option("0" + (n+1) + "  " + c.title, n)));
 chooser.onchange = () => selectCase(Number(chooser.value));
 byId("query").oninput = () => reset(filter,true);
-for (const s of ["before","after"]) byId(s).onclick = () => {side=s; focusRef=null; drawBoard();};
+bindExplorer();
+for (const s of ["before","after"]) byId(s).onclick = () => {
+  side = s;
+  drawBoard();
+  if (probe) drawDetail();
+};
 selectCase(0);
