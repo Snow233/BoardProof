@@ -58,7 +58,7 @@ def _aliases(old, new, shared):
     return result
 
 
-def _endpoint(ref, pin):
+def endpoint_label(ref, pin):
     if any(c in s for c in '.[]"\\' for s in (ref, pin)):
         return json.dumps([ref, pin], ensure_ascii=False)
     return f"{ref}.{pin}"
@@ -71,7 +71,7 @@ def _witness(net, key, groups, parts, positions):
     # Bound work per issue even if an entire power plane disappeared.
     ids = positions[net]
     return {"others": len(group) - 1,
-            "peers": [_endpoint(parts[idx]["ref"], pin) for idx, pin in ids
+            "peers": [endpoint_label(parts[idx]["ref"], pin) for idx, pin in ids
                       if (idx, pin) != key][:6]}
 
 

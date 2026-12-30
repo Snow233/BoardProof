@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 
 from src.loader import load
-from src.review import compare
+from src.review import LABELS, PIN_KINDS, compare, endpoint_label
 
 
 EXAMPLES = Path(__file__).resolve().parent / "examples"
@@ -30,6 +30,7 @@ def _arguments(argv):
     parser.add_argument("--after-pcb", help="新版 PCB 名称或 UUID")
     parser.add_argument("--demo", action="store_true", help="依次审查换型、错接和改名三个案例")
     parser.add_argument("--intent", type=Path, help="核对改版意图清单，发现不符时退出码为 1")
+    parser.add_argument("--details", action="store_true", help="逐条显示变更、旧新版行号及清单差异")
     parser.add_argument("--strict", action="store_true", help="有待核对的变更时退出码为 1")
     parser.add_argument("--html", type=Path, help="输出离线 HTML 报告")
     parser.add_argument("--json", type=Path, help="输出结果对象，演示模式输出三个结果的数组")
@@ -128,6 +129,55 @@ def _write_reports(args, cases):
             temp.replace(path)
 
 
+def _display(value):
+    # A property may include whitespace or control characters. Keep one row per change.
+    return value if value.isprintable() else repr(value)
+
+
+def _describe(item):
+    kind, pin, ref = item["kind"], item["pin"], item["ref"]
+    if kind == "ref_rename":
+        ref = ""
+    elif pin:
+        ref = endpoint_label(ref, pin)
+
+    def value(v):
+        if v is None:
+            return "（无此脚）"
+        if v == "":
+            return "（空网）" if kind in PIN_KINDS else "（空）"
+        return _display(v)
+
+    prefix = " ".join(filter(None, (LABELS[kind], _display(ref))))
+    return f"{prefix}  {value(item['before'])} → {value(item['after'])}"
+
+
+def _details(result):
+    plan = result.get("intent")
+
+    def identity(item):
+        return item["kind"], item["ref"], item["pin"], item["before"]
+
+    unexpected = set(map(identity, plan["unexpected"])) if plan else set()
+    for item in result["issues"]:
+        prefix = ""
+        if plan and item["severity"] != "info":
+            prefix = "[计划外] " if identity(item) in unexpected else "[已匹配] "
+        traces = []
+        for field, side in (("before_source", "旧"), ("after_source", "新")):
+            if field in item:
+                src = item[field]
+                lines = ",".join(map(str, src["lines"]))
+                traces.append(f"{side} {_display(src['file'])}#{lines}")
+        suffix = "    " + "  ".join(traces) if traces else ""
+        print(f"  {prefix}{_describe(item)}{suffix}")
+    if plan:
+        for item in plan["missing"]:
+            print(f"  [未执行] {_describe(item)}")
+        for field, values in plan["mismatches"].items():
+            print(f"  [不符] {field}  预计 {values['expected']}  实际 {values['actual']}")
+
+
 def _summary(case):
     r = case["result"]
     print(f"{case['title']} · {VERDICTS[r['verdict']]} · 引脚变化 {r['changed_pins']}，"
@@ -152,6 +202,8 @@ def main(argv=None):
     for case in cases:
         _summary(case)
         result = case["result"]
+        if args.details:
+            _details(result)
         if args.strict and result["verdict"] == "review":
             failed = True
         if args.intent and not result["intent"]["ok"]:

@@ -6,36 +6,38 @@ BoardProof 读取嘉立创 EDA 专业版的两个文件夹工程，按器件和�
 
 ![温度记录板的两处换脚符合计划，但 U2 换型未在清单内](docs/checklist.png)
 
-## 一分钟运行
+## 安装和首次运行
 
-需要 Python 3.10 或更新版本，核心工具只用标准库。下载并解压本仓库，或执行以下命令。Windows 可用 `py -3` 替代 `python3`。
+安装 Python 3.10 或更新版本，运行 `python3 --version` 核对版本。核心工具只用标准库，无需安装依赖、登录或配置模型。Windows 可把 `python3` 换成 `py -3 -X utf8`。下载仓库 ZIP 后解压，在含 `boardproof.py` 的目录执行下面最后两行。已安装 Git 也可以直接运行整段。
 
 ```sh
 git clone https://github.com/Snow233/BoardProof.git
 cd BoardProof
+python3 -B tests/test_acceptance.py
 python3 -B boardproof.py --demo --html build/demo.html --json build/demo.json
 ```
+
+验收脚本在临时目录调用命令行，逐项核对退出码、具体变更、同网关系及 HTML 与 JSON 的一致性。看到 6 行 `PASS` 且脚本退出 0 表示通过。第 6 例选错板时，脚本要求有明确提示且不能生成报告。
 
 本地双击 `build/demo.html`。从右上角切换三个案例，点选 U2.1，切换改版前后，查看同网端点、互换脚及原文行号。点板图上的任意器件查看它的引脚。板图按中心坐标定位，虚线表示声明的同网关系。无坐标时改为按位号查看。
 
 要复现上图的清单核验，运行以下命令。退出码 **1** 是预期结果。打开 `build/intent.html`，点击“计划外 U2”定位型号变化。
 
 ```sh
-python3 -B boardproof.py examples/base examples/swap \
-  --intent examples/swap-intent.json --html build/intent.html --json build/intent.json
+python3 -B boardproof.py examples/base examples/swap --details --intent examples/swap-intent.json --html build/intent.html --json build/intent.json
 ```
 
 ## 目标验收表
 
-所有命令在仓库根目录执行。前三个改版案例的原始端点见[示例工程说明](examples/README.md)。
+以下命令均在仓库根目录独立执行。前六行对应[一键验收脚本](tests/test_acceptance.py)。逐项运行时请核对各行列出的退出码。用 `--details` 可在终端直接查看位号、网络、型号和可追溯的 PCB 行号，省略时只显示汇总。原始端点见[示例工程说明](examples/README.md)。
 
 | 验收任务 | 可执行命令 | 预期结果 |
 | --- | --- | --- |
 | 无变化对照 | `python3 boardproof.py examples/base examples/base --strict` | 退出 0，没有差异 |
-| 只改名称 | `python3 boardproof.py examples/base examples/rename --strict` | 退出 0，8 个网络、1 个位号改名，同网引脚对增减均为 0 |
-| 换脚及换型 | `python3 boardproof.py examples/base examples/swap --strict` | 退出 1，U2.1 与 U2.2 对调，另列型号变化和位号变化，同网引脚对减少、新增各 6 |
-| 计划外物料 | `python3 boardproof.py examples/base examples/swap --intent examples/swap-intent.json` | 退出 1，2 项匹配，1 项计划外，0 遗漏 |
-| 空网与误接电源 | `python3 boardproof.py examples/base examples/broken --strict` | 退出 1，C1.1 失去 +3V3，J1.5 从 ALERT 改接 +3V3，同网引脚对减少 12、新增 9 |
+| 只改名称 | `python3 boardproof.py examples/base examples/rename --strict --details` | 退出 0，8 个网络、1 个位号改名，同网引脚对增减均为 0 |
+| 换脚及换型 | `python3 boardproof.py examples/base examples/swap --strict --details` | 退出 1，U2.1 与 U2.2 对调，另列型号变化和位号变化，同网引脚对减少、新增各 6 |
+| 计划外物料 | `python3 boardproof.py examples/base examples/swap --intent examples/swap-intent.json --details` | 退出 1，2 项匹配，1 项计划外，0 遗漏 |
+| 空网与误接电源 | `python3 boardproof.py examples/base examples/broken --strict --details` | 退出 1，C1.1 失去 +3V3，J1.5 从 ALERT 改接 +3V3，同网引脚对减少 12、新增 9 |
 | 选错板 | `python3 boardproof.py examples/base examples/swap --after-pcb Wrong` | 退出 2，提示可选板名 Main，停止判定 |
 | 多板、冲突记录、空网与缺脚等边界 | `python3 -B -m unittest discover -s tests -v` | 必测全部通过。未放置官方工程或桌面导出时跳过相应可选测试 |
 | 示例可复现 | `python3 examples/generate.py --check` | 四份文件夹工程与生成器结果一致 |
@@ -43,12 +45,12 @@ python3 -B boardproof.py examples/base examples/swap \
 | 官方样例与编辑器读数 | [桌面实测命令和验收记录](docs/editor.md) | 文件读取器 50 个案例通过，编辑器同版差异 0、交叉差异 2 |
 | 模型解释与事实核对 | [Codex Skill 的两次独立试验](docs/agent.md) | 指出未列入清单的换型，能用端点证据纠正“只改名”的错误前提 |
 
+选错板时先查提示中的可选板名。将上例的 `Wrong` 改成 `Main` 再运行，工具会输出换脚与换型的汇总。若要据此拦截待核项，需加 `--strict`。
+
 ## 用自己的工程
 
 ```sh
-python3 boardproof.py old/project.eprj3 new/project.eprj3 \
-  --before-pcb Main --after-pcb Main --strict \
-  --html build/review.html --json build/review.json
+python3 boardproof.py old/project.eprj3 new/project.eprj3 --before-pcb Main --after-pcb Main --strict --details --html build/review.html --json build/review.json
 ```
 
 - 单板可省略两个选板参数。支持工程目录、索引、单个 `.epcb2`、嘉立创原理图 JSON 网表及规范化网表。详见[输入与验证边界](docs/formats.md)。

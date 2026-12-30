@@ -1,0 +1,3 @@
+# The example generator compares exact bytes on every platform.
+examples/**/*.eprj3 text eol=lf
+examples/**/*.epcb2 text eol=lf

@@ -84,6 +84,36 @@ class CliTests(unittest.TestCase):
         self.cli(BASE, SWAP, "--intent", plan, "--strict", status=1)
         self.cli(BASE, BASE, "--intent", template, status=1)
 
+    def test_details_show_evidence_without_altering_verdict(self):
+        args = (BASE, SWAP, "--intent", EXAMPLES / "swap-intent.json", "--json", self.data)
+        compact = self.cli(*args, status=1)
+        report = self.result()
+        output = self.cli(*args, "--details", status=1)
+        self.assertEqual(report, self.result())
+        self.assertNotIn("TS-06B", compact)
+        self.assertIn("[已匹配] 引脚互换 U2.1  SDA → SCL", output)
+        self.assertIn("旧 Main.epcb2#33  新 Main.epcb2#33", output)
+        self.assertIn("[计划外] 型号变化 U2  TS-06A → TS-06B", output)
+        self.assertIn("位号改名  R1 → R11", output)
+        self.assertNotIn("[已匹配] 位号", output)
+
+        missed = self.cli(BASE, BASE, "--details", "--intent", EXAMPLES / "swap-intent.json",
+                          status=1)
+        self.assertIn("[未执行] 引脚互换 U2.2  SCL → SDA", missed)
+        self.assertIn("[不符] lost  预计 6  实际 0", missed)
+        self.assertIn("[不符] after_sha256", missed)
+
+    def test_details_distinguish_unassigned_and_removed_pins(self):
+        old, new = self.work / "old.json", self.work / "new.json"
+        for path, pins in [(old, {"1": "SDA", "2": "GND", "3": "X"}), (new, {"1": "", "3": "A\nB"})]:
+            part = {"ref": "U.A", "pins": pins}
+            path.write_text(json.dumps({"parts": [part]}), encoding="utf-8")
+        output = self.cli(old, new, "--details", "--strict", status=1)
+        self.assertIn('["U.A", "1"]  SDA → （空网）', output)
+        self.assertIn('["U.A", "2"]  GND → （无此脚）', output)
+        self.assertIn(r"A\nB", output)
+        self.assertEqual(len(output.splitlines()), 4)
+
     def test_invalid_arguments_write_nothing(self):
         for args in [(), (BASE,), ("--demo", BASE, SWAP), ("--demo", "--after-pcb", "Main"),
                      ("--demo", "--intent", EXAMPLES / "swap-intent.json"),
