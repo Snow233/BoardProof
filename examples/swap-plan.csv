@@ -1,0 +1,3 @@
+kind,ref,pin,before,after
+net,U2,1,SDA,SCL
+net,U2,2,SCL,SDA
