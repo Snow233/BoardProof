@@ -61,6 +61,7 @@ python3 boardproof.py old/project.eprj3 new/project.eprj3 --before-pcb Main --af
 - `--intent` 也接受五列 CSV 审批表，先按旧板逐项模拟，再核对新版结果。详见[CSV 审批表](docs/csv.md)。`--watch J1` 可追踪连接器每个引脚的同网端点增删，并写入 JSON 与 HTML 报告。
 - `--impact` 可从全板视角汇总网络改名、改接、拆分、合并和端点增删，优先标出高扇出及疑似电源网络。详见[全板网络影响摘要](docs/impact.md)。
 - `--sarif build/review.sarif` 可输出 SARIF 2.1.0，接入 CI 或代码扫描平台，把每条变更定位到 PCB 原始行号。详见[SARIF CI 报告](docs/sarif.md)。
+- `--markdown build/review.md` 可输出适合 GitHub Actions Summary 或 Pull Request 的 Markdown 摘要，包含逐条变更和 PCB 证据行号。详见[Markdown CI 摘要](docs/markdown.md)。
 - `--bom` 可汇总型号、参数和封装的物料影响，区分同一器件替换与整件增删，并列出物料组数量变化。详见[BOM 影响摘要](docs/bom.md)。
 - 本地脚本不会上传工程。HTML 嵌入了两版解析数据，JSON 也含设计信息，请把输出放到工程目录之外。分享前请核查保密要求。若使用可选模型复核，请先确认数据可交给相应模型宿主。
 

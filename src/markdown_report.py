@@ -1,0 +1,122 @@
+"""Render a deterministic Markdown review summary for CI job summaries.
+
+The report is intentionally self-contained and text-only so it can be written
+to ``$GITHUB_STEP_SUMMARY`` or attached to a pull request without requiring a
+browser.  It reuses the already parsed result object and never reads project
+files while rendering.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+
+def _cell(value: Any) -> str:
+    """Escape text for a Markdown table cell without changing its meaning."""
+    if value is None:
+        return ""
+    text = str(value).replace("\\", "\\\\")
+    text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return text.replace("|", r"\|").replace("\r", " ").replace("\n", " ")
+
+
+def _code(value: Any) -> str:
+    text = _cell(value)
+    if not text:
+        return ""
+    text = text.replace("`", "\\`")
+    return f"`{text}`"
+
+
+def _evidence(issue: dict[str, Any]) -> str:
+    traces = []
+    for field, label in (("before_source", "旧"), ("after_source", "新")):
+        source = issue.get(field)
+        if not isinstance(source, dict) or not source.get("file") or not source.get("lines"):
+            continue
+        lines = ",".join(str(line) for line in source["lines"])
+        traces.append(f"{label} {_code(str(source['file']) + '#' + lines)}")
+    return "<br>".join(traces)
+
+
+def _transition(issue: dict[str, Any]) -> str:
+    before = issue.get("before", "")
+    after = issue.get("after", "")
+    if before == after:
+        return ""
+    return f"{_code(before)} → {_code(after)}"
+
+
+def _verdict(result: dict[str, Any]) -> str:
+    verdict = result.get("verdict")
+    return {"unchanged": "无差异", "renamed": "仅改名", "review": "待核对"}.get(
+        verdict, str(verdict or "未知"))
+
+
+def _summary_rows(result: dict[str, Any]) -> list[tuple[str, Any]]:
+    rows = [
+        ("结论", _verdict(result)),
+        ("器件匹配", result.get("matched", 0)),
+        ("引脚变化", result.get("changed_pins", 0)),
+        ("其他待核", result.get("review", 0)),
+        ("网络改名", result.get("info", 0)),
+        ("同网引脚对", f"减少 {result.get('lost', 0)}，新增 {result.get('gained', 0)}"),
+    ]
+    intent = result.get("intent")
+    if isinstance(intent, dict):
+        rows.append(("改版意图", "符合" if intent.get("ok") else "不符"))
+        rows.append(("清单匹配", f"{intent.get('matched', 0)}/{intent.get('expected', 0)}"))
+        rows.append(("计划外 / 未执行", f"{len(intent.get('unexpected', []))} / "
+                    f"{len(intent.get('missing', []))}"))
+    impact = result.get("impact")
+    if isinstance(impact, dict):
+        rows.append(("全板网络影响", f"{impact.get('changed', 0)} 个区域，移除端点 "
+                    f"{impact.get('removed_endpoints', 0)}，新增端点 "
+                    f"{impact.get('added_endpoints', 0)}"))
+    bom = result.get("bom")
+    if isinstance(bom, dict):
+        rows.append(("BOM 影响", f"替换 {len(bom.get('changes', []))}，新增 "
+                    f"{len(bom.get('added', []))}，移除 {len(bom.get('removed', []))}，"
+                    f"数量变化 {len(bom.get('group_deltas', []))}"))
+    return rows
+
+
+def render(cases: list[dict[str, Any]]) -> str:
+    """Return a deterministic Markdown summary for one or more review cases."""
+    if not cases:
+        raise ValueError("Markdown 报告需要至少一个对比结果")
+    lines = ["# BoardProof 审查摘要", ""]
+    for case in cases:
+        title = _cell(case.get("title", "BoardProof"))
+        result = case.get("result", {})
+        lines.extend([f"## {title}", "", "| 项目 | 结果 |", "| --- | --- |"])
+        lines.extend(f"| {_cell(label)} | {_cell(value)} |" for label, value in _summary_rows(result))
+        lines.append("")
+
+        issues = result.get("issues", [])
+        if not issues:
+            lines.extend(["没有发现逐条变更。", ""])
+            continue
+        lines.extend([
+            "### 逐条发现",
+            "",
+            "| 级别 | 类型 | 位号 / 引脚 | 变更 | 证据 |",
+            "| --- | --- | --- | --- | --- |",
+        ])
+        levels = {"change": "变更", "review": "待核", "info": "提示"}
+        for issue in issues:
+            severity = levels.get(issue.get("severity"), issue.get("severity", ""))
+            ref = issue.get("ref", "")
+            pin = issue.get("pin", "")
+            endpoint = f"{ref}.{pin}" if ref and pin else ref
+            lines.append("| " + " | ".join((
+                _cell(severity),
+                _cell(issue.get("label", issue.get("kind", ""))),
+                _code(endpoint),
+                _transition(issue),
+                _evidence(issue),
+            )) + " |")
+        lines.append("")
+    return "\n".join(lines).rstrip() + "\n"
+
+
+__all__ = ["render"]

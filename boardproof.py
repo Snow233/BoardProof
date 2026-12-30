@@ -39,6 +39,8 @@ def _arguments(argv):
     parser.add_argument("--html", type=Path, help="输出离线 HTML 报告")
     parser.add_argument("--json", type=Path, help="输出结果对象，演示模式输出三个结果的数组")
     parser.add_argument("--sarif", type=Path, help="输出 SARIF 2.1.0 报告，便于接入 CI 和代码扫描")
+    parser.add_argument("--markdown", type=Path,
+                        help="输出 Markdown 审查摘要，便于 GitHub Actions Summary 或 PR")
     args = parser.parse_args(argv)
     if args.demo:
         if any(v is not None for v in (args.before, args.after, args.before_pcb,
@@ -114,6 +116,12 @@ def _prior_report(path, kind):
             return False
         return (isinstance(data, dict) and data.get("version") == "2.1.0"
                 and isinstance(data.get("runs"), list) and bool(data["runs"]))
+    if kind == "markdown":
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            return False
+        return text.startswith("# BoardProof 审查摘要\n")
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except ValueError:
@@ -135,7 +143,8 @@ def _prior_report(path, kind):
 
 def _check_destinations(args):
     inputs = [p for p in (args.before, args.after, args.intent) if p]
-    destinations = [("html", args.html), ("json", args.json), ("sarif", args.sarif)]
+    destinations = [("html", args.html), ("json", args.json), ("sarif", args.sarif),
+                    ("markdown", args.markdown)]
     paths = [(kind, path.resolve()) for kind, path in destinations if path]
     for i, (kind, path) in enumerate(paths):
         for other_kind, other in paths[i + 1:]:
@@ -169,6 +178,10 @@ def _write_reports(args, cases):
         from src.sarif import render
 
         outputs[args.sarif] = render(cases)
+    if args.markdown:
+        from src.markdown_report import render
+
+        outputs[args.markdown] = render(cases)
 
     # Finish both files before replacing either previous report.
     with ExitStack() as cleanup:
@@ -339,7 +352,7 @@ def main(argv=None):
             failed = True
         if args.intent and not result["intent"]["ok"]:
             failed = True
-    for path in (args.html, args.json, args.sarif):
+    for path in (args.html, args.json, args.sarif, args.markdown):
         if path:
             print(f"已写入 {path}")
     return int(failed)

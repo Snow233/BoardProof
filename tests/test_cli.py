@@ -21,6 +21,7 @@ class CliTests(unittest.TestCase):
         self.work = Path(temp.name)
         self.html = self.work / "build" / "审查.html"
         self.data = self.work / "build" / "审查.json"
+        self.markdown = self.work / "build" / "审查.md"
 
     def cli(self, *args, status=0):
         proc = subprocess.run([sys.executable, "-B", "-X", "utf8", ROOT / "boardproof.py", *args],
@@ -56,6 +57,19 @@ class CliTests(unittest.TestCase):
     def test_sarif_collision_is_rejected(self):
         sarif = self.work / "build" / "report.sarif"
         self.cli(BASE, SWAP, "--json", sarif, "--sarif", sarif, status=2)
+
+    def test_markdown_summary_is_refreshable_and_contains_evidence(self):
+        self.cli(BASE, SWAP, "--markdown", self.markdown)
+        text = self.markdown.read_text(encoding="utf-8")
+        self.assertIn("# BoardProof 审查摘要", text)
+        self.assertIn("引脚互换", text)
+        self.assertIn("旧 `Main.epcb2#33`", text)
+        self.cli(BASE, EXAMPLES / "broken", "--impact", "--markdown", self.markdown)
+        self.assertIn("全板网络影响", self.markdown.read_text(encoding="utf-8"))
+
+    def test_markdown_collision_is_rejected(self):
+        markdown = self.work / "build" / "report.md"
+        self.cli(BASE, SWAP, "--json", markdown, "--markdown", markdown, status=2)
 
     def test_demo_is_relative_to_script_and_ordered(self):
         self.cli("--demo", "--html", self.html, "--json", self.data)
