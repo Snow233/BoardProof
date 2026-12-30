@@ -1,0 +1,295 @@
+"""Read a local EasyEDA Pro PCB or netlist without changing the source project."""
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+
+def _unique(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"JSON 键重复 {key!r}")
+        obj[key] = value
+    return obj
+
+
+def _object(obj, where):
+    if not isinstance(obj, dict):
+        raise ValueError(f"{where} 应为 JSON 对象")
+    return obj
+
+
+def _text(value, key="", *, required=False):
+    if value is None:
+        value = ""
+    if type(value) not in (str, int, float) or (isinstance(value, float) and not math.isfinite(value)):
+        raise ValueError(f"{key} 应为文本或有限数值")
+    text = str(value).strip()
+    if required and not text:
+        raise ValueError(f"缺少 {key}")
+    return text
+
+
+def _coordinate(value, label):
+    if value is None:
+        return None
+    try:
+        number = float(_text(value, label))
+    except (ValueError, OverflowError):
+        raise ValueError(f"{label} 坐标无效") from None
+    if not math.isfinite(number):
+        raise ValueError(f"{label} 坐标无效")
+    return number
+
+
+def _assign(mapping, key, value, context):
+    if key in mapping and mapping[key] != value:
+        raise ValueError(f"{context} 的 {key!r} 冲突，{mapping[key]!r} 与 {value!r}")
+    mapping[key] = value
+
+
+def _add_pin(pins, number, net, ref):
+    pin = _text(number, f"{ref} 引脚编号", required=True)
+    if net is None:
+        raise ValueError(f"{ref}.{pin} 缺少网络字段，未连接请写空字符串")
+    _assign(pins, pin, _text(net, f"{ref}.{pin} 网络"), f"{ref} 引脚")
+
+
+def _part(ref, uid, device, footprint, value, pins, x=None, y=None):
+    ref = _text(ref, "位号 Designator/ref", required=True)
+    if ref.endswith("?"):
+        raise ValueError(f"位号 {ref!r} 尚未分配")
+    if not _object(pins, f"{ref} pins"):
+        raise ValueError(f"{ref} 缺少引脚记录")
+    checked = {}
+    for pin, net in pins.items():
+        _add_pin(checked, pin, net, ref)
+    return dict(ref=ref, uid=_text(uid, "uid"), device=_text(device, "device"),
+                footprint=_text(footprint, "footprint"), value=_text(value, "value"),
+                x=_coordinate(x, f"{ref}.x"), y=_coordinate(y, f"{ref}.y"), pins=checked)
+
+
+def _board(name, fmt, parts):
+    refs, uids = set(), set()
+    if not parts:
+        raise ValueError("没有可读取的元件")
+    for part in parts:
+        ref, uid = part["ref"], part["uid"]
+        if ref in refs:
+            raise ValueError(f"位号重复 {ref}")
+        if uid and uid in uids:
+            raise ValueError(f"元件 uid 重复 {uid}")
+        refs.add(ref)
+        uids.add(uid)
+    return dict(name=name, format=fmt, parts=sorted(parts, key=lambda p: p["ref"]))
+
+
+def _label(obj):
+    """Names can be plain labels, JSON-encoded strings, or name/uuid objects."""
+    if isinstance(obj, str) and obj.lstrip().startswith("{"):
+        try:
+            obj = json.loads(obj, object_pairs_hook=_unique)
+        except json.JSONDecodeError:
+            pass  # A literal label, e.g. a field expression.
+    if isinstance(obj, dict):
+        return _text(obj.get("name") or obj.get("title")), _text(obj.get("uuid"))
+    return _text(obj), ""
+
+
+def _fields(attrs, devices, footprints):
+    device, device_id = _label(attrs.get("DeviceName"))
+    device_id = _text(attrs.get("Device")) or device_id
+    meta = devices.get(device_id, {})
+    defaults = _object(meta.get("attributes", {}), "DEVICE.attributes")
+    device = (device or attrs.get("Manufacturer Part") or meta.get("title")
+              or defaults.get("Manufacturer Part") or device_id)
+    fp, fp_id = _label(attrs.get("FootprintName"))
+    fp_id = _text(attrs.get("Footprint")) or fp_id
+    if not fp_id:
+        fp_id = _text(defaults.get("Footprint"))
+    if not fp:
+        fp = footprints.get(fp_id)
+        if not fp and (not fp_id or fp_id == defaults.get("Footprint")):
+            fp = _label(defaults.get("FootprintName"))[0]
+    value = attrs.get("Value", defaults.get("Value"))
+    return device, fp or fp_id, value
+
+
+def _native(components):
+    # The editor can emit separate subparts under a single designator.
+    grouped = {}
+    for uid, item in _object(components, "components").items():
+        comp = _object(item, uid)
+        props = _object(comp.get("props"), f"{uid}.props")
+        ref = _text(props.get("Designator"), f"{uid}.Designator", required=True)
+        pins = {}
+        for n, info in _object(comp.get("pinInfoMap"), f"{ref}.pinInfoMap").items():
+            _add_pin(pins, n, _object(info, f"{ref}.{n}").get("net"), ref)
+        dev, fp, value = _fields(props, {}, {})
+        part = _part(ref, _text(uid, "components uid", required=True),
+                     dev or props.get("Name"), fp, value, pins)
+        if ref not in grouped:
+            grouped[ref] = part
+            continue
+        prior = grouped[ref]
+        # A subpart id cannot identify the whole device reliably.
+        prior["uid"] = ""
+        for key in ("device", "footprint", "value"):
+            if prior[key] and part[key] and prior[key] != part[key]:
+                raise ValueError(f"{ref} 子件 {key} 冲突")
+            prior[key] = prior[key] or part[key]
+        for pin, net in part["pins"].items():
+            _add_pin(prior["pins"], pin, net, ref)
+    return list(grouped.values())
+
+
+def _json(path):
+    return _object(json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=_unique), path.name)
+
+
+def _netlist(path):
+    data = _json(path)
+    if "ok" in data and "value" in data:  # Desktop CLI invoke envelope.
+        if data["ok"] is not True:
+            raise ValueError("CLI 未能导出网表")
+        data = data["value"]
+        if isinstance(data, str):
+            data = json.loads(data, object_pairs_hook=_unique)
+        data = _object(data, "CLI value")
+    name = _text(data.get("name") or data.get("projectId"), "name") or path.stem
+    if "components" in data and "parts" in data:
+        raise ValueError("同时提供 components 和 parts，无法确定权威网表")
+    if "components" in data:
+        return _board(name, "jlceda", _native(data["components"]))
+    if not isinstance(data.get("parts"), list):
+        raise ValueError("网表需提供 components 对象或 parts 数组")
+    parts = []
+    for row in data["parts"]:
+        p = _object(row, "parts[*]")
+        parts.append(_part(p.get("ref"), p.get("uid"), p.get("device") or p.get("name"),
+                           p.get("footprint"), p.get("value"), p.get("pins"),
+                           p.get("x"), p.get("y")))
+    return _board(name, "json", parts)
+
+
+def _records(path):
+    decoder = json.JSONDecoder(object_pairs_hook=_unique)
+    with path.open(encoding="utf-8-sig") as stream:
+        for i, line in enumerate(stream, 1):
+            if not (line := line.strip()):
+                continue
+            try:
+                head, end = decoder.raw_decode(line)
+                kind = _text(_object(head, "记录头").get("type"), "记录类型", required=True)
+                if line[end:end+2] != "||":
+                    raise ValueError("记录缺少 || 分隔符")
+                if kind not in {"DOCHEAD", "META", "ATTR", "PAD_NET", "COMPONENT"}:
+                    continue
+                payload = line[end+2:].removesuffix("|").strip()
+                obj = _object(decoder.decode(payload), kind)
+                yield kind, head.get("id"), obj, i
+            except ValueError as e:
+                raise ValueError(f"{path.name} 第 {i} 行，{e}") from e
+
+
+def _pcb(path, *, board_id="", title="", fmt="epcb2"):
+    devices, footprints, components, attrs, pins = {}, {}, {}, {}, {}
+    doc, doc_id, seen_pcb = "", "", False
+    for kind, ident, body, i in _records(path):
+        if kind == "DOCHEAD":
+            doc = _text(body.get("docType"), "DOCHEAD.docType", required=True)
+            doc_id = _text(body.get("uuid"))
+            if doc == "PCB":
+                if seen_pcb:
+                    raise ValueError("文件中包含多个 PCB 文档")
+                if board_id and doc_id and doc_id != board_id:
+                    raise ValueError("PCB 文档 UUID 与 .eprj3 索引不一致")
+                seen_pcb = True
+        elif kind == "META" and doc_id:
+            if doc == "DEVICE":
+                _assign(devices, doc_id, body, "器件库")
+            elif doc == "FOOTPRINT":
+                _assign(footprints, doc_id, _text(body.get("title")), "封装库")
+        elif doc == "PCB":
+            if kind == "COMPONENT":
+                uid = _text(ident, f"第 {i} 行 COMPONENT.id", required=True)
+                if uid in components:
+                    raise ValueError(f"元件 uid 重复 {uid}")
+                components[uid] = body
+            elif kind == "ATTR" and body.get("parentId"):
+                parent = _text(body["parentId"])
+                key = _text(body.get("key"), "ATTR.key", required=True)
+                if key in {"Designator", "Device", "DeviceName", "Footprint", "FootprintName",
+                           "Value", "Manufacturer Part"}:
+                    _assign(attrs.setdefault(parent, {}), key, body.get("value"), f"{parent} 属性")
+            elif kind == "PAD_NET":
+                key = json.loads(ident) if isinstance(ident, str) else ident
+                if not isinstance(key, list) or len(key) not in (3, 4) or key[0] != "PAD_NET":
+                    raise ValueError(f"第 {i} 行 PAD_NET.id 格式错误")
+                uid = _text(key[1], "PAD_NET 元件 ID", required=True)
+                _add_pin(pins.setdefault(uid, {}), key[2], body.get("padNet"), uid)
+    if not seen_pcb:
+        raise ValueError("缺少 docType 为 PCB 的 DOCHEAD")
+    orphan = pins.keys() - components.keys()
+    if orphan:
+        raise ValueError(f"PAD_NET 引用不存在的元件 {min(orphan)}")
+    parts = []
+    for uid, body in components.items():
+        props = dict(_object(body.get("attrs", {}), f"{uid}.attrs"))
+        for key, val in attrs.get(uid, {}).items():
+            _assign(props, key, val, f"{uid} 属性")
+        dev, fp, value = _fields(props, devices, footprints)
+        parts.append(_part(props.get("Designator"), uid, dev, fp, value, pins.get(uid, {}),
+                           body.get("x"), body.get("y")))
+    return _board(title or path.stem, fmt, parts)
+
+
+def _project(path, selector):
+    profile = _object(_json(path).get("profile"), "profile")
+    pcbs = _object(profile.get("pcbs"), "profile.pcbs")
+    choices = {}
+    for key, value in pcbs.items():
+        _text(key, "PCB UUID", required=True)
+        entry = _object(value, key)
+        title = _text(entry.get("title"), f"PCB {key} title", required=True)
+        if "/" in title or "\\" in title or title in (".", "..") or "\x00" in title:
+            raise ValueError(f"非法 PCB 文件名 {title!r}")
+        if entry.get("uuid") and entry["uuid"] != key:
+            raise ValueError(f"PCB {title} 的 UUID 与索引键不一致")
+        if title in choices.values():
+            raise ValueError(f"PCB 名称重复 {title}")
+        choices[key] = title
+    selected = [(key, title) for key, title in choices.items()
+                if selector is None or selector in (key, title)]
+    if len(selected) != 1:
+        raise ValueError("请指定唯一 PCB 名称或 UUID，可选 " + ("、".join(choices.values()) or "无"))
+    uid, name = selected[0]
+    file = path.parent / "pcb" / (name + ".epcb2")
+    if not file.resolve().is_relative_to(path.parent.resolve()):
+        raise ValueError("PCB 文件位于项目目录之外")
+    return _pcb(file, board_id=uid, title=name, fmt="eprj3")
+
+
+def load(path: str | Path, pcb: str | None = None) -> dict:
+    """Read one board. For multi-board projects pass a PCB title or UUID."""
+    path = Path(path)
+    try:
+        if path.is_dir():
+            files = [p for p in path.iterdir() if p.suffix.lower() == ".eprj3" and p.is_file()]
+            if len(files) != 1:
+                raise ValueError("工程目录中须有且仅有一个 .eprj3 索引")
+            path = files[0]
+        ext = path.suffix.lower()
+        if ext == ".eprj3":
+            return _project(path, pcb)
+        if pcb is not None:
+            raise ValueError("仅工程目录或 .eprj3 可指定 PCB")
+        if ext == ".epcb2":
+            return _pcb(path)
+        if ext in (".json", ".net"):
+            return _netlist(path)
+        raise ValueError("不支持的输入，请提供 .eprj3 工程、.epcb2 或 JSON 网表")
+    except (OSError, ValueError, RecursionError) as err:
+        raise ValueError(f"{path.name}，{err}") from err
