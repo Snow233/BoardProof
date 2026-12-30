@@ -186,13 +186,28 @@ const selectCase = index => {
       reroute:"网络改接", split:"网络拆分", merge:"网络合并",
       repartition:"网络重分配", modified:"网络成员变化"};
     impactBlock.replaceChildren($("summary", "全板网络影响　" + impact.changed +
-      " 个网络区域　移除端点 " + impact.removed_endpoints + "，新增端点 " + impact.added_endpoints));
+      " 个网络区域　区域内改接 " + impact.moved_endpoints + "，移除端点 " + impact.removed_endpoints +
+      "，新增端点 " + impact.added_endpoints));
+    const changes = new Map(report.issues.filter(i=>i.pin).map(i=>[JSON.stringify([i.before_ref,i.pin]),i]));
     for (const row of impact.rows) {
       const before = row.before_nets.join("、") || "（无）";
       const after = row.after_nets.join("、") || "（无）";
-      const flags = row.flags.length ? "　" + row.flags.join("、") : "";
+      const flagText = {high_fanout:"高扇出",power_like:"疑似电源或地"};
+      const flags = row.flags.length ? "　" + row.flags.map(x=>flagText[x] || x).join("、") : "";
       const line = $("p", (labels[row.kind] || row.kind) + "　" + before + " → " + after +
-        "　保留 " + row.retained + "，移除 " + row.removed + "，新增 " + row.added + flags);
+        "　两侧都有 " + row.retained + "，其中改接 " + row.moved + "，移除 " + row.removed + "，新增 " + row.added + flags);
+      for (const move of row.moves) {
+        const issue = changes.get(JSON.stringify([move.before_ref,move.pin]));
+        const text = endpoint(move.before_ref,move.pin) + " " + move.before + " → " +
+          endpoint(move.after_ref,move.pin) + " " + move.after;
+        line.append($("br"), issue ? control(text,()=>jump(issue)) : $("span",text));
+      }
+      if (row.moved > row.moves.length) line.append($("span","　等 " + row.moved + " 脚"));
+      for (const [key, title] of [["lost","减少"],["gained","新增"]]) {
+        const labels = row[key+"_examples"].map(e=>e.net + " " + e.a + " ↔ " + e.b);
+        if (labels.length) line.append($("br"),$("span","同网引脚对" + title + " " + row[key] + "，例如 " +
+          labels.join("、"),key === "lost" ? "gone" : "joined"));
+      }
       if (row.before_preview.length) line.append($("br"), $("span", "旧端点　" + row.before_preview.join("、")));
       if (row.after_preview.length) line.append($("br"), $("span", "新端点　" + row.after_preview.join("、")));
       impactBlock.append(line);

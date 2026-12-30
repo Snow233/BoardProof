@@ -160,6 +160,26 @@ def _summary_rows(result: dict[str, Any]) -> list[tuple[str, Any]]:
     return rows
 
 
+def _impact_rows(impact):
+    if not impact.get("rows"):
+        return []
+    lines = ["### 网络变化举例", "", "| 网络区域 | 改接引脚 | 减少同网引脚对 | 新增同网引脚对 |",
+             "| --- | --- | --- | --- |"]
+    for row in impact["rows"]:
+        region = " → ".join("、".join(map(_code, row[side + "_nets"])) or "（无）"
+                            for side in ("before", "after"))
+        moves = []
+        for m in row["moves"]:
+            moves.append(" → ".join(_code(endpoint_label(m[side + "_ref"], m["pin"])) + " " + _code(m[side])
+                                    for side in ("before", "after")))
+        cols = [region, "<br>".join([str(row["moved"]), *moves])]
+        for key in ("lost", "gained"):
+            pairs = [f"{_code(p['net'])} {_code(p['a'])} ↔ {_code(p['b'])}" for p in row[key + "_examples"]]
+            cols.append("<br>".join([str(row[key]), *pairs]))
+        lines.append("| " + " | ".join(cols) + " |")
+    return lines + [""]
+
+
 def _intent_rows(plan):
     lines = []
     if plan.get("mismatches"):
@@ -203,6 +223,8 @@ def render(cases: list[dict[str, Any]]) -> str:
             lines.extend(_watch_rows(result["watch"], "sync" in result))
         if "intent" in result:
             lines.extend(_intent_rows(result["intent"]))
+        if "impact" in result:
+            lines.extend(_impact_rows(result["impact"]))
         if lint and "nc" in lint:
             lines.extend(["### NC 核对记录", "", "| 状态 | 引脚 | 清单 UID | 留空理由 | 证据 |",
                           "| --- | --- | --- | --- | --- |"])

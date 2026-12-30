@@ -1,9 +1,12 @@
+from itertools import combinations
+import random
 import unittest
 
 from pathlib import Path
 
 from src.impact import summarize_impact
 from src.loader import load
+from src.review import compare
 
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
@@ -47,7 +50,11 @@ class ImpactTests(unittest.TestCase):
         row = next(item for item in result["rows"] if "SDA" in item["before_nets"])
         self.assertEqual(row["kind"], "repartition")
         self.assertEqual(row["before_size"], 8)
-        self.assertEqual(row["removed"], row["added"], 0)
+        self.assertEqual((row["removed"], row["added"]), (0, 0))
+        self.assertEqual((row["moved"], row["lost"], row["gained"]), (2, 6, 6))
+        self.assertEqual([m["pin"] for m in row["moves"]], ["1", "2"])
+        self.assertIn(dict(net="SCL", a="J1.4", b="U2.2"), row["lost_examples"])
+        self.assertIn(dict(net="SCL", a="J1.4", b="U2.1"), row["gained_examples"])
         self.assertLessEqual(len(row["before_preview"]), 12)
 
     def test_split_and_merge_are_grouped(self):
@@ -104,6 +111,78 @@ class ImpactTests(unittest.TestCase):
         after = board(part("@R", {"1": ""}), part("J", {"1": "N"}))
         row = summarize_impact(before, after)["rows"][0]
         self.assertIn("@R.1", row["before_preview"])
+
+    def test_rename_and_graph_to_board_sync_use_consistent_alias_rules(self):
+        renamed = load(EXAMPLES / "rename")
+        self.assertEqual(summarize_impact(self.base, renamed)["moved_endpoints"], 0)
+        old = board(part("A", {"1": "S1", "2": "S1"}))
+        new = board(part("A", {"1": "S2", "2": "S2"}))
+        summary = summarize_impact(old, new, by_ref=True)
+        self.assertEqual((summary["moved_endpoints"], summary["lost"], summary["gained"]), (2, 0, 0))
+
+    def test_supply_names_use_token_boundaries(self):
+        for power in ("+5V", "-12V", "+3.3V", "3V3_A", "PGND", "CORE_1V8"):
+            row, = summarize_impact(board(part("A", {"1": power})), board(part("A", {"1": ""})))["rows"]
+            self.assertIn("power_like", row["flags"], power)
+        for signal in ("SDA", "DATA5V", "5VOLT", "VCCOK", "GNDX"):
+            row, = summarize_impact(board(part("A", {"1": signal})), board(part("A", {"1": ""})))["rows"]
+            self.assertNotIn("power_like", row["flags"], signal)
+
+    def test_random_regions_and_witnesses_against_explicit_pair_sets(self):
+        rng = random.Random(91277)
+        for _ in range(300):
+            sides = []
+            labels = []
+            memberships = []
+            for side in ("L", "R"):
+                parts = []
+                ids, nets = {}, {}
+                for n in range(8):
+                    if n and rng.random() < 0.25:
+                        continue
+                    ref = side + str(n)
+                    pins = {str(k): rng.choice(("", "A", "B", "C", side, "GND"))
+                            for k in range(4) if not k or rng.random() > 0.2}
+                    parts.append(part(ref, pins, "id" + str(n)))
+                    for pin, net in pins.items():
+                        ids[ref + "." + pin] = (n, pin)
+                        if net:
+                            nets[n, pin] = net
+                labels.append(ids)
+                sides.append(board(*parts))
+                memberships.append(nets)
+            pairs = [{frozenset((a, b)) for a, b in combinations(nets, 2) if nets[a] == nets[b]}
+                     for nets in memberships]
+            result = summarize_impact(*sides)
+            baseline = compare(*sides)
+            self.assertEqual(result["moved_endpoints"],
+                             sum(i["kind"] in ("reroute", "swap") for i in baseline["issues"]))
+            for index, key in enumerate(("lost", "gained")):
+                truth = pairs[index] - pairs[1-index]
+                self.assertEqual(result[key], len(truth))
+                self.assertEqual(result[key], baseline[key])
+                for row in result["rows"]:
+                    nets = memberships[index]
+                    names = row[("before_nets", "after_nets")[index]]
+                    local = {pair for pair in truth if nets[next(iter(pair))] in names}
+                    self.assertEqual(row[key], len(local))
+                    self.assertEqual(bool(row[key + "_examples"]), bool(local))
+                    for witness in row[key + "_examples"]:
+                        ids = labels[index]
+                        pair = frozenset((ids[witness["a"]], ids[witness["b"]]))
+                        self.assertIn(pair, local)
+                        self.assertEqual(nets[ids[witness["a"]]], witness["net"])
+
+    def test_large_plane_split_counts_pairs_without_listing_them(self):
+        n = 10_000
+        a = board(part("J", {str(k): "GND" for k in range(n)}))
+        b = board(part("J", {str(k): "GND" if k < n//2 else "PGND" for k in range(n)}))
+        row, = summarize_impact(a, b)["rows"]
+        self.assertEqual(row["lost"], 25_000_000)
+        self.assertEqual(row["gained"], 0)
+        self.assertEqual(row["moved"], 5000)
+        self.assertEqual(len(row["moves"]), 12)
+        self.assertEqual(len(row["lost_examples"]), 1)
 
 
 if __name__ == "__main__":

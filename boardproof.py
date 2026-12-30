@@ -328,7 +328,8 @@ def _summary(case):
     if "impact" in r:
         impact = r["impact"]
         print(f"全板网络影响 · {impact['changed']} 个网络区域 · "
-              f"移除端点 {impact['removed_endpoints']}，新增端点 {impact['added_endpoints']}")
+              f"区域内改接 {impact['moved_endpoints']}，移除端点 {impact['removed_endpoints']}，"
+              f"新增端点 {impact['added_endpoints']}")
     if "bom" in r:
         bom = r["bom"]
         print(f"BOM 影响 · {len(bom['changes'])} 件替换，{len(bom['added'])} 件新增，"
@@ -411,16 +412,26 @@ def _impact_details(report):
               "reroute": "网络改接", "split": "网络拆分", "merge": "网络合并",
               "repartition": "网络重分配", "modified": "网络成员变化"}
     for row in impact["rows"]:
-        before = "、".join(row["before_nets"]) or "（无）"
-        after = "、".join(row["after_nets"]) or "（无）"
+        before = "、".join(map(_display, row["before_nets"])) or "（无）"
+        after = "、".join(map(_display, row["after_nets"])) or "（无）"
         flags = "，".join(row["flags"])
         suffix = f"，{flags}" if flags else ""
         print(f"  [网络影响] {labels.get(row['kind'], row['kind'])}  {before} → {after}  "
-              f"保留 {row['retained']}，移除端点 {row['removed']}，新增端点 {row['added']}{suffix}")
+              f"两侧都有 {row['retained']}，其中改接 {row['moved']}，移除 {row['removed']}，"
+              f"新增 {row['added']}{suffix}")
+        for move in row["moves"]:
+            a = _display(endpoint_label(move["before_ref"], move["pin"]))
+            b = _display(endpoint_label(move["after_ref"], move["pin"]))
+            print(f"    {a} {_display(move['before'])} → {b} {_display(move['after'])}")
+        for key, label in (("lost", "减少"), ("gained", "新增")):
+            examples = "、".join(f"{_display(p['net'])} {_display(p['a'])} ↔ {_display(p['b'])}"
+                                for p in row[key + "_examples"])
+            if row[key]:
+                print(f"    同网引脚对{label} {row[key]}，例如 {examples}")
         if row["before_preview"]:
-            print("    旧端点 " + "、".join(row["before_preview"]))
+            print("    旧端点 " + "、".join(map(_display, row["before_preview"])))
         if row["after_preview"]:
-            print("    新端点 " + "、".join(row["after_preview"]))
+            print("    新端点 " + "、".join(map(_display, row["after_preview"])))
 
 
 def main(argv=None):
