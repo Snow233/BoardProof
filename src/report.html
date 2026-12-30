@@ -78,6 +78,15 @@ h2{font-size:15px;font-weight:680}.tools input{width:100%;margin:13px 0 10px;pad
 .peerlist input{margin-top:8px;width:100%}.pager{padding:7px 0 0;font-size:12px}
 .pager button:disabled{cursor:default;opacity:.5}.pages .pager{padding:5px 16px 10px}.pages button{color:var(--ink)}
 .cols.singleCol{grid-template-columns:1fr}
+#brief{padding:10px 14px;margin-bottom:12px;font-size:13px;overflow-wrap:anywhere}
+#brief summary{cursor:pointer;font-weight:600;color:var(--green)}#brief summary .tiny{font-weight:400;margin-left:12px}
+#brief p{margin:8px 0}#brief button,.briefAction button{font-size:12px;padding:5px 10px}
+#briefText{width:100%;border:1px solid var(--line);background:#f8faf9;border-radius:7px;resize:vertical;font:12px/1.55 var(--mono);color:var(--ink);padding:10px}
+.briefRow{display:flex;gap:9px;align-items:center;margin-bottom:7px;flex-wrap:wrap}
+.briefRow input{min-width:110px;flex:1;padding:5px 9px;border:1px solid var(--line);border-radius:6px}
+.briefAction{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.briefAction button:first-child,#saveBrief{background:#0c6b5b;color:white;border-color:#0c6b5b}
+.briefAction button:disabled{background:#e1f4ee;color:var(--green);border-color:transparent;cursor:default}
 #detail .flex{min-width:0}#detail b,.row b,#caption,#coord{min-width:0;overflow-wrap:anywhere}
 .lint #caption,.lint #coord{overflow-wrap:anywhere}.lint .row .flex b{min-width:0}
 #inventory{padding:10px 16px}#inventory summary{cursor:pointer;color:var(--muted);font-size:13px}#inventory p{font:13px/1.7 var(--mono);overflow-wrap:anywhere;padding:9px 0}
@@ -98,6 +107,16 @@ footer{padding:13px 0 20px}footer summary{cursor:pointer}footer p{max-width:890p
 <details id="watch" class="panel" hidden></details>
 <details id="impact" class="panel" hidden></details>
 <details id="bom" class="panel" hidden></details>
+<details id="brief" class="panel">
+<summary><span id="briefLabel">复核单 · 0 项</span><span class="tiny">选取证据，交给同事或 AI 复核</span></summary>
+<p>在审查详情或全板查找结果中点击「加入复核单」。各案例分别保存选择，刷新页面后清空。仅在本机生成，分享前请检查网名、位号和备注。</p>
+<div id="briefItems"></div>
+<div id="briefOutput" hidden>
+<textarea id="briefText" readonly rows="8" aria-label="复核单全文"></textarea>
+<div class="flex wrap spread"><span class="tiny">包含所选证据和整体计数。复核单不修改检查结果，也不代表批准改动。</span>
+<div class="flex"><button id="selectBrief">选中全文</button><button id="saveBrief">保存 Markdown</button></div></div>
+</div>
+</details>
 <div class="workspace">
 <aside class="panel">
 <div class="tools"><div class="flex spread"><h2><span class="comparison">变更清单</span><span class="single">引脚复核</span></h2><span id="count" class="tiny"></span></div>

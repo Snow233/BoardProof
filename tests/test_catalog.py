@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import unittest
 
+import boardproof
 from src.loader import load
 from src.review import _align
 
@@ -16,10 +17,12 @@ NODE = shutil.which("node")
 @unittest.skipUnless(NODE, "可选的离线检索单测需要本机 Node.js")
 class CatalogTests(unittest.TestCase):
     def check_js(self, case, checks):
-        program = (ROOT / "src" / "catalog.js").read_text(encoding="utf-8")
+        program = "\n".join((ROOT / "src" / js).read_text(encoding="utf-8")
+                            for js in ("catalog.js", "brief.js"))
         # Pass board data in a quoted JSON string. Test scripts below are fixed.
         program += '\nconst assert = require("node:assert/strict");\n'
-        program += 'const c = makeCatalog(JSON.parse(' + json.dumps(json.dumps(case)) + '));\n'
+        program += 'const fixture = JSON.parse(' + json.dumps(json.dumps(case)) + ');\n'
+        program += 'const c = makeCatalog(fixture);\n'
         proc = subprocess.run([NODE, "-"], input=program + checks, capture_output=True,
                               encoding="utf-8", timeout=15)
         self.assertEqual(proc.returncode, 0, proc.stderr[-1400:])
@@ -76,4 +79,60 @@ class CatalogTests(unittest.TestCase):
             assert.equal(findRecords(c.board,"R2200.1")[0].ref,"R2200");
             assert.equal(c.board.nets.get("GND").length,2201);
             assert.equal(probeFor(c,"board",{ref:"R2200",pin:"1"}).board,"GND");
+        """)
+
+    def case(self, *args):
+        paths = [str(ROOT / "examples" / f[1:]) if f.startswith("@") else f for f in args]
+        return boardproof._cases(boardproof._arguments(paths)[1])[0]
+
+    def test_packet_excludes_unselected_issues_board_data_and_hidden_design_fields(self):
+        case = self.case("@base", "@swap", "--intent", "@swap-plan.csv")
+        case["before"]["parts"][0]["device"] = "PRIVATE_DATA"
+        case["title"] = "DO_NOT_INCLUDE"
+        self.check_js(case, r"""
+            const result = fixture.result;
+            const device = result.issues.find(i=>i.kind==="device");
+            const fact = briefRecord(device,c);
+            const text = briefText(result,[{fact,note:"问```\n<img>\u202e"}]);
+            for (const secret of ["DO_NOT_INCLUDE","PRIVATE_DATA","SDA","SCL","R11","<img>","\u202e"]) {
+              assert(!text.includes(secret),secret);
+            }
+            assert.equal(text.split("```").length,3);
+            const payload = JSON.parse(text.split("```json\n")[1].split("\n```")[0]);
+            assert.equal(payload.evidence.length,1);
+            const row = payload.evidence[0];
+            assert.equal(row.id,"E01");
+            assert.equal(row.approval,"unexpected");
+            assert.equal(row.question,"问```\n<img>\u202e");
+            assert.deepEqual(row.after_source.lines,[39]);
+            assert.equal(payload.summary.intent.ok,false);
+            assert.equal(payload.summary.intent.matched,2);
+        """)
+
+    def test_packet_distinguishes_expected_from_observed_and_retains_csv_position(self):
+        self.check_js(self.case("@base", "@base", "--intent", "@swap-plan.csv"), """
+            const planned = fixture.result.intent.missing[0];
+            const fact = briefRecord({...planned,planned,approval:"missing"},c);
+            assert.equal(fact.expected.after,"SCL");
+            assert.equal(fact.observed.after.value,"SDA");
+            assert.deepEqual(fact.after_source.lines,[33]);
+            assert.deepEqual(fact.plan_source.lines,[2]);
+        """)
+
+    def test_packet_preserves_nc_and_sync_context_and_avoids_whole_net_exports(self):
+        self.check_js(self.case("@spare-wired.json", "--lint", "--nc", "@spare-nc.csv"), """
+            const lint = fixture.result.lint;
+            const fact = briefRecord({...lint.findings[0],record:lint.nc.stale[0],board:"+3V3"},c);
+            assert.equal(fact.net,"+3V3");
+            assert.equal(fact.reason,lint.nc.stale[0].reason);
+            assert.equal(briefSummary(fixture.result).stale_nc,1);
+        """)
+        self.check_js(self.case("--sync", "@schematic.net", "@broken"), """
+            const fact = briefRecord(probeFor(c,"after",{ref:"J1",pin:"5"}),c);
+            assert.equal(fact.before.net,"ALERT");
+            assert.equal(fact.after.net,"+3V3");
+            assert.equal(fact.after.others,9);
+            assert.deepEqual(fact.after.source.lines,[16]);
+            assert(!JSON.stringify(fact).includes("C1"));
+            assert.equal(briefSummary(fixture.result).sync.different,2);
         """)

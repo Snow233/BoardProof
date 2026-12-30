@@ -103,6 +103,9 @@ const selectCase = index => {
   current = cases[index];
   catalog = makeCatalog(current);
   report = current.result;
+  byId("brief").open = false;
+  byId("briefItems").replaceChildren();
+  refreshBrief();
   lint = report.lint;
   entries = lint ? lintEntries() : reviewEntries();
   document.body.classList.toggle("lint", Boolean(lint));
@@ -444,6 +447,10 @@ function drawLintDetail(detail, i) {
   detail.append(trace);
 }
 function drawDetail() {
+  drawEvidence();
+  briefAction(byId("detail"),probe || selected);
+}
+function drawEvidence() {
   const detail = byId("detail"), i = selected;
   detail.replaceChildren();
   if (probe) return drawProbe(detail);
@@ -516,6 +523,7 @@ cases.forEach((c,n) => chooser.add(new Option("0" + (n+1) + "  " + c.title, n)))
 chooser.onchange = () => selectCase(Number(chooser.value));
 byId("query").oninput = () => reset(filter,true);
 bindExplorer();
+bindBrief();
 for (const s of ["before","after"]) byId(s).onclick = () => {
   side = s;
   drawBoard();

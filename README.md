@@ -25,6 +25,8 @@ python3 -B boardproof.py --demo --html build/demo.html --json build/demo.json
 
 还可以在[全板查找](docs/explorer.md)里搜 `J1.3`。这个接口脚自身没改，点开后能看到同网的传感器脚从 U2.1 换成了 U2.2。所有引脚均可往下追踪，大网支持分页筛选。
 
+需要请同事或 AI 看其中几项时，在详情里点「加入复核单」。可逐条附问题、预览并保存一份[只含选中证据和整体计数的 Markdown](docs/brief.md)。页面不会主动发送数据。
+
 接口追踪的交互报告可以这样复现。
 
 ```sh
