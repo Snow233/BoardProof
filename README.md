@@ -85,7 +85,7 @@ python3 -B boardproof.py old/project.eprj3 new/project.eprj3 --before-pcb Main -
 | 示例工程可复现 | `python3 -B examples/generate.py --check` | 五份文件夹工程与生成器一致 |
 | 离线演示可复现 | `python3 -B tools/showcase.py --check` | 十例报告与仓库文件逐字节相同 |
 | 万件板基准 | `python3 -B tools/benchmark.py` | 2 万脚中 100 脚改接，同网引脚对减少 990000、新增 800，反向对称 |
-| 官方工程独立对照 | [桌面命令与实测记录](docs/editor.md) | 文件读取器 50 例通过，编辑器同版差异 0、交叉差异 2 |
+| 官方工程独立对照 | [桌面命令与实测记录](docs/editor.md) | 50 个基础案例与 15 个选料案例通过，编辑器同版差异 0、交叉差异 2 |
 | 模型解释与事实核对 | [Codex Skill 的两次独立试验及三次补充复核](docs/agent.md) | 从问题追溯到位号、脚号、端点、UID 和源文件 |
 
 ## 从报告到工程复核

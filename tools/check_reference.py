@@ -56,7 +56,54 @@ def pin_map(board):
     return {(p["ref"], pin): net for p in board["parts"] for pin, net in p["pins"].items()}
 
 
-def exercise(root, work, compare):
+def check_materials(target, lines, before, compare):
+    """Known layout of the pinned example, independent of the loader's traces."""
+    from src.bom import summarize
+
+    library_groups = [(197, "R", 398, 6), (199, "L", 380, 3), (201, "C", 362, 3)]
+    cases = [("Manufacturer", "manufacturer"), ("Manufacturer Part", "manufacturer_part"),
+             ("Supplier", "supplier"), ("Supplier Part", "supplier_part"),
+             ("Add into BOM", "add_into_bom")]
+
+    def body(n):
+        return json.loads(lines[n - 1].partition("||")[2].removesuffix("|"))
+
+    for line, prefix, first, count in library_groups:
+        doc = body(line - 1)
+        require(doc["docType"] == "DEVICE", f"第 {line - 1} 行不是指定版本的器件库")
+        expected = {}
+        for index in range(count):
+            n = first + 6*index
+            ref = f"{prefix}{index+1}"
+            designator, link = body(n - 1), body(n)
+            require(designator["key"] == "Designator" and designator["value"] == ref
+                    and link["parentId"] == designator["parentId"] and link["key"] == "Device"
+                    and link["value"] == doc["uuid"], f"第 {n} 行未找到预期的 {ref} 库引用")
+            expected[ref] = [line, n]
+        for native, field in cases:
+            data = body(line)
+            old = data["attributes"][native]
+            new = "no" if native == "Add into BOM" else "BoardProof-test"
+            require(old and old != new, f"第 {line} 行 {native} 不符合预期")
+            data["attributes"][native] = new
+            changed = lines.copy()
+            changed[line-1] = lines[line-1].partition("||")[0] + "||" + json.dumps(data, ensure_ascii=False) + "|"
+            target.write_bytes("\n".join(changed).encode("utf-8"))
+            after = load(target)
+            result = compare(before, after)
+            rows = result["issues"]
+            require(pin_map(after) == PINS and len(rows) == count and {r["ref"] for r in rows} == set(expected),
+                    f"第 {line} 行 {native} 的影响范围错误")
+            for row in rows:
+                require((row["kind"], row["before"], row["after"]) == (field, old, new)
+                        and row["before_source"]["lines"] == row["after_source"]["lines"] == expected[row["ref"]],
+                        f"第 {line} 行 {native} 的证据错误")
+            bom = summarize(before, after)
+            require(len(bom["changes"]) == count and sorted(d["delta"] for d in bom["group_deltas"]) == [-count,count],
+                    f"第 {line} 行 {native} 的物料组数量错误")
+
+
+def exercise(root, work, compare, *, materials=False):
     before = load(root)
     require(pin_map(before) == PINS, "官方样例的引脚加载结果错误")
     index, = root.glob("*.eprj3")
@@ -70,6 +117,8 @@ def exercise(root, work, compare):
     data = target.read_bytes()
     lines = data.decode("utf-8").split("\n")  # Keep empty records ending in |||.
     pads = read_pads(lines)
+    if materials:
+        check_materials(target, lines, before, compare)
 
     # Rename both complete nets, including IDs of NET and RULE_SELECTOR records.
     aliases = {"GND": "BOARD_GROUND", "VCC": "BOARD_SUPPLY"}
@@ -101,7 +150,7 @@ def exercise(root, work, compare):
                     f"预期 {kind} {ref}.{pin} {net!r} → {replacement!r}，实际 {actual}")
 
 
-def check(project, compare):
+def check(project, compare, *, materials=False):
     root = project.resolve(strict=True)
     if root.is_file() and root.suffix == ".eprj3":
         root = root.parent
@@ -110,7 +159,7 @@ def check(project, compare):
     baseline = fingerprint(root)
     try:
         with tempfile.TemporaryDirectory(prefix="boardproof-") as tmp:
-            exercise(root, Path(tmp), compare)
+            exercise(root, Path(tmp), compare, materials=materials)
     finally:
         require(fingerprint(root) == baseline, "源工程文件清单或内容已改变")
 
@@ -120,9 +169,13 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path, help="path to example/eprj3-example")
+    parser.add_argument("--with-materials", action="store_true", help="另查 3 个器件库各 5 种选料字段变化")
+    args = parser.parse_args()
     try:
-        check(parser.parse_args().project, compare)
+        check(args.project, compare, materials=args.with_materials)
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f"FAIL  {error}\n")
     print("PASS  12 parts / 24 pins / 24 detach / 24 reroute / 1 rename / 1 control")
-    print("PASS  50 cases, original project SHA-256 digests unchanged")
+    if args.with_materials:
+        print("PASS  3 libraries × 5 attributes / 60 affected component records / 24 pins unchanged")
+    print(f"PASS  {65 if args.with_materials else 50} cases, original project SHA-256 digests unchanged")

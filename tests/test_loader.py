@@ -208,6 +208,9 @@ class LocalOfficialFixture(unittest.TestCase):
         self.assertEqual(len(board["parts"]), 12)
         self.assertEqual(sum(len(p["pins"]) for p in board["parts"]), 24)
         self.assertTrue(all(p["device"] and p["footprint"] and p["value"] for p in board["parts"]))
+        from src.review import compare
+        from tools.check_reference import check
+        check(fixture, compare, materials=True)
 
 
 if __name__ == "__main__":
