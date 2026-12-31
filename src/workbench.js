@@ -2,27 +2,24 @@
 const el = id=>document.getElementById(id);
 const modes = {
   compare:{
-    heading:"打样前，核对 PCB 改了什么",
-    intro:"对照两版设计和变更单，找出漏改的引脚、计划外换型和指定接口的移位。",
-    sample:"试用换型示例", prompt:"选择改版前后的文件", left:"改版前", right:"改版后",
-    hint:"按器件 ID 对齐，区分重编号、改接、换脚和物料变化。",
-    note:"有变更单时，在核对选项中选择独立的 CSV 或 JSON 清单。严格检查会标出所有待核项，即使它们都已列入清单。",
-    plan:"改版审批表（选填）", strict:"有待核变化时返回 1"
+    heading:"比较两版 PCB",
+    intro:"核对两版的引脚、网络和物料。附上变更单，还能查出哪些没改、哪些多改了。",
+    sample:"传感器换型", left:"改版前", right:"改版后",
+    note:"工程文件夹请先打包成 ZIP，保留 .eprj3 文件和 pcb 目录。单份 PCB 可以直接拖入。",
+    plan:"变更单", strict:"有待核项时返回 1"
   },
   sync:{
-    heading:"原理图改完，PCB 跟上了吗？",
-    intro:"先查缺件、空网和接线差异，再按组核对引脚完全相同的网络名称。",
-    sample:"试用图板差异示例", prompt:"原理图网表与 PCB 一一核对", left:"原理图网表", right:"PCB",
-    hint:"按位号和引脚编号核对网名。缺件、缺脚和空网分别展示。",
-    note:"左侧选择原理图导出的 JLCEDA 网表，右侧选择对应的 PCB。此检查不写回工程，也不核验物料或布线。发现差异时返回 1。"
+    heading:"核对原理图和 PCB",
+    intro:"按位号和脚号逐一核对网名。缺件、缺脚和空网分开列出。",
+    sample:"空网与错接", left:"原理图网表", right:"PCB",
+    note:"从原理图导出 JLCEDA 网表，再选对应的 PCB。这里只核对引脚和网络，不检查物料或实际走线。"
   },
   lint:{
-    heading:"这些引脚应该留空吗？",
-    intro:"对照一块板和预留脚清单，找出误接电源的备用脚和已经失效的留空记录。",
-    sample:"试用预留脚示例", prompt:"检查单板上的空网和预留脚", left:"待检查的板",
-    hint:"检查空网、单端网络、局部网络以及多个引脚共用的 NC 网络。",
-    note:"独立的预留脚清单应写明位号、脚号、器件 UID 和留空理由。换件、缺脚或接入电源时，原确认记录可能失效。",
-    plan:"预留脚清单（选填）",strict:"发现错误或警告时返回 1"
+    heading:"检查单板引脚",
+    intro:"查空网、单端网络和共用的 NC 网络。附上预留脚清单，可确认哪些引脚应该留空。",
+    sample:"预留脚接电", left:"待检查的板",
+    note:"预留脚清单要写明位号、脚号、器件 UID 和留空原因。换了器件、缺了脚或接上电源后，原记录需要重新核对。",
+    plan:"预留脚清单",strict:"有错误或警告时返回 1"
   }
 };
 const sampleData = JSON.parse(el("samples").textContent);
@@ -67,7 +64,7 @@ function error(message) {
 function summary() {
   const values = Object.values(files), size = values.reduce((n,f)=>n+f.size,0);
   el("summary").textContent = values.length ? "已选 "+values.length+" 份文件 · "+formatSize(size)
-    : "可点击或拖放选择文件 · 合计不超过 128 MiB";
+    : "文件合计不超过 128 MiB";
 }
 function element(tag,cls,text) {
   const node = document.createElement(tag);
@@ -79,24 +76,18 @@ function slot(role, title, accept, previousBoard="") {
   const fixed = role === "plan";
   const section = element("div","slot"), tag = element("div","tag"), drop = element("label","drop");
   const remove = element("button","remove","移除");
-  if (!fixed) tag.append(element("i","",role === "left" ? "01" : "02"));
-  tag.append(element("span","",title),remove);
+  tag.append(element("span","",title));
+  if (fixed) tag.append(element("small","","选填"));
+  tag.append(remove);
   const input = element("input");
   input.type = "file";
   input.accept = accept;
   input.setAttribute("aria-label","选择"+title);
-  const name = element("b"), detail = element("small");
-  if (!fixed) {
-    // Static icon. File data is only ever assigned to textContent.
-    const icon = document.createElementNS("http://www.w3.org/2000/svg","svg");
-    icon.setAttribute("viewBox","0 0 32 32");
-    icon.setAttribute("aria-hidden","true");
-    const path = document.createElementNS(icon.namespaceURI,"path");
-    path.setAttribute("d","M8 3h11l6 6v20H7V3zM19 3v7h6M11 18l5-5 5 5M16 13v11");
-    icon.append(path);
-    drop.append(icon);
-  }
-  drop.append(name,detail,input);
+  const name = element("strong"), detail = element("small");
+  const artwork = fixed ? "attachment" : role==="left" && mode==="sync" ? "netArt"
+    : role==="left" && mode==="compare" ? "boardBefore" : "boardAfter";
+  if (!fixed) drop.append(el("fileIcon").content.cloneNode(true));
+  drop.append(el(artwork).content.cloneNode(true),name,detail,input);
   section.append(tag,drop);
   const board = element("label","field","工程中的 PCB");
   const choice = element("select"), description = element("small");
@@ -149,7 +140,9 @@ function slot(role, title, accept, previousBoard="") {
     else if (file?.size > limit) error(title+"文件超过 128 MiB，请用命令行处理。");
     else if (file) files[role] = file;
     const selected = files[role];
-    name.textContent = selected?.name || (fixed ? "选择清单" : "点击或拖入文件");
+    if (!fixed) drop.querySelector(".filePic text").textContent = selected ? ext.slice(1).toUpperCase() : "";
+    name.textContent = selected?.name || (fixed ? "选择清单" : "");
+    if (!selected && !fixed) name.append(element("span","choose","选择文件"),element("span",""," 或拖到这里"));
     detail.textContent = selected ? formatSize(selected.size)+" · 点击替换" : accept.split(",").join("   ");
     drop.classList.toggle("ready",!!selected);
     remove.hidden = !selected;
@@ -197,10 +190,15 @@ function setup(value, sample=false, previous={}) {
   }
   const m = modes[value];
   for (const tab of document.querySelectorAll("[data-mode]")) tab.setAttribute("aria-pressed",String(tab.dataset.mode===mode));
-  for (const id of ["heading","intro","prompt","hint","note","sample"]) el(id).textContent = m[id];
+  for (const id of ["heading","intro","note","sample"]) el(id).textContent = m[id];
   el("cards").replaceChildren(slot("left",m.left,mode==="sync"?".net,.json":extensions,previous.left));
   if (m.right) el("cards").append(slot("right",m.right,extensions,previous.right));
   el("plan").hidden = !m.plan;
+  if (mode==="compare") el("cards").after(el("plan"),el("note"));
+  else {
+    el("checks").before(el("plan"));
+    el("checks").after(el("note"));
+  }
   el("plan").replaceChildren();
   if (m.plan) el("plan").append(slot("plan",m.plan,mode==="lint"?".csv":".csv,.json"));
   el("watchLabel").hidden = el("impactLabel").hidden = mode==="lint";
@@ -296,6 +294,7 @@ function show(data) {
     urls.push(url);
   }
   el("setup").hidden = el("help").hidden = true;
+  document.body.classList.add("reviewing");
   el("out").hidden = false;
   const info = el("previewInfo");
   info.textContent = "正在准备交互预览…";
@@ -342,7 +341,7 @@ async function run() {
   };
   const payload = new Blob([JSON.stringify(metadata)+"\n",...parts.map(([,file])=>file)]);
   busy = true;
-  el("run").textContent = "正在核对…";
+  el("runText").textContent = "正在核对…";
   el("setup").inert = true;
   try {
     const {ok,data} = await request("/review",payload);
@@ -352,7 +351,7 @@ async function run() {
     error("未能显示本次报告，请重新核对或改用命令行。");
   } finally {
     el("setup").inert = false;
-    el("run").textContent = "生成审查报告 →";
+    el("runText").textContent = "生成审查报告";
     busy = false;
   }
 }
@@ -364,6 +363,7 @@ el("order").onclick = ()=>setup("compare","order");
 el("rename").onclick = ()=>setup("sync","rename");
 function adjustInputs() {
   clearResult();
+  document.body.classList.remove("reviewing");
   el("setup").hidden = el("help").hidden = false;
   window.scrollTo(0,0);
   el("run").focus({preventScroll:true});

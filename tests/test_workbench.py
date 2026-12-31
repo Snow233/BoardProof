@@ -36,6 +36,17 @@ def payload(mode, files, **overrides):
 
 
 class Workbench(unittest.TestCase):
+    def test_artwork_is_embedded_only_in_the_input_page(self):
+        page = workbench.page("sample-key").decode()
+        images = re.findall(r'src="data:image/png;base64,([^"]+)"', page)
+        self.assertEqual(len(images), 2)
+        self.assertNotIn("@@", page)
+        for data, side in zip(images, ["before", "after"], strict=True):
+            self.assertEqual(base64.b64decode(data, validate=True), (ROOT / f"src/{side}.png").read_bytes())
+        exported = self.review("compare")["html"]
+        self.assertNotIn("data:image/png", exported)
+        self.assertNotIn('id="boardBefore"', exported)
+
     @staticmethod
     def review(mode, files=None, **options):
         if files is None:

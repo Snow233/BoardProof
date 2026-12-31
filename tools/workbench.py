@@ -42,6 +42,9 @@ def page(secret):
             title = name.replace("/pcb/Main", "") if "/" in name else name
             samples[mode][role] = [title, base64.b64encode(data).decode("ascii")]
     raw = (ROOT / "src/workbench.html").read_text(encoding="utf-8")
+    for side in ("before", "after"):
+        illustration = (ROOT / "src" / (side + ".png")).read_bytes()
+        raw = raw.replace(f"@@{side.upper()}@@", base64.b64encode(illustration).decode("ascii"))
     js = (ROOT / "src/workbench.js").read_text(encoding="utf-8")
     return raw.replace("@@SCRIPT@@", js).replace("@@KEY@@", secret).replace(
         "@@SAMPLES@@", json.dumps(samples, separators=(",", ":"))).encode("utf-8")
@@ -250,7 +253,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; "
+        self.send_header("Content-Security-Policy", "default-src 'none'; img-src data:; script-src 'unsafe-inline'; "
                          "style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self'; "
                          "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
         self.end_headers()

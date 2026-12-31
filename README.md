@@ -37,7 +37,7 @@ python3 -B tests/test_acceptance.py
 python3 -B tools/workbench.py
 ```
 
-验收脚本打印 16 行 `PASS` 后退出 0。工作台会打印本机地址。复制到浏览器，点「试用换型示例」再点「生成审查报告」。预期显示「退出 1 · 清单不符」。可保存 HTML、JSON、Markdown 和 SARIF。用完在终端按 Ctrl+C 关闭。详见[工作台操作与异常恢复](docs/workbench.md)。
+验收脚本打印 16 行 `PASS` 后退出 0。工作台会打印本机地址。复制到浏览器，点「传感器换型」再点「生成审查报告」。预期显示「退出 1 · 清单不符」。可保存 HTML、JSON、Markdown 和 SARIF。用完在终端按 Ctrl+C 关闭。详见[工作台操作与异常恢复](docs/workbench.md)。
 
 ### 用自己的文件
 

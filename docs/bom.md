@@ -16,7 +16,7 @@
 
 ## 显示型号相同也能发现选料变化
 
-双击根目录 `index.html`，选[第 11 例](BoardProof.html#case-11)。也可在工作台的「两版比较」里点「试用料号示例」再生成报告。命令行复现如下。
+双击根目录 `index.html`，选[第 11 例](BoardProof.html#case-11)。也可在工作台的「两版比较」里点「料号变更」再生成报告。命令行复现如下。
 
 ```sh
 python3 -B boardproof.py examples/order-a.epcb2 examples/order-b.epcb2 \
