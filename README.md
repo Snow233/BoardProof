@@ -10,7 +10,7 @@ BoardProof 读取嘉立创 EDA 专业版文件夹工程、PCB 或网表，在本
 
 ## 先试一个案例
 
-下载仓库 ZIP 并解压，双击 [docs/BoardProof.html](docs/BoardProof.html)。也可[单独下载八例交互报告](https://raw.githubusercontent.com/Snow233/BoardProof/main/docs/BoardProof.html)，保存成 HTML 再打开。无需安装 Python、EDA 或模型。
+下载仓库 ZIP 并解压，双击根目录的 [index.html](index.html) 看视频或挑选问题。也可直接打开 [docs/BoardProof.html](docs/BoardProof.html)，或[单独下载八例交互报告](https://raw.githubusercontent.com/Snow233/BoardProof/main/docs/BoardProof.html)，保存成 HTML 再打开。无需安装 Python、EDA 或模型。
 
 1. 在「只批准了换脚」中查看 U2 的新旧型号，点 U2.1，核对清单第 2 行与 PCB 第 33 行。
 2. 切换改版前后，查看同网器件。点「加入复核单」，可为所选证据附上要查的问题。

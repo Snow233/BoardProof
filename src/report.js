@@ -558,7 +558,16 @@ for (const s of ["before","after"]) byId(s).onclick = () => {
   drawBoard();
   if (probe) drawDetail();
 };
-selectCase(0);
+function openLinkedCase() {
+  const match = /^#case-([1-9]\d*)$/.exec(location.hash);
+  const index = match && Number(match[1])<=cases.length ? Number(match[1])-1 : 0;
+  chooser.value = String(index);
+  selectCase(index);
+}
+if (cases.length>1 && cases.every(c=>c.guide)) {
+  openLinkedCase();
+  window.addEventListener("hashchange",openLinkedCase);
+} else selectCase(0);
 // Signal readiness only after first render. A sandboxed iframe load could
 // otherwise signal a blank page. User-selected exports use a dedicated port.
 if (location.href === "about:srcdoc" && window.parent !== window) {

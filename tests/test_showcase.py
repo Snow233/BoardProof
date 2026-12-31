@@ -12,6 +12,22 @@ from tools.showcase import DESTINATION, ROOT, generate
 
 
 class Showcase(unittest.TestCase):
+    def test_offline_homepage_points_to_local_content_and_all_cases(self):
+        page = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertIn("#嘉立创EDA AI生态热身赛", page)
+        self.assertIn('src="docs/BoardProof.mp4"', page)
+        self.assertIn("python3 -B tests/test_acceptance.py", page)
+        self.assertIn("python3 -B tools/workbench.py", page)
+        scene_links = re.findall(r'class="scene" href="docs/BoardProof.html#case-(\d+)"', page)
+        self.assertEqual(scene_links, list("12345678"))
+        for link in re.findall(r'(?:href|src|poster)="([^"]+)"', page):
+            path, _, anchor = link.partition("#")
+            if path:
+                dest = (ROOT / path).resolve()
+                self.assertTrue(dest.is_relative_to(ROOT) and dest.is_file(), link)
+            else:
+                self.assertIn(f'id="{anchor}"', page)
+
     def test_published_demo_is_current_and_standalone(self):
         raw = DESTINATION.read_bytes()
         self.assertEqual(raw, generate(), "运行 python3 -B tools/showcase.py 更新演示")
