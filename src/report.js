@@ -104,6 +104,7 @@ const selectCase = index => {
   catalog = makeCatalog(current);
   report = current.result;
   byId("brief").open = false;
+  byId("replyBox").open = false;
   byId("briefItems").replaceChildren();
   refreshBrief();
   lint = report.lint;
@@ -560,9 +561,9 @@ for (const s of ["before","after"]) byId(s).onclick = () => {
   if (probe) drawDetail();
 };
 selectCase(0);
-// No design data is communicated. The local workbench waits for a complete
-// first render rather than an iframe load, which can also signal a blank page.
+// Signal readiness only after first render. A sandboxed iframe load could
+// otherwise signal a blank page. User-selected exports use a dedicated port.
 if (location.href === "about:srcdoc" && window.parent !== window) {
   document.querySelector("header").hidden = true;
-  window.parent.postMessage("boardproof-preview-ready","*");
+  connectWorkbench();
 }

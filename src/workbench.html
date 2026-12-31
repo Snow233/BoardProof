@@ -53,6 +53,8 @@ footer{padding:18px 0 32px}footer details{margin-top:10px}summary{cursor:pointer
 #expand{color:#fff;background:var(--green)}#status{padding:5px 10px;border-radius:6px;font-weight:600;background:var(--mint);color:var(--green)}
 #status.warn{color:#9b401c;background:#ffe8d7}#frame{display:block;width:100%;height:calc(100vh - 144px);min-height:530px;border:1px solid var(--line);border-radius:12px;background:white}
 #previewInfo{padding:12px 16px;background:#fff2dd;border-radius:10px;margin:8px 0}
+#leaveNotice{background:#fff2dd;padding:9px 14px;margin-bottom:9px;justify-content:space-between}
+#leaveNotice button{font-size:13px}#stay{color:white;background:var(--green)}#leave{color:#883711}
 #out.expanded{position:fixed;inset:0;margin:0;width:100%;padding:0;background:var(--paper);display:flex;flex-direction:column;z-index:2}
 #out.expanded .resultbar{background:#fff;padding:7px 12px;border-bottom:1px solid var(--line);margin:0}
 #out.expanded #frame{min-height:0;flex:1;border:none;border-radius:0}
@@ -106,7 +108,11 @@ footer{padding:18px 0 32px}footer details{margin-top:10px}summary{cursor:pointer
 <a id="markdown" download="BoardProof.md">Markdown</a><a id="sarif" download="BoardProof.sarif">SARIF</a></div>
 </div>
 <p id="previewInfo" role="status" hidden></p>
-<iframe id="frame" sandbox="allow-scripts allow-downloads" title="本次审查报告"></iframe>
+<div id="leaveNotice" class="row" role="alert" hidden>
+<span>调整输入会清空复核单和回复。需要保留时，请先在复核单中下载。</span>
+<div class="row"><button id="stay">继续复核</button><button id="leave">清空并调整输入</button></div>
+</div>
+<iframe id="frame" sandbox="allow-scripts" title="本次审查报告"></iframe>
 </section>
 <footer id="help">
 <p>文件仅在本机浏览器和本机 Python 进程之间传输。临时副本在处理结束后清理。报告中可能含设计信息，分享前请先检查。</p>

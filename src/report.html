@@ -85,7 +85,12 @@ h2{font-size:15px;font-weight:680}.tools input{width:100%;margin:13px 0 10px;pad
 #brief{padding:10px 14px;margin-bottom:12px;font-size:13px;overflow-wrap:anywhere}
 #brief summary{cursor:pointer;font-weight:600;color:var(--green)}#brief summary .tiny{font-weight:400;margin-left:12px}
 #brief p{margin:8px 0}#brief button,.briefAction button{font-size:12px;padding:5px 10px}
-#briefText{width:100%;border:1px solid var(--line);background:#f8faf9;border-radius:7px;resize:vertical;font:12px/1.55 var(--mono);color:var(--ink);padding:10px}
+#brief textarea{display:block;width:100%;border:1px solid var(--line);background:#f8faf9;border-radius:7px;resize:vertical;font:12px/1.55 var(--mono);color:var(--ink);padding:10px;margin:8px 0}
+#reviewTools #replyBox{border:0;border-top:1px solid var(--line);border-radius:0;margin-top:12px;padding:10px 0 0}
+#replyBox summary{font-size:14px}#replyResult{margin-top:10px;padding:10px 14px;border-radius:7px;background:#f0f7f6}
+#replyResult.warn{color:#8a421e;background:#fff1e2}#replyResult p:last-child{margin-bottom:0}
+#checkReply{background:var(--green);color:white}#brief button:disabled{opacity:.55;cursor:default}
+#replyResult b{display:block}#replyResult p{white-space:pre-wrap}#brief .flex{flex-wrap:wrap}
 .briefRow{display:flex;gap:9px;align-items:center;margin-bottom:7px;flex-wrap:wrap}
 .briefRow input{min-width:110px;flex:1;padding:5px 9px;border:1px solid var(--line);border-radius:6px}
 .briefAction{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
@@ -141,6 +146,16 @@ footer{padding:13px 0 20px}footer summary{cursor:pointer}footer p{max-width:890p
 <textarea id="briefText" readonly rows="8" aria-label="复核单全文"></textarea>
 <div class="flex wrap spread"><span class="tiny">包含所选证据和整体计数。复核单不修改检查结果，也不代表批准改动。</span>
 <div class="flex"><button id="selectBrief">选中全文</button><button id="saveBrief">保存 Markdown</button></div></div>
+<details id="replyBox">
+<summary>核对同事或 AI 的回复</summary>
+<p>粘贴对方按复核单模板填写的 JSON 数组。也可在下方填入模板后手写。仅检查编号、引用、待办类型和步骤格式，不判断建议是否正确，不会批准改版。</p>
+<p class="tiny">第三列可选「核对手册」「回查图纸」「核实实物」「补充审批」「检查工程」。第四列填单行步骤。</p>
+<label for="replyText">逐项回复</label>
+<textarea id="replyText" rows="5" spellcheck="false" autocomplete="off" placeholder="每条为四个字符串，保留编号和引用，填上待办类型和核查步骤。"></textarea>
+<div class="flex spread wrap"><div class="flex"><button id="replyTemplate">填入空白模板</button><button id="checkReply">核对回复</button></div>
+<button id="saveReply" hidden>保存核对记录</button></div>
+<div id="replyResult" role="status" hidden></div>
+</details>
 </div>
 </details>
 </section>

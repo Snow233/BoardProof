@@ -60,7 +60,8 @@ class Workbench(unittest.TestCase):
 
     def test_inline_sandbox_and_downloads_agree(self):
         page = workbench.page("sample-key").decode()
-        self.assertIn('sandbox="allow-scripts allow-downloads"', page)
+        self.assertIn('sandbox="allow-scripts"', page)
+        self.assertNotIn("allow-downloads", page)
         self.assertIn('srcdoc = data.html', page)
         self.assertNotIn("allow-same-origin", page)
         for mode in workbench.SAMPLES:

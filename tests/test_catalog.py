@@ -18,7 +18,7 @@ NODE = shutil.which("node")
 class CatalogTests(unittest.TestCase):
     def check_js(self, case, checks):
         program = "\n".join((ROOT / "src" / js).read_text(encoding="utf-8")
-                            for js in ("catalog.js", "brief.js"))
+                            for js in ("catalog.js", "feedback.js", "brief.js"))
         # Pass board data in a quoted JSON string. Test scripts below are fixed.
         program += '\nconst assert = require("node:assert/strict");\n'
         program += 'const fixture = JSON.parse(' + json.dumps(json.dumps(case)) + ');\n'
@@ -135,4 +135,70 @@ class CatalogTests(unittest.TestCase):
             assert.deepEqual(fact.after.source.lines,[16]);
             assert(!JSON.stringify(fact).includes("C1"));
             assert.equal(briefSummary(fixture.result).sync.different,2);
+        """)
+
+    def test_checked_feedback_requires_exact_id_quote_action_and_step(self):
+        self.check_js(self.case("@base", "@swap", "--intent", "@swap-plan.csv"), r"""
+            const result = fixture.result;
+            const entries = result.issues.slice(0,3).map(i=>({fact:briefRecord(i,c),note:"核实脚序"}));
+            const packet = reviewPacket(result,entries);
+            const correct = packet.reply_template.map(([id,quote])=>[id,quote,"核对手册","对照引脚表"]);
+            const check = rows=>checkReply(packet,JSON.stringify(rows));
+            assert(check(correct).ok);
+            assert(check([...correct].reverse()).ok);
+            assert(checkReply(packet,"```json\n"+JSON.stringify(correct)+"\n```").ok);
+            assert(!check(packet.reply_template).ok);
+            const [a,b,d] = correct;
+            assert(d[1].includes('"TS-06A" → "TS-06B"'));
+            assert(d[1].includes("Main.epcb2#39"));
+            for (const bad of [
+              [], [a,b], [a,b,b], [a,b,d,d], [a,b,["E99",...d.slice(1)]],
+              [a,b,[d[0],d[1].replace("06A","06X"),...d.slice(2)]],
+              [a,b,[d[0],a[1],...d.slice(2)]], [a,b,[d[0],d[1],"批准","放行"]],
+              [a,b,[...d,"extra"]], [a,b,[...d.slice(0,3),"\u202e检查"]],
+              [a,b,[...d.slice(0,3),"x".repeat(501)]], [a,b,null], [a,b,42], {}, null
+            ]) {
+              const response = check(bad);
+              assert(!response.ok && response.errors.length>0);
+              assert.deepEqual(response.items,[]);
+            }
+            assert(!checkReply(packet,"给出回复 "+JSON.stringify(correct)).ok);
+            assert(!checkReply(packet," ".repeat(1048577)).ok);
+            entries[0].note = "问题变了";
+            assert(!checkReply(reviewPacket(result,entries), JSON.stringify(correct)).ok);
+            const markdown = briefJSON({step:"</script> \u202e ```"});
+            assert(!markdown.includes("<") && !markdown.includes("`") && !markdown.includes("\u202e"));
+        """)
+
+    def test_reply_quote_binds_actual_plan_and_board_identity(self):
+        self.check_js(self.case("@base", "@base", "--intent", "@swap-plan.csv"), """
+            const result = fixture.result;
+            const planned = result.intent.missing[0];
+            const fact = briefRecord({...planned,planned,approval:"missing"},c);
+            const q = reviewPacket(result,[{fact}]).reply_template[0][1];
+            assert(q.includes('计划 "SDA" → "SCL"'));
+            assert(q.includes('实测 "SDA" → "SDA"'));
+            assert(q.includes("swap-plan.csv#2"));
+        """)
+        self.check_js(self.case("@spare-wired.json", "--lint", "--nc", "@spare-nc.csv"), """
+            const result = fixture.result;
+            const fact = briefRecord({...result.lint.findings[0],board:"+3V3"},c);
+            const packet = reviewPacket(result,[{fact}]);
+            assert.equal(packet.summary.board.length,12);
+            const [id,q] = packet.reply_template[0];
+            assert(q.includes("J1.4") && q.includes("+3V3"));
+            result.lint.board.sha256 = "a".repeat(64);
+            assert.notEqual(q,reviewPacket(result,[{fact}]).reply_template[0][1]);
+        """)
+
+    def test_feedback_exposes_only_selected_fact_and_short_marker(self):
+        self.check_js(self.case("@base", "@swap", "--watch", "J1"), """
+            const result = fixture.result;
+            const record = {...result.watch.rows[0],ref:"J1",kind:"watch",label:"接口追踪"};
+            const packet = reviewPacket(result,[{fact:briefRecord(record,c)}]);
+            const quote = packet.reply_template[0][1];
+            assert(quote.includes("J1.3") && quote.includes("U2.1") && quote.includes("U2.2"));
+            for (const token of ["TS-06A", "TS-06B", "J1.4", "SCL", "R11",result.before.sha256]) {
+              assert(!JSON.stringify(packet).includes(token),token);
+            }
         """)

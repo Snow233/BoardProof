@@ -205,15 +205,43 @@ function setup(value, sample=false, previous={}) {
   error("");
   summary();
 }
-let previewTimer;
+let previewTimer, exportPort, hasNotes = false;
+function connectExports(frame) {
+  if (exportPort) exportPort.close();
+  const channel = new MessageChannel();
+  exportPort = channel.port1;
+  exportPort.onmessage = event=>{
+    if (exportPort !== channel.port1 || el("out").hidden) return;
+    const file = event.data;
+    if (!file || typeof file.text !== "string" || !hasNotes) return;
+    const kinds = new Map([["review","BoardProof-Review.md"],["feedback","BoardProof-Feedback.md"]]);
+    if (!kinds.has(file.kind)) return;
+    const link = document.createElement("a");
+    link.download = kinds.get(file.kind);
+    link.href = URL.createObjectURL(new Blob([file.text],{type:"text/markdown;charset=utf-8"}));
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  };
+  // Only a port is transferred, to this specific opaque frame. The workbench
+  // owns both fixed filenames and URLs. Neither text nor URLs go to Python.
+  frame.contentWindow.postMessage("boardproof-export-port","*",[channel.port2]);
+}
 window.addEventListener("message", event=>{
   const frame = el("frame");
   // srcdoc runs in a sandbox with a distinct opaque origin. Listen only to
-  // this frame's ready signal, never trust content supplied by a message.
-  if (event.source !== frame.contentWindow || event.origin !== "null" ||
-      event.data !== "boardproof-preview-ready" || !frame.hasAttribute("srcdoc")) return;
+  // the known frame's fixed status signals. No content is accepted here.
+  if (event.source !== frame.contentWindow || event.origin !== "null" || !frame.hasAttribute("srcdoc")) return;
+  if (event.data === "boardproof-has-notes" || event.data === "boardproof-no-notes") {
+    hasNotes = event.data === "boardproof-has-notes";
+    if (!hasNotes) el("leaveNotice").hidden = true;
+    return;
+  }
+  if (event.data !== "boardproof-preview-ready") return;
   clearTimeout(previewTimer);
   el("previewInfo").hidden = true;
+  connectExports(frame);
 });
 function expandReport(expanded) {
   el("out").classList.toggle("expanded",expanded);
@@ -224,6 +252,10 @@ function expandReport(expanded) {
 el("expand").onclick = ()=>expandReport(!el("out").classList.contains("expanded"));
 function clearResult() {
   clearTimeout(previewTimer);
+  if (exportPort) exportPort.close();
+  exportPort = null;
+  hasNotes = false;
+  el("leaveNotice").hidden = true;
   expandReport(false);
   el("out").hidden = true;
   el("frame").removeAttribute("srcdoc");
@@ -294,10 +326,21 @@ async function run() {
 el("run").onclick = run;
 el("reset").onclick = ()=>setup(mode);
 el("sample").onclick = ()=>setup(mode,true);
-el("back").onclick = ()=>{
+function adjustInputs() {
   clearResult();
   el("setup").hidden = el("help").hidden = false;
   window.scrollTo(0,0);
+  el("run").focus({preventScroll:true});
+}
+el("back").onclick = ()=>{
+  if (!hasNotes) return adjustInputs();
+  el("leaveNotice").hidden = false;
+  el("stay").focus();
 };
+el("stay").onclick = ()=>{
+  el("leaveNotice").hidden = true;
+  el("back").focus({preventScroll:true});
+};
+el("leave").onclick = adjustInputs;
 for (const tab of document.querySelectorAll("[data-mode]")) tab.onclick = ()=>switchMode(tab.dataset.mode);
 setup(mode);

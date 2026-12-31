@@ -90,7 +90,7 @@ python3 -B boardproof.py old/project.eprj3 new/project.eprj3 --before-pcb Main -
 - **核对计划**。`--intent` 支持[绑定解析摘要的 JSON](docs/intent.md)和[五列 CSV 审批表](docs/csv.md)。计划外改动和未执行计划分别列出。第 13 项展示计划值与实际值的区别。
 - **追一条线**。在[全板查找](docs/explorer.md)里搜 `J1.3`，查看两侧的同网端点。用 [`--watch J1`](docs/watch.md) 跟踪旧版接口，用 [`--impact`](docs/impact.md) 检查网络拆分、合并与影响范围。
 - **核对物料**。[`--bom`](docs/bom.md) 汇总型号、封装和参数变化，区分替换与整件增删。
-- **发起复核**。点「加入复核单」，附上问题，预览[只含所选证据与整体计数的 Markdown](docs/brief.md)。命令行和网页不会主动提交设计给模型。分享任何文件前先检查保密范围，HTML 内嵌完整的已解析板数据。
+- **发起复核**。点「加入复核单」，附上问题，预览[只含所选证据与整体计数的 Markdown](docs/brief.md)。贴回同事或 AI 的答复，可以检查漏项、重复和引文是否与本次证据一致。建议的正确性仍需人工判断。工具不会主动把设计交给模型，分享前请检查保密范围，HTML 内嵌完整的已解析板数据。
 - **接入代码评审**。可把 [Markdown 摘要](docs/markdown.md)和 [SARIF 2.1.0](docs/sarif.md)接入 CI。`python3 -B tools/package_release.py` 从干净的 Git 提交生成公开交付包。
 
 ## 方法与边界

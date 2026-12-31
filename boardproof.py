@@ -113,6 +113,7 @@ def _cases(args, *, labels=None):
 
     if args.lint:
         from src.lint import scan
+        from src.review import board_digest
 
         board = read(args.before, args.before_pcb)
         report = scan(board)
@@ -120,6 +121,7 @@ def _cases(args, *, labels=None):
             from src.nc_plan import apply_nc_plan
 
             report = apply_nc_plan(board, report, args.nc, filename=labels.get(args.nc))
+        report["board"]["sha256"] = board_digest(board)
         result = {
             "version": 1,
             "lint": report,
