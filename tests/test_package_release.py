@@ -1,10 +1,14 @@
 """Exercise packaging without Git metadata or any private fixtures."""
 import io
+import os
 from pathlib import Path
 import stat
+import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 from tools import package_release as release
@@ -17,7 +21,11 @@ def release_files():
     public = {name: b"sample\n" for name in release.REQUIRED}
     public["index.html"] = release.TOPIC
     public["README.md"] = release.TOPIC
-    public["docs/demo.md"] = release.TOPIC + release.digest(public["docs/BoardProof.mp4"]).encode()
+    public["docs/session.cast"] = b"sample events\n"
+    public["docs/demo.md"] = release.TOPIC + b"\n"
+    for name in ("BoardProof.mp4", "session.cast"):
+        value = release.digest(public[f"docs/{name}"])
+        public["docs/demo.md"] += f"| `{name}` | `{value}` |\n".encode()
     return public
 
 
@@ -93,12 +101,38 @@ class ReleaseTests(unittest.TestCase):
 
     def test_shipping_checks_topic_movie_and_local_path(self):
         for name, content in [("README.md",b"missing"),("docs/BoardProof.mp4",b"other"),
-                              ("docs/session.cast",b"/" + b"Users" + b"/example/project/file")]:
+                              ("docs/session.cast",b"expired events"),
+                              ("docs/demo.md",self.files["docs/demo.md"].replace(b"session.cast",b"other")),
+                              ("docs/extra.md",b"/" + b"Users" + b"/example/project/file")]:
             with self.subTest(name=name), self.assertRaises(ValueError):
                 release.pack(COMMIT, {**self.files,name:content})
-        self.files.pop("docs/demo.md")
-        with self.assertRaisesRegex(ValueError, "缺少交付文件"):
-            release.pack(COMMIT, self.files)
+        for name in ("docs/demo.md", "docs/cover.jpg", "docs/walkthrough.jpg", "docs/checklist.png"):
+            files = self.files.copy()
+            files.pop(name)
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "缺少交付文件"):
+                release.pack(COMMIT, files)
+
+    def test_reject_parent_repository_before_archiving_files(self):
+        folder = self.folder / "nested"
+        folder.mkdir()
+        with patch.object(release, "ROOT", folder), \
+                patch.object(release, "git", return_value=os.fsencode(self.folder)+b"\n") as git:
+            with self.assertRaisesRegex(ValueError, "上级仓库"):
+                release.build(None)
+            git.assert_called_once_with("rev-parse", "--show-toplevel")
+        self.assertEqual(list(folder.iterdir()), [])
+
+    def test_offline_verification_needs_no_git(self):
+        path = self.folder / "release.zip"
+        path.write_bytes(release.pack(COMMIT, self.files))
+        with zipfile.ZipFile(path) as archive:
+            archive.extractall(self.folder)
+        folder = self.folder / f"BoardProof-{COMMIT[:12]}"
+        for target in (str(path), "."):
+            result = subprocess.run([sys.executable, "-B", release.__file__, "--verify", target],
+                                    cwd=folder, env={**os.environ, "PATH": str(folder)},
+                                    capture_output=True, check=True)
+            self.assertIn(COMMIT.encode(), result.stdout)
 
     def test_invalid_manifest_wrong_prefix_and_extra_files(self):
         text = release.file_list(COMMIT,self.files)

@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import io
+import os
 from pathlib import Path
 import re
 import stat
@@ -25,6 +26,7 @@ PUBLIC = re.compile(
 REQUIRED = {
     "README.md", "index.html", "boardproof.py", "tools/workbench.py", "tools/package_release.py",
     "docs/BoardProof.html", "docs/BoardProof.mp4", "docs/demo.md", "docs/session.cast",
+    "docs/cover.jpg", "docs/walkthrough.jpg", "docs/checklist.png",
     "tests/test_acceptance.py", "examples/generate.py", ".agents/skills/boardproof-review/SKILL.md"
 }
 PRIVATE_TEXT = re.compile(
@@ -62,8 +64,11 @@ def check_public(files):
     for name in ("README.md", "docs/demo.md", "index.html"):
         if TOPIC not in files[name]:
             raise ValueError(f"{name} 缺少完整参赛话题")
-    if digest(files["docs/BoardProof.mp4"]).encode() not in files["docs/demo.md"]:
-        raise ValueError("演示视频内容与说明中的 SHA-256 不符")
+    rows = files["docs/demo.md"].splitlines()
+    for name in ("BoardProof.mp4", "session.cast"):
+        value = digest(files[f"docs/{name}"])
+        if f"| `{name}` | `{value}` |".encode() not in rows:
+            raise ValueError(f"{name} 与演示说明中的 SHA-256 不符")
 
 
 def public_tree(archive):
@@ -199,6 +204,22 @@ def verify_folder(root):
     return verify_files(manifest, {name: read_file(name) for name in names})
 
 
+def build(output):
+    # "git archive" must never inherit a repository that happens to contain an
+    # unpacked copy. Keep Git entirely out of the offline verification path.
+    top = os.fsdecode(git("rev-parse", "--show-toplevel")).removesuffix("\n").removesuffix("\r")
+    if not top or Path(top).resolve() != ROOT.resolve():
+        raise ValueError("请在独立的 BoardProof Git 仓库中打包，不能使用上级仓库")
+    if git("status", "--porcelain", "--untracked-files=normal").strip():
+        raise ValueError("工作区有未提交文件，请先核实公开内容并提交")
+    commit = git("rev-parse", "--verify", "HEAD").decode("ascii").strip()
+    files = public_tree(git("archive", "--format=tar", commit))
+    data = pack(commit, files)
+    path = output or ROOT / "build" / f"BoardProof-{commit[:12]}.zip"
+    write_new(path, data)
+    return path
+
+
 def main():
     parser = argparse.ArgumentParser(description="从当前 Git 提交生成 BoardProof 公开交付包，或离线核对已交付内容。")
     group = parser.add_mutually_exclusive_group()
@@ -206,15 +227,7 @@ def main():
     group.add_argument("--verify", type=Path, metavar="PATH", help="校验交付 ZIP 或解压后的根目录，无需 Git")
     args = parser.parse_args()
     try:
-        path = args.verify
-        if path is None:
-            if git("status", "--porcelain", "--untracked-files=normal").strip():
-                raise ValueError("工作区有未提交文件，请先核实公开内容并提交")
-            commit = git("rev-parse", "--verify", "HEAD").decode("ascii").strip()
-            files = public_tree(git("archive", "--format=tar", commit))
-            data = pack(commit, files)
-            path = args.output or ROOT / "build" / f"BoardProof-{commit[:12]}.zip"
-            write_new(path, data)
+        path = args.verify if args.verify is not None else build(args.output)
         if path.is_dir():
             commit, count = verify_folder(path)
         else:
