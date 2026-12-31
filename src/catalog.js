@@ -2,6 +2,15 @@
 // Pure data helpers shared by the offline viewer and its optional Node tests.
 // Labels are never parsed back into identities, including when refs contain dots.
 const collator = new Intl.Collator("en",{numeric:true});
+const sourcingTitles = new Map([
+  ["manufacturer","制造商"], ["manufacturer_part","厂家料号"], ["supplier","供应商"],
+  ["supplier_part","供应商料号"], ["add_into_bom","BOM 收录标记"]
+]);
+function materialDescription(part) {
+  const fields = [part.device,part.value,part.footprint].filter(Boolean);
+  for (const [key,title] of sourcingTitles) if (part[key]) fields.push(title+" "+part[key]);
+  return fields.join(" · ");
+}
 const endpoint = (ref, pin) => !pin ? ref : /[."\[\]\\]/.test(ref + pin)
   ? JSON.stringify([ref,pin]) : ref + "." + pin;
 
@@ -12,7 +21,7 @@ function catalogFor(board) {
   };
   for (const p of board.parts) {
     parts.set(p.ref,p);
-    const description = [p.device, p.value, p.footprint].filter(Boolean).join(" · ");
+    const description = materialDescription(p);
     add("part",p.ref,p.ref,"","",description,[p.ref,description,p.uid].join(" "));
     for (const pin of Object.keys(p.pins).sort(collator.compare)) {
       const net = p.pins[pin], name = endpoint(p.ref,pin);

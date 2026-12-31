@@ -40,6 +40,11 @@ const advice = {
   attach:"原来未分配的引脚现在有网络。请确认器件允许此连接。",
   reroute:"核对原网络和目标网络的端点，确认信号归属与电压域符合改版要求。",
   device:"请核对替代料的引脚定义、额定参数和物料清单。",
+  manufacturer:"制造商字段已变。请核对厂家、具体料号和替代料审批。",
+  manufacturer_part:"即使显示名称相同，厂家料号也可能不同。请核对订货后缀、引脚定义、额定值和封装。",
+  supplier:"供应商字段已变。请核对供货渠道与物料映射。",
+  supplier_part:"请核对新料号对应的厂家、完整型号和封装。不同供应商的编号不能直接互换。",
+  add_into_bom:"请在 EDA 中重新导出 BOM，确认此器件是否应列入物料清单，另行核对贴装要求。",
   footprint:"请对照封装图检查引脚编号、焊盘尺寸及装配方向。",
   value:"请复核参数与单位，并确认采购清单同步更新。",
   identity:"同一位号对应不同的持久 ID。请核对是否更换器件或重新导出，再解释引脚差异。",
@@ -154,7 +159,7 @@ const selectCase = index => {
   if (lint) return initLint();
   document.title = "BoardProof · " + current.title;
   document.querySelector(".brand small").textContent = report.sync ? "原理图与 PCB 核对" : "板级改版审查";
-  byId("query").placeholder = "搜索位号、网络或型号";
+  byId("query").placeholder = "搜索位号、网络、型号或料号";
   byId("query").setAttribute("aria-label","搜索变更");
   for (const s of ["before","after"]) byId(s).textContent = sideTitle(s);
   const a = report.before, b = report.after;
@@ -270,12 +275,12 @@ const selectCase = index => {
   const bom = report.bom, bomBlock = byId("bom");
   bomBlock.hidden = !bom;
   if (bom) {
-    bomBlock.replaceChildren($("summary", "BOM 影响　" + bom.changes.length + " 件替换　" +
+    bomBlock.replaceChildren($("summary", "BOM 影响　" + bom.changes.length + " 件属性变化　" +
       bom.added.length + " 件新增　" + bom.removed.length + " 件移除"),
-      $("p",bom.group_deltas.length + " 个物料组数量变化","tiny"));
-    const itemText = item => [item.device, item.value, item.footprint].filter(Boolean).join(" / ") || "（未填写）";
+      $("p",bom.group_deltas.length + " 个物料组数量变化。按设计实例计数，采购和贴装数量请另查导出的 BOM。","tiny"));
+    const itemText = item => materialDescription(item) || "（未填写）";
     for (const row of bom.changes) {
-      const line = $("p", "替换　" + row.before_ref + " → " + row.after_ref + "　" +
+      const line = $("p", "变化　" + row.before_ref + " → " + row.after_ref + "　" +
         itemText(row.before) + " → " + itemText(row.after));
       bomBlock.append(line);
     }

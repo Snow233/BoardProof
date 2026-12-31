@@ -8,6 +8,7 @@ import hashlib
 import json
 from math import comb
 
+from src.materials import FIELDS, TITLES
 from src.peers import endpoint_label
 from src.sync import group_discrepancies
 
@@ -19,6 +20,7 @@ LABELS = {
     "value": "参数变化", "footprint": "封装变化", "net_rename": "网络改名",
     "ref_rename": "位号改名", "identity": "身份待核对", "net_candidate": "疑似改名",
     "placement": "关键件位置待核",
+    **{key: title + "变化" for key, title in TITLES.items()},
 }
 PIN_KINDS = {"reroute", "detach", "attach", "swap", "pin_added", "pin_removed"}
 INFO = {"net_rename", "ref_rename"}
@@ -182,9 +184,9 @@ def compare(left, right, *, sync=False, placement=()):
                 record("ref_rename", ref, before=p["ref"], after=ref, **refs)
             if p["uid"] and q["uid"] and p["uid"] != q["uid"]:
                 record("identity", ref, before=p["uid"], after=q["uid"], **refs)
-            for key in ("device", "footprint", "value"):
-                if p[key] != q[key]:
-                    record(key, ref, before=p[key], after=q[key], **refs)
+            for key in FIELDS:
+                if p.get(key, "") != q.get(key, ""):
+                    record(key, ref, before=p.get(key, ""), after=q.get(key, ""), **refs)
         # A reciprocal move is only called a swap if each direction is unique.
         transitions = defaultdict(list)
         changed = []

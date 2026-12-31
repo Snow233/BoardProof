@@ -7,6 +7,7 @@ import tempfile
 import unicodedata
 
 from src.loader import load
+from src.materials import BASE_FIELDS, TITLES
 from src.review import LABELS, PIN_KINDS, compare, endpoint_label
 from src.review_scope import review_scope
 from src.sync import hint_text, summary as sync_summary
@@ -44,7 +45,7 @@ def _arguments(argv):
                         help="核对旧版关键件的锚点、角度和板面。可多次指定，有变化时返回 1")
     parser.add_argument("--impact", action="store_true",
                         help="汇总全板网络改名、分裂、合并和端点影响")
-    parser.add_argument("--bom", action="store_true", help="生成型号、参数和封装的 BOM 影响摘要")
+    parser.add_argument("--bom", action="store_true", help="按型号、参数、封装、料号等属性汇总设计中的物料变化")
     parser.add_argument("--lint", action="store_true",
                         help="扫描单板的空网引脚和可疑网络结构")
     parser.add_argument("--lint-strict", action="store_true",
@@ -417,7 +418,7 @@ def _summary(case):
               f"新增端点 {impact['added_endpoints']}")
     if "bom" in r:
         bom = r["bom"]
-        print(f"BOM 影响 · {len(bom['changes'])} 件替换，{len(bom['added'])} 件新增，"
+        print(f"BOM 影响 · {len(bom['changes'])} 件属性变化，{len(bom['added'])} 件新增，"
               f"{len(bom['removed'])} 件移除，{len(bom['group_deltas'])} 个物料组数量变化")
 
 
@@ -454,11 +455,14 @@ def _bom_details(report):
         return
 
     def describe(key):
-        return " / ".join(_display(key[k]) for k in ("device", "value", "footprint"))
+        words = [_display(key[k]) for k in BASE_FIELDS]
+        words.extend(title + " " + _display(key[k]) for k, title in TITLES.items() if key.get(k))
+        return " / ".join(words)
 
     for item in bom["changes"]:
-        fields = "、".join(item["changed"])
-        print(f"  [BOM替换] {_display(item['before_ref'])} → {_display(item['after_ref'])} · 变更 {fields}")
+        fields = "、".join(TITLES.get(key, key) for key in item["changed"])
+        action = "替换" if "device" in item["changed"] else "属性"
+        print(f"  [BOM{action}] {_display(item['before_ref'])} → {_display(item['after_ref'])} · 变更 {fields}")
         print(f"    旧 {describe(item['before'])}")
         print(f"    新 {describe(item['after'])}")
     for item in bom["added"]:

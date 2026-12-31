@@ -149,7 +149,7 @@ function drawProbe(detail) {
     else head.append($("b",i.pin ? diff(net) : part.ref));
     box.append(head);
     if (part) {
-      box.append($("p",[part.device,part.value,part.footprint].filter(Boolean).join(" · "),"peers"));
+      box.append($("p",materialDescription(part),"peers"));
       const evidence = pinLines(catalog[version],ref,i.pin);
       if (evidence) box.append($("p",evidence.file + " · 第 " + evidence.lines.join("、") + " 行","tiny mono"));
       if (!i.pin) {
@@ -176,6 +176,10 @@ function drawProbe(detail) {
     detail.append($("p","关联审查记录 · " + related.length,"tiny advice"), actions);
   }
   if (i.netName && !lint) detail.append($("p","按相同网名分别列出两侧端点。改名或拆分请结合变更清单核对。","tiny advice"));
+  if (i.ref && !i.pin && (lint ? ["board"] : ["before","after"]).some(s=>{
+    const part = catalog[s].parts.get(i[s+"_ref"]);
+    return part && Array.from(sourcingTitles.keys()).some(k=>part[k]);
+  })) detail.append($("p","器件复核单不附加采购字段。需要复核某一料号变化时，请单独选择该条变更。","tiny advice"));
   if (!lint && !report.sync && i.before_ref && i.after_ref) {
     const a = catalog.before.parts.get(i.before_ref), b = catalog.after.parts.get(i.after_ref);
     if (a.uid && b.uid && a.uid !== b.uid) detail.append($("p","同位号的器件 ID 不同，需复核器件身份。","advice gone"));

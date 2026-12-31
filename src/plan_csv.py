@@ -2,11 +2,12 @@
 import csv
 from pathlib import Path
 
+from src.materials import FIELDS
 from src.review import compare
 
 
 _HEADER = ["kind", "ref", "pin", "before", "after"]
-_ATTRIBUTES = {"device", "value", "footprint"}
+_ATTRIBUTES = set(FIELDS)
 _MOVES = {"swap", "reroute", "attach", "detach"}
 
 
@@ -44,7 +45,7 @@ def compile_approvals(before, path):
     for number, (kind, ref, pin, old, new) in _rows(path):
         where = f"CSV 第 {number} 行"
         if kind not in _ATTRIBUTES and kind != "net":
-            raise ValueError(f"{where} kind 仅支持 net、device、value、footprint")
+            raise ValueError(f"{where} kind 仅支持 net、" + "、".join(FIELDS))
         if ref not in target:
             raise ValueError(f"{where} 旧板没有位号 {ref!r}")
         part = target[ref]
@@ -59,8 +60,8 @@ def compile_approvals(before, path):
         key = kind, ref, pin
         if key in pending:
             raise ValueError(f"{where} 与第 {pending[key]} 行重复指定同一项")
-        if old != fields[field]:
-            raise ValueError(f"{where} before 写为 {old!r}，旧板实际为 {fields[field]!r}")
+        if old != fields.get(field, ""):
+            raise ValueError(f"{where} before 写为 {old!r}，旧板实际为 {fields.get(field, '')!r}")
         if new == old:
             raise ValueError(f"{where} before 与 after 相同")
         pending[key] = number

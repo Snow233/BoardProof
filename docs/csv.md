@@ -16,7 +16,7 @@ net,U2,1,SDA,SCL
 net,U2,2,SCL,SDA
 ```
 
-`device`、`value` 和 `footprint` 表示器件属性变化。这三类的 `pin` 必须留空。
+`device`、`value` 和 `footprint` 表示器件型号、参数和封装变化。[选料字段](bom.md)另用 `manufacturer`、`manufacturer_part`、`supplier`、`supplier_part`、`add_into_bom`。器件属性的 `pin` 必须留空。一个属性一行，批准供应商料号变更不会同时批准厂家料号变更。
 
 ```csv
 device,U2,,TS-06A,TS-06B

@@ -183,7 +183,7 @@ footer{padding:13px 0 20px}footer summary{cursor:pointer}footer p{max-width:890p
 <div class="workspace">
 <aside class="panel">
 <div class="tools"><div class="flex spread"><h2><span class="comparison">变更清单</span><span class="single">引脚复核</span></h2><span id="count" class="tiny"></span></div>
-<input id="query" type="search" aria-label="搜索变更" placeholder="搜索位号、网络或型号">
+<input id="query" type="search" aria-label="搜索变更" placeholder="搜索位号、网络、型号或料号">
 <div id="filters" aria-label="类型筛选"></div>
 <select id="netPair" aria-label="筛选端点相同的异名网络" hidden></select></div>
 <div id="rows"></div><div id="rowPages" class="turns" hidden></div>
@@ -196,7 +196,7 @@ footer{padding:13px 0 20px}footer summary{cursor:pointer}footer p{max-width:890p
 <select id="scope" aria-label="查找分类">
 <option value="all">全部</option><option value="part">器件</option><option value="pin">引脚</option><option value="net">网络</option>
 </select>
-<input id="lookup" type="search" placeholder="位号、型号、引脚或网名，含未改动项" autocomplete="off">
+<input id="lookup" type="search" placeholder="位号、型号、料号、引脚或网名" autocomplete="off">
 <button id="browse" aria-controls="matches" aria-expanded="false">浏览</button>
 </div><div id="matches" hidden></div>
 </section>

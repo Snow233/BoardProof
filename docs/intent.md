@@ -46,6 +46,7 @@ python3 boardproof.py examples/base examples/swap \
 | `reroute`, `attach`, `detach` | `before_ref`, `after_ref`, `mate` | `mate` 写空串。前后值为网络名，空串表示引脚存在但没有网络 |
 | `pin_added`, `pin_removed` | `before_ref`, `after_ref`, `mate` | `mate` 写空串。引脚不存在的一侧写 JSON 的 `null`，另一侧写网络名或空串 |
 | `device`, `value`, `footprint`, `identity` | `before_ref`, `after_ref` | 分别核对型号、参数、封装、元件标识的前后值。位号没变也要填两侧 |
+| `manufacturer`, `manufacturer_part`, `supplier`, `supplier_part`, `add_into_bom` | `before_ref`, `after_ref` | 逐项核对[选料字段](bom.md)，属性未填写用空串 |
 | `part_added` | `after_ref` | `before` 为空串，`after` 填新增型号 |
 | `part_removed` | `before_ref` | `before` 填移除型号，`after` 为空串 |
 | `net_candidate` | `anchors`, `size_before`, `size_after` | `ref` 与 `pin` 均填空串。前后值为网络名，另填共同端点数和两侧各自的端点数，均为正整数 |
@@ -55,6 +56,8 @@ python3 boardproof.py examples/base examples/swap \
 在可信的比较结果中确认 `before.sha256` 和 `after.sha256`，分别写入清单顶层的 `before_sha256` 和 `after_sha256`。两项应同时提供或同时省略，各使用 64 位小写十六进制字符串。建议在已复核的工程定版时绑定两项，并把清单独立纳入版本管理。
 
 摘要按位号排序后覆盖解析出的元件记录，包含标识、坐标、属性和引脚网络。工程名、输入格式和记录顺序不参与。即使是提示级的改名或坐标移动，也可能使摘要改变。未绑定时，其他板只要产生相同的变更条目和两项计数，也可能通过。v1 摘要不含角度与板面。若需限制结构件移动、转动或翻面，另加 [`--placement 位号`](placement.md)。由此产生的待核项一律列为计划外。摘要无法验证清单的签发人，也不覆盖未解析的走线、铜皮等内容。
+
+已有工程如果带有新支持的选料字段，非空值会进入解析摘要。升级前绑定的摘要可能失效。请先核实两版实际选料记录，再由审批人确认新版摘要。没有这些属性的项目不因此改变摘要。
 
 ## 读取结果
 

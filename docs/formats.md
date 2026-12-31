@@ -38,6 +38,7 @@ PY
 | `ref` | 位号来自 `Designator`，按 `ATTR.parentId` 回查元件 |
 | `device`、`footprint`、`value` | 读取实例属性，解析嵌套的 `DeviceName` 和 `FootprintName`。可从同文件设备库和封装库的 `META` 补足名称及默认值。未解析的引用可能显示为库 ID |
 | `x`、`y` | 元件锚点坐标，沿用 PCB 文件的 mil 单位 |
+| [选料字段](bom.md) | 制造商、厂家料号、供应商、供应商料号、BOM 收录标记。实例优先，可从器件库继承。非空值进入器件记录及解析摘要 |
 | `orientation[位号]` | 从 `COMPONENT.angle`（度）和 `layerId`（1 顶面、2 底面）读取有效朝向，供[关键件检查](placement.md)使用 |
 | `pins` | 解析 `PAD_NET` 头部编码的数组，用元件 ID 和引脚编号关联 `padNet`。同号焊盘网络相同则合并，不同则报错 |
 

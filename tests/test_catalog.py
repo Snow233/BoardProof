@@ -339,6 +339,26 @@ class CatalogTests(unittest.TestCase):
             assert(!markdown.includes("<") && !markdown.includes("`") && !markdown.includes("\u202e"));
         """)
 
+    def test_ordering_codes_are_searchable_but_handoff_is_selective(self):
+        case = self.case("@base", "@swap")
+        for part in case["after"]["parts"]:
+            if part["ref"] == "U2":
+                part.update(manufacturer="Example Maker", manufacturer_part="Example-X2",
+                            supplier="Private Channel", supplier_part="Code007", add_into_bom="yes")
+        self.check_js(case, """
+            for(const name of ["Code007","example-x2","Example Maker","Private Channel"]) {
+              assert.equal(findRecords(c.after,name,"part")[0].name,"U2");
+            }
+            const r = fixture.result;
+            const items = [r.issues[0],probeFor(c,"after",{ref:"U2",pin:"2"}),probeFor(c,"after",{ref:"U2"})];
+            const text = briefText(r,items.map(i=>selectionFor(i,c)));
+            for(const token of ["Code007","Example-X2","Example Maker","Private Channel"]) assert(!text.includes(token));
+            const change = {kind:"supplier_part",ref:"U2",label:"供应商料号变化",before:"Code006",after:"Code007"};
+            const selected = briefText(r,[selectionFor(change,c)]);
+            assert(selected.includes("Code007"));
+            assert(!selected.includes("Private Channel"));
+        """)
+
     def test_reply_quote_binds_actual_plan_and_board_identity(self):
         self.check_js(self.case("@base", "@base", "--intent", "@swap-plan.csv"), """
             const result = fixture.result;

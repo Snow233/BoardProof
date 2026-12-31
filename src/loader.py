@@ -6,6 +6,8 @@ import math
 from pathlib import Path
 import re
 
+from src.materials import SOURCING
+
 
 _SURROGATE = re.compile(r"[\ud800-\udfff]")
 
@@ -105,6 +107,12 @@ def _label(obj):
     return _text(obj), ""
 
 
+def _sourcing_text(value, key):
+    if key == "add_into_bom" and isinstance(value, bool):
+        return "true" if value else "false"
+    return _text(value, key)
+
+
 def _fields(attrs, devices, footprints, *, origins=None):
     """Resolve a value and its source together, including library fallbacks."""
     device, device_id = _label(attrs.get("DeviceName"))
@@ -139,11 +147,25 @@ def _fields(attrs, devices, footprints, *, origins=None):
             if fp:
                 fp_source += device_meta
     value = attrs.get("Value", defaults.get("Value"))
+    sourcing = {}
+    for key, native in SOURCING.items():
+        # Presence, not truthiness: a deliberately cleared instance value
+        # must mask its library default, retaining the clearing record.
+        if native in attrs:
+            source, raw = (native,), attrs[native]
+        elif native in defaults:
+            source, raw = device_meta, defaults[native]
+        else:
+            continue
+        if text := _sourcing_text(raw, key):
+            sourcing[key] = text
+        if origins is not None:
+            origins[key] = source
     if origins is not None:
         origins.update(ref=("Designator",), device=device_source if device else (),
                        footprint=fp_source if fp or fp_id else (),
                        value=("Value",) if "Value" in attrs else device_meta if "Value" in defaults else ())
-    return device, fp or fp_id, value
+    return device, fp or fp_id, value, sourcing
 
 
 def _native(components):
@@ -156,9 +178,10 @@ def _native(components):
         pins = {}
         for n, info in _object(comp.get("pinInfoMap"), f"{ref}.pinInfoMap").items():
             _add_pin(pins, n, _object(info, f"{ref}.{n}").get("net"), ref)
-        dev, fp, value = _fields(props, {}, {})
+        dev, fp, value, sourcing = _fields(props, {}, {})
         part = _part(ref, _text(uid, "components uid", required=True),
                      dev or props.get("Name"), fp, value, pins)
+        part.update(sourcing)
         if ref not in grouped:
             grouped[ref] = part
             continue
@@ -169,6 +192,8 @@ def _native(components):
             if prior[key] and part[key] and prior[key] != part[key]:
                 raise ValueError(f"{ref} 子件 {key} 冲突")
             prior[key] = prior[key] or part[key]
+        for key, text in sourcing.items():
+            _assign(prior, key, text, f"{ref} 子件")
         for pin, net in part["pins"].items():
             _add_pin(prior["pins"], pin, net, ref)
     return list(grouped.values())
@@ -197,9 +222,12 @@ def _netlist(path, fallback=None):
     parts = []
     for row in data["parts"]:
         p = _object(row, "parts[*]")
-        parts.append(_part(p.get("ref"), p.get("uid"), p.get("device") or p.get("name"),
-                           p.get("footprint"), p.get("value"), p.get("pins"),
-                           p.get("x"), p.get("y")))
+        part = _part(p.get("ref"), p.get("uid"), p.get("device") or p.get("name"),
+                     p.get("footprint"), p.get("value"), p.get("pins"), p.get("x"), p.get("y"))
+        for key in SOURCING:
+            if key in p and (text := _sourcing_text(p[key], key)):
+                part[key] = text
+        parts.append(part)
     return _board(name, "json", parts)
 
 
@@ -258,7 +286,7 @@ def _pcb(path, *, board_id="", title="", fmt="epcb2"):
                 parent = _text(body["parentId"])
                 key = _text(body.get("key"), "ATTR.key", required=True)
                 if key in {"Designator", "Device", "DeviceName", "Footprint", "FootprintName",
-                           "Value", "Manufacturer Part"}:
+                           "Value"} or key in SOURCING.values():
                     _assign(attrs.setdefault(parent, {}), key, body.get("value"), f"{parent} 属性")
                     attr_lines.setdefault(parent, {}).setdefault(key, []).append(i)
             elif kind == "PAD_NET":
@@ -282,9 +310,10 @@ def _pcb(path, *, board_id="", title="", fmt="epcb2"):
             _assign(props, key, val, f"{uid} 属性")
             sources.setdefault(key, []).extend(attr_lines[uid][key])
         origins = {}
-        dev, fp, value = _fields(props, devices, footprints, origins=origins)
+        dev, fp, value, sourcing = _fields(props, devices, footprints, origins=origins)
         part = _part(props.get("Designator"), uid, dev, fp, value, pins.get(uid, {}),
                      body.get("x"), body.get("y"))
+        part.update(sourcing)
         parts.append(part)
         # Orientation is optional for the normal electrical review. Do not
         # default missing data to top/zero, or change the v1 intent digest.

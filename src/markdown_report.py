@@ -110,7 +110,9 @@ def _transition(issue: dict[str, Any]) -> str:
         return ""
     if issue.get("pin"):
         return f"{_net(before)} → {_net(after)}"
-    return f"{_code(before)} → {_code(after)}"
+    old = "无此器件" if issue.get("kind") == "part_added" else _code(before) or "（未填写）"
+    new = "无此器件" if issue.get("kind") == "part_removed" else _code(after) or "（未填写）"
+    return f"{old} → {new}"
 
 
 def _verdict(result: dict[str, Any]) -> str:
@@ -179,7 +181,7 @@ def _summary_rows(result: dict[str, Any]) -> list[tuple[str, Any]]:
                     f"{impact.get('added_endpoints', 0)}"))
     bom = result.get("bom")
     if isinstance(bom, dict):
-        rows.append(("BOM 影响", f"替换 {len(bom.get('changes', []))}，新增 "
+        rows.append(("BOM 影响", f"属性变化 {len(bom.get('changes', []))}，新增 "
                     f"{len(bom.get('added', []))}，移除 {len(bom.get('removed', []))}，"
                     f"数量变化 {len(bom.get('group_deltas', []))}"))
     if isinstance(lint, dict):

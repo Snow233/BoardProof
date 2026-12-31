@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import re
 
+from src.materials import FIELDS
 from src.review import INFO, PIN_KINDS, LABELS, _align, _field_sources
 
 
@@ -17,7 +18,7 @@ _EXTRA = {
     "placement": _REFS,
     "part_added": ("after_ref",),
     "part_removed": ("before_ref",),
-    **{k: _REFS for k in ("identity", "device", "value", "footprint")},
+    **{k: _REFS for k in ("identity", *FIELDS)},
     **{k: _REFS + ("mate",) for k in PIN_KINDS},
 }
 
@@ -213,7 +214,7 @@ def _observe(board, parts, counts, ref, side, row):
             observed["source"] = {"file": trace["file"], "lines": lines.copy()}
         return observed
     key = {"identity": "uid", "part_added": "device", "part_removed": "device"}.get(kind, kind)
-    observed = {"state": "field", "ref": ref, "value": part[key]}
+    observed = {"state": "field", "ref": ref, "value": part.get(key, "")}
     source = _field_sources(board, board, kind, {side + "_ref": ref}).get(side + "_source")
     if source:
         observed["source"] = source

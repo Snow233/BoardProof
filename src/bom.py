@@ -2,16 +2,14 @@
 
 The comparison follows the same UID-first identity matching as the electrical
 review.  A reference designator rename therefore does not look like a removed
-and added purchase item.  Counts are grouped by device, value and footprint,
-while each matched physical part that changes one of those fields remains
-visible as a replacement row.
+and added purchase item. Include available part numbers, supply identities
+and BOM flags in the grouping key. Each matched component is counted once
+even when multiple fields change. Counts describe design instances only.
 """
 from collections import defaultdict
 
+from src.materials import BASE_FIELDS, FIELDS
 from src.review import _align
-
-
-FIELDS = ("device", "value", "footprint")
 
 
 def _key(part):
@@ -19,7 +17,7 @@ def _key(part):
 
 
 def _key_object(key):
-    return dict(zip(FIELDS, key))
+    return {field: value for field, value in zip(FIELDS, key) if value or field in BASE_FIELDS}
 
 
 def _groups(parts):
