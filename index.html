@@ -22,7 +22,7 @@ nav a:hover{text-decoration:underline}h1,h2,h3,p,figure,pre{margin:0}h1{font-siz
 .videoLink{color:#dcf8ee}video{aspect-ratio:16/9;display:block;border-radius:12px;width:100%;background:#06241e;box-shadow:0 10px 32px #06231e80;border:1px solid #ffffff33}
 figcaption{margin-top:12px;font-size:13px;color:#c9e3db;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 section{margin:32px 0 36px}h2{font-size:23px;letter-spacing:-.4px}h3{font-size:16px}.sub,footer{color:var(--dim);font-size:14px}
-.row .sub{margin-left:auto}.scenes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:15px}
+.row .sub{margin-left:auto}.scenes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:15px}
 .scene,.steps article{border:1px solid var(--edge);background:white;border-radius:13px;padding:18px;min-width:0}
 .scene{display:flex;flex-direction:column;gap:5px;color:var(--ink);position:relative}
 .scene:hover{border-color:#479b87;background:#fbfffd}.scene:after{content:"↗";position:absolute;right:18px;top:12px;color:#227769;font-size:18px}
@@ -53,7 +53,7 @@ footer{border-top:1px solid var(--edge);padding:20px 0 30px}footer a{overflow-wr
 </figure>
 </div>
 <section id="cases" aria-labelledby="casesTitle">
-<div class="row"><h2 id="casesTitle">挑一个问题，直接查到证据</h2><span class="sub">八个离线案例 · 无需安装 · 可查看复现命令</span></div>
+<div class="row"><h2 id="casesTitle">挑一个问题，直接查到证据</h2><span class="sub">九个离线案例 · 无需安装 · 可查看复现命令</span></div>
 <div class="scenes">
 <a class="scene" href="docs/BoardProof.html#case-1"><small>01 / U2</small><b>换脚以外还改了什么？</b><span>审批表与两版型号逐项对照</span></a>
 <a class="scene" href="docs/BoardProof.html#case-2"><small>02 / J1.5</small><b>PCB 漏掉了图纸更新吗？</b><span>查出一处空网和一处误接电源</span></a>
@@ -63,6 +63,7 @@ footer{border-top:1px solid var(--edge);padding:20px 0 30px}footer a{overflow-wr
 <a class="scene" href="docs/BoardProof.html#case-6"><small>06 / R11</small><b>批量改名影响接线吗？</b><span>核查八个网络和一个位号的变化</span></a>
 <a class="scene" href="docs/BoardProof.html#case-7"><small>07 / NC</small><b>留空是刻意的吗？</b><span>核对器件身份和线束使用约定</span></a>
 <a class="scene" href="docs/BoardProof.html#case-8"><small>08 / ALERT</small><b>图板一致后如何抽查？</b><span>从 37 个一致引脚中定位告警线</span></a>
+<a class="scene" href="docs/BoardProof.html#case-9"><small>09 / J1</small><b>接口没换线，开孔还对得上吗？</b><span>核查 2.54 mm 的移位、旋转和翻面</span></a>
 </div>
 </section>
 <section id="run" aria-labelledby="runTitle">

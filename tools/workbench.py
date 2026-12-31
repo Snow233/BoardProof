@@ -26,12 +26,13 @@ SAMPLES = {
     "sync": {"left": "schematic.net", "right": "broken/pcb/Main.epcb2"},
     "lint": {"left": "spare-wired.json", "plan": "spare-nc.csv"},
 }
+SHIFT_SAMPLE = {"left": "base/pcb/Main.epcb2", "right": "shift/pcb/Main.epcb2"}
 
 
 def page(secret):
     """These public examples are compiled into the UI, never taken from a request."""
     samples = {}
-    for mode, files in SAMPLES.items():
+    for mode, files in (SAMPLES | {"shift": SHIFT_SAMPLE}).items():
         samples[mode] = {}
         for role, name in files.items():
             data = (ROOT / "examples" / name).read_bytes()
@@ -45,7 +46,8 @@ def page(secret):
 
 def _validate(meta, remaining):
     fields = {"mode", "files", "before_pcb", "after_pcb", "watch", "impact", "bom", "strict"}
-    if not isinstance(meta, dict) or meta.keys() != fields or meta["mode"] not in ("compare", "sync", "lint"):
+    if (not isinstance(meta, dict) or meta.keys() not in (fields, fields | {"placement"})
+            or meta["mode"] not in ("compare", "sync", "lint")):
         raise ValueError("请选择有效的检查方式")
     if any(type(meta[k]) is not bool for k in ("impact", "bom", "strict")):
         raise ValueError("检查选项无效")
@@ -54,6 +56,11 @@ def _validate(meta, remaining):
         if not isinstance(s, str) or s.strip() != s or not s.isprintable() or len(s) > 512:
             raise ValueError("位号或板名无效")
     mode = meta["mode"]
+    refs = meta.get("placement", [])
+    if (not isinstance(refs, list) or (refs and mode != "compare") or
+            any(not isinstance(r, str) or not r or r.strip() != r or not r.isprintable() or len(r) > 512
+                for r in refs)):
+        raise ValueError("请在两版比较中提供有效的关键件位号")
     if ((mode == "lint" and any(meta[k] for k in ("watch", "impact", "bom", "after_pcb"))) or
             (mode == "sync" and (meta["bom"] or meta["before_pcb"] or meta["strict"]))):
         raise ValueError("选项与本次检查方式不符")
@@ -156,6 +163,7 @@ def _command(meta, paths):
     for field in ("before_pcb", "after_pcb", "watch"):
         if meta[field]:
             argv.append("--" + field.replace("_", "-") + "=" + meta[field])
+    argv.extend("--placement=" + ref for ref in meta.get("placement", []))
     return boardproof._arguments(argv)[1]
 
 
@@ -174,6 +182,8 @@ def _status(args, result):
     else:
         attention = result["verdict"] == "review" or bool(code)
         summary = boardproof.VERDICTS[result["verdict"]]
+        if result.get("placement", {}).get("ok") is False:
+            summary = "关键件位置待核"
         if args.intent:
             summary = "清单不符" if not result["intent"]["ok"] else "清单吻合 · " + summary
     return {"status": code, "attention": attention, "summary": summary}

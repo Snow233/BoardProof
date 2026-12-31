@@ -109,6 +109,23 @@ class CatalogTests(unittest.TestCase):
             assert.equal(payload.summary.intent.matched,2);
         """)
 
+    def test_placement_review_includes_delta_but_no_unselected_positions(self):
+        case = self.case("@base", "@shift", "--placement", "J1", "--placement", "J2")
+        self.check_js(case, """
+            const r = fixture.result, item = r.issues[0];
+            const row = selectionFor(item,c,"复查外壳开孔");
+            const md = briefText(r,[row]);
+            const quote = reviewPacket(r,[row]).reply_template[0][1];
+            assert.deepEqual(row.fact.placement.flags,["moved","rotated","flipped"]);
+            assert.deepEqual(briefSummary(r).placement,{checked:2,unchanged:1});
+            for(const text of ["2.54 mm","顶面","底面"]) assert(quote.includes(text));
+            assert(quote.includes("Main.epcb2#17"));
+            assert(!md.includes("J2"));
+            assert.equal(restoreReview(md,r,c,r.issues).rows.size,1);
+            item.placement.after.angle_deg = 180;
+            assert.throws(()=>restoreReview(md,r,c,r.issues),/E01/);
+        """)
+
     def test_packet_distinguishes_expected_from_observed_and_retains_csv_position(self):
         self.check_js(self.case("@base", "@base", "--intent", "@swap-plan.csv"), """
             const planned = fixture.result.intent.missing[0];

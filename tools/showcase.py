@@ -31,6 +31,8 @@ SCENES = [
      "点已确认的 J1.4。核对线束要求与器件 ID，批准的留空记录仍可追溯。"),
     ("图板一致时如何抽查一根线？", "--sync examples/schematic.net examples/base", 0,
      "37 脚均一致。全板查找 J1.5，核对 ALERT 的两侧同网端点。实际导通还需回到 EDA 检查。"),
+    ("接口没换线，开孔还对得上吗？", "examples/base examples/shift --watch J1 --placement J1 --placement J2", 1,
+     "切换改版前后，查看第 17 行。J1 锚点移动了 2.54 mm，转至 90° 并翻面。J2 未动，装配须另查。"),
 ]
 
 

@@ -58,6 +58,27 @@ class Workbench(unittest.TestCase):
                 result = self.review(mode, files, **options)
                 self.assertEqual((result["status"], result["attention"], result["summary"]), expected)
 
+    def test_placement_is_an_independent_gate_and_records_anchors(self):
+        files = [(role, EXAMPLES / name) for role, name in workbench.SHIFT_SAMPLE.items()]
+        self.assertEqual(self.review("compare", files)["status"], 0)
+        output = self.review("compare", files, strict=False, watch="J1", placement=["J1","J2"])
+        self.assertEqual((output["status"],output["attention"],output["summary"]), (1,True,"关键件位置待核"))
+        result = json.loads(output["json"])
+        self.assertFalse(result["placement"]["ok"])
+        self.assertEqual(result["placement"]["unchanged"], ["J2"])
+        self.assertEqual(result["watch"]["rows"], [])
+        self.assertIn("锚点位移 2.54 mm", output["markdown"])
+        self.assertIn("关键件位置", output["html"])
+        self.assertIn("boardproof/placement", output["sarif"])
+        self.assertEqual(self.review("compare", files, placement=["J2"])["status"], 0)
+
+    def test_bad_placement_inputs_and_cross_mode_state_are_rejected(self):
+        for mode, refs in [("lint", ["J1"]), ("sync", ["J1"]), ("compare", True), ("compare", [""]),
+                           ("compare", [" J1"]), ("compare", "J1"), ("compare", [None]),
+                           ("compare", ["J1","J1"]), ("compare", ["--strict"]), ("compare", ["J1\nJ2"])]:
+            with self.subTest(mode=mode, refs=refs), self.assertRaisesRegex(ValueError, "关键件"):
+                self.review(mode, placement=refs)
+
     def test_inline_sandbox_and_downloads_agree(self):
         page = workbench.page("sample-key").decode()
         self.assertIn('sandbox="allow-scripts"', page)

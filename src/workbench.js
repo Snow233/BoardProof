@@ -173,7 +173,8 @@ function slot(role, title, accept, previousBoard="") {
 function switchMode(value) {
   if (value === mode || busy) return;
   drafts.set(mode, {
-    files, watch:el("watch").value, left:el("leftBoard").value, right:el("rightBoard")?.value,
+    files, watch:el("watch").value, placement:el("placement").value,
+    left:el("leftBoard").value, right:el("rightBoard")?.value,
     checks:Object.fromEntries(toggles.map(key=>[key, el(key).checked]))
   });
   const previous = drafts.get(value);
@@ -184,7 +185,7 @@ function setup(value, sample=false, previous={}) {
   mode = value;
   files = previous.files || {};
   if (sample) {
-    for (const [role,[name,data]] of Object.entries(sampleData[value])) {
+    for (const [role,[name,data]] of Object.entries(sampleData[sample])) {
       files[role] = new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],name);
     }
   }
@@ -197,10 +198,12 @@ function setup(value, sample=false, previous={}) {
   el("plan").replaceChildren();
   if (m.plan) el("plan").append(slot("plan",m.plan,mode==="lint"?".csv":".csv,.json"));
   el("watchLabel").hidden = el("impactLabel").hidden = mode==="lint";
+  el("placementLabel").hidden = el("shift").hidden = mode!=="compare";
   el("bomLabel").hidden = mode!=="compare";
   el("strictLabel").hidden = mode==="sync";
   el("strictText").textContent = m.strict || "";
   el("watch").value = previous.watch || "";
+  el("placement").value = previous.placement || "";
   for (const key of toggles) el(key).checked = previous.checks?.[key] ?? true;
   error("");
   summary();
@@ -316,7 +319,15 @@ async function run() {
   }
   const parts = Object.entries(files);
   if (parts.reduce((n,[,f])=>n+f.size,0)>limit) return error("所选文件合计超过 128 MiB，请用命令行处理。");
+  const targets = mode==="compare" && el("placement").value.trim();
+  const placement = targets ? targets.split(/[,，]/).map(v=>v.trim()) : [];
+  if (placement.includes("") || new Set(placement).size!==placement.length) {
+    error("关键件位号为空或重复。请用逗号分隔旧版位号，例如 J1, J2。");
+    el("placement").focus({preventScroll:true});
+    return;
+  }
   const metadata = {
+    placement,
     mode, files:parts.map(([role,f])=>({role,name:f.name,size:f.size})),
     before_pcb:el("leftBoard").value.trim(), after_pcb:el("rightBoard")?.value.trim() || "",
     watch:el("watch").value.trim(), impact:mode!=="lint" && el("impact").checked,
@@ -340,7 +351,8 @@ async function run() {
 }
 el("run").onclick = run;
 el("reset").onclick = ()=>setup(mode);
-el("sample").onclick = ()=>setup(mode,true);
+el("sample").onclick = ()=>setup(mode,mode);
+el("shift").onclick = ()=>setup("compare","shift",{placement:"J1, J2",watch:"J1"});
 function adjustInputs() {
   clearResult();
   el("setup").hidden = el("help").hidden = false;

@@ -129,9 +129,7 @@ const selectCase = index => {
     };
     byId("nextCase").textContent = index === cases.length-1 ? "回到首例" : "下一例 →";
     byId("nextCase").onclick = ()=>{
-      chooser.value = String((index+1)%cases.length);
-      selectCase(Number(chooser.value));
-      window.scrollTo(0,0);
+      navigateToCase((index+1)%cases.length);
     };
   }
   byId("revisionHelp").hidden = !!report.sync;
@@ -167,8 +165,9 @@ const selectCase = index => {
   }
   if (report.placement) {
     const p = report.placement;
+    const same = p.unchanged.slice(0,8).join("、") + (p.unchanged.length>8 ? " 等 "+p.unchanged.length+" 件" : "");
     byId("context").append($("br"),$("span","关键件位置核对 " + p.checked.length + " 件 · 待核 " +
-      (p.checked.length-p.unchanged.length) + " 件 · 未变化 " + (p.unchanged.join("、") || "无")));
+      (p.checked.length-p.unchanged.length) + " 件 · 未变化 " + (same || "无")));
   }
   const plan = report.intent, block = byId("intent");
   block.hidden = !plan;
@@ -199,7 +198,9 @@ const selectCase = index => {
     watchBlock.replaceChildren($("summary", "接口追踪　" + tracked.before_ref + " → " +
       (tracked.after_ref || "已移除") + "　" + tracked.rows.length + " 个引脚的声明或同网端点有变化" +
       (tracked.identity_changed ? "　身份待核" : "")));
-    watchBlock.open = true;
+    watchBlock.open = !!tracked.rows.length;
+    if (!tracked.rows.length) watchBlock.append($("p","核对 " + tracked.pins +
+      " 个编号引脚，网络声明和同网端点均无变化。器件身份和位置需单独检查。","tiny"));
     for (const row of tracked.rows) {
       const issue = watchIssue(tracked,row);
       const line = control("", () => {
@@ -382,7 +383,19 @@ function drawBoard() {
   };
   const rank = p => p.ref === ref ? 4 : peers.has(p.ref) ? 2 : changes.has(p.ref) ? 1 : 0;
   if (!located.length || located.length > 1800) return fallback();
-  const xs = located.map(p => p.x), ys = located.map(p => p.y);
+  // Fit both anchor positions on the same scale across revision switches.
+  // Other components may move too, so use both boards' extents when feasible.
+  const moved = i?.placement?.flags.includes("moved");
+  const other = side==="before" ? "after" : "before";
+  const bounds = located.slice();
+  if (moved) {
+    const alt = i.placement[other];
+    bounds.push({x:alt.x_mil,y:alt.y_mil});
+    if (current[other].parts.length<=1800) {
+      bounds.push(...current[other].parts.filter(p=>p.x != null && p.y != null));
+    }
+  }
+  const xs = bounds.map(p => p.x), ys = bounds.map(p => p.y);
   const cx = (Math.min(...xs)+Math.max(...xs))/2, cy = (Math.min(...ys)+Math.max(...ys))/2;
   const scale = Math.min(620/Math.max(1, Math.max(...xs)-Math.min(...xs)), 236/Math.max(1, Math.max(...ys)-Math.min(...ys)));
   const pos = p => [360 + (p.x-cx)*scale, 160 - (p.y-cy)*scale];
@@ -404,15 +417,35 @@ function drawBoard() {
     "已定位 " + located.length + "/" + parts.length + " 件";
   byId("caption").textContent = caption + (part && (part.x == null || part.y == null)
     ? " · 当前器件无坐标" : located.length < parts.length ? " · 无坐标器件可在上方查找" : "");
+  const alt = moved && i.placement[other];
+  const [ox,oy] = moved ? pos({x:alt.x_mil,y:alt.y_mil}) : [0,0];
   for (const p of located.sort((a,b)=>rank(a)-rank(b))) {
     const [x,y] = pos(p), on = ref === p.ref, peer = peers.has(p.ref), chosen = !!probe && on;
     const stroke = on ? "#ffbc73" : peer ? "#6ee7c0" : changes.has(p.ref) ? "#ffe1b5" : "#73a69f";
     const group = svg("g",{transform:"translate("+x+" "+y+")",role:"button",tabindex:0,
       "aria-label":"查看 " + p.ref + " 引脚"});
     group.append(svg("title",{},p.ref + " · " + p.device + " · " + p.x + ", " + p.y + " mil"));
-    if (dense && !on && !chosen) {
+    if (moved && on && Math.hypot(ox-x,oy-y)>24) {
+      // Use point markers for displacement. A full component glyph can hide
+      // the second anchor, especially for small moves on a long board.
+      const horizontal = Math.abs(ox-x)>=Math.abs(oy-y), paint = "#ffcb82";
+      const label = p.ref.length>8 ? p.ref.slice(0,7)+"…" : p.ref;
+      const width = Math.max(43,10*label.length+12);
+      const dx = horizontal ? 0 : (width/2+17)*(x<360 ? 1 : -1);
+      const dy = horizontal ? (y<160 ? 31 : -31) : 0;
+      group.append(svg("line",{x1:0,y1:0,x2:ox-x,y2:oy-y,stroke:paint,"stroke-width":2.5,"pointer-events":"none"}),
+        svg("circle",{cx:ox-x,cy:oy-y,r:9,fill:"#0a2926",stroke:paint,"stroke-width":2.5,
+          "pointer-events":"none"}),
+        svg("circle",{r:11,fill:paint,stroke:"#fff5d9","stroke-width":1.5,class:"outline"}),
+        svg("rect",{x:dx-width/2,y:dy-12,width,height:24,rx:5,fill:paint}),
+        svg("text",{x:dx,y:dy+6,"text-anchor":"middle","font-size":17,"font-weight":650,
+          "font-family":"monospace",fill:"#382409"},label));
+      byId("caption").textContent = "空心圆为"+sideTitle(other)+"锚点 · 位移 "+i.placement.distance_mm+" mm";
+    } else if (dense && !on && !chosen) {
       group.append(svg("circle",{r:peer || changes.has(p.ref) ? 5 : 3,fill:stroke,class:"outline"}));
     } else {
+      if (moved && on) byId("caption").textContent = "位移 "+i.placement.distance_mm+
+        " mm · 两版锚点在当前比例下接近或重叠";
       const count = Object.keys(p.pins).length;
       const height = count > 4 ? 40 : 26, width = Math.min(94,Math.max(49,14 + 9*p.ref.length));
       const leads = Math.min(5,Math.ceil(count/2));
@@ -556,7 +589,19 @@ const chooser = byId("chooser");
 chooser.hidden = cases.length < 2;
 byId("local").hidden = !chooser.hidden;
 cases.forEach((c,n) => chooser.add(new Option("0" + (n+1) + "  " + c.title, n)));
-chooser.onchange = () => selectCase(Number(chooser.value));
+function navigateToCase(index) {
+  if (cases[index].guide) {
+    const target = "#case-"+(index+1);
+    if (location.hash !== target) {
+      location.hash = target;
+      return;
+    }
+  }
+  chooser.value = String(index);
+  selectCase(index);
+  window.scrollTo(0,0);
+}
+chooser.onchange = () => navigateToCase(Number(chooser.value));
 byId("query").oninput = () => reset(filter,true);
 bindExplorer();
 bindBrief();
@@ -570,6 +615,7 @@ function openLinkedCase() {
   const index = match && Number(match[1])<=cases.length ? Number(match[1])-1 : 0;
   chooser.value = String(index);
   selectCase(index);
+  window.scrollTo(0,0);
 }
 if (cases.length>1 && cases.every(c=>c.guide)) {
   openLinkedCase();

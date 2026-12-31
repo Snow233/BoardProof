@@ -1,6 +1,6 @@
 ---
 name: boardproof-review
-description: Review local EasyEDA Pro / 嘉立创 EDA projects, ZIPs, .epcb2 files and netlists with BoardProof. Use for schematic-to-PCB checks, no-connect lists, connector peer changes and intended PCB or BOM changes.
+description: Review local EasyEDA Pro / 嘉立创 EDA projects, ZIPs, .epcb2 files and netlists with BoardProof. Use for schematic-to-PCB checks, no-connect lists, connector placement and peer changes and intended PCB or BOM changes.
 ---
 
 # BoardProof 板级复核
@@ -41,6 +41,7 @@ python3 -B boardproof.py "$OLD" "$NEW" --json "$OUT.json" --html "$OUT.html" --s
 
 - 有用户提供的结构化清单时加 `--intent "$PLAN"`。清单规则见 [意图格式](../../../docs/intent.md)。自然语言意图按用户描述独立解释，保留未指定的范围。禁止从当前变更反推一份全部批准的清单。
 - 关注接口时加 `--watch "$OLD_REF"`，用旧版位号定位。核对 `watch.after_ref`、`identity_changed` 和各行同网引脚增减数。网名相同仍可能换了对端，`removed` 和 `added` 各只展示最多 8 个例子。需要物料数量变化时加 `--bom`，需要网络拆分或合并关系时加 `--impact`。
+- 需要检查开孔、连接器移位或朝向时，对每个指定的旧版位号加 `--placement "$OLD_REF"`。仅支持两份 PCB。查看 `placement.checked` 和 `issues[].placement`，核对板面、角度、锚点、毫米位移和两版行号。器件移除或更换 ID 时不推断位移。先确认两版坐标系和封装原点一致，装配适配性仍须核实。见[位置说明](../../../docs/placement.md)。
 - 退出 1 时读取本次 JSON，`--strict` 可在意图完全匹配时仍返回 1。清单是否符合以 `intent.ok` 为准。
 - 对待核项查看 `issues`。分别说明 `intent.unexpected` 和 `intent.missing`。未执行项的 `before/after` 是计划值，实测值见 `intent.missing[].observed`。逐侧核对 `state` 和 `value`，标注 `identity_changed` 与可用的清单、PCB 行号。若 `mismatches` 有摘要不符，先核对前后版本。没有绑定摘要的清单不能识别工程串用。
 - 对 `--impact` 按 `impact.rows` 说明网络区域和具体改接端点。区分区域内移动、整脚增删与同网引脚对计数。涉及高扇出或电源时优先核对，不能仅由网名推断电压或安全性。
