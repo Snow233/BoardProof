@@ -18,7 +18,7 @@ NODE = shutil.which("node")
 class CatalogTests(unittest.TestCase):
     def check_js(self, case, checks):
         program = "\n".join((ROOT / "src" / js).read_text(encoding="utf-8")
-                            for js in ("catalog.js", "feedback.js", "brief.js"))
+                            for js in ("catalog.js", "feedback.js", "restore.js", "brief.js"))
         # Pass board data in a quoted JSON string. Test scripts below are fixed.
         program += '\nconst assert = require("node:assert/strict");\n'
         program += 'const fixture = JSON.parse(' + json.dumps(json.dumps(case)) + ');\n'
@@ -201,4 +201,61 @@ class CatalogTests(unittest.TestCase):
             for (const token of ["TS-06A", "TS-06B", "J1.4", "SCL", "R11",result.before.sha256]) {
               assert(!JSON.stringify(packet).includes(token),token);
             }
+        """)
+
+    def test_restore_selected_issues_trackers_probes_and_feedback(self):
+        self.check_js(self.case("@base", "@swap", "--watch", "J1", "--intent", "@swap-plan.csv"), r"""
+            const r = fixture.result, s = r.watch;
+            const items = [r.issues[2],r.issues[0],watchIssue(s,s.rows[0]),
+              probeFor(c,"after",{ref:"R11",pin:"1"}),probeFor(c,"before",{ref:"U2"}),
+              probeFor(c,"after",{net:"SDA"}),null];
+            const rows = items.map((item,n)=>selectionFor(item,c,"检查 "+n+" <script> ```"));
+            const md = briefText(r,rows), restored = restoreReview(md.replaceAll("\n","\r\n"), r,c,r.issues);
+            assert.equal(restored.rows.size,items.length);
+            assert.equal(briefText(r,restored.rows.values()),md);
+            assert.equal(Array.from(restored.rows.values())[0].item,r.issues[2]);
+            const packet = reviewPacket(r,rows);
+            const responses = packet.reply_template.map(([id,quote])=>({id,quote,task:"核对手册",step:"核对型号和原图"}));
+            const saved = data=>"```json\n"+briefJSON({summary:packet.summary,evidence:packet.evidence,replies:data})+"\n```";
+            const feedback = restoreReview(saved(responses),r,c,r.issues);
+            assert(checkReply(packet,feedback.reply).ok);
+            assert.throws(()=>restoreReview(saved(responses.slice(1)),r,c,r.issues),/回复/);
+            assert.throws(()=>restoreReview(saved(responses).replace("核对手册","同意放行"),r,c,r.issues),/回复/);
+        """)
+
+    def test_restore_rejects_wrong_board_missing_item_changed_lines_and_bad_templates(self):
+        self.check_js(self.case("@base", "@swap", "--intent", "@swap-plan.csv"), r"""
+            const r = fixture.result;
+            const rows = r.issues.map(i=>selectionFor(i,c));
+            const md = briefText(r,rows);
+            const restored = (text,issues=r.issues)=>restoreReview(text,r,c,issues);
+            assert.throws(()=>restored(""),/Markdown/);
+            assert.throws(()=>restored(md.replace('"E02"','"E01"')),/Markdown/);
+            assert.throws(()=>restored(md.replace("TS-06A","TS-06X")),/E03/);
+            assert.throws(()=>restored(md.replace("Main.epcb2","Other.epcb2")),/E01/);
+            assert.throws(()=>restored(md.replace('"reply_template"','"anything_else"')),/Markdown/);
+            assert.throws(()=>restored(md,r.issues.slice(0,3)),/E04/);
+            assert.throws(()=>restored(briefText(r,[rows[0],rows[0]])),/重复/);
+            assert.throws(()=>restored(md.replace('"summary": {','"summary": {}, "summary": {')),/Markdown/);
+            assert.throws(()=>restored(md.replace('"summary": {','"__proto__": {}, "summary": {')),/Markdown/);
+            const copy = JSON.parse(JSON.stringify(r));
+            copy.after.sha256 = copy.before.sha256;
+            assert.throws(()=>restoreReview(md,copy,c,r.issues),/板数据/);
+            assert.equal(briefText(r,restored(md).rows.values()),md);
+        """)
+
+    def test_restore_lint_and_missing_plan_record(self):
+        self.check_js(self.case("@spare-wired.json", "--lint", "--nc", "@spare-nc.csv"), """
+            const r = fixture.result;
+            const warning = {...r.lint.findings[0],record:r.lint.nc.stale[0],board:"+3V3",kind:"stale-nc",label:"NC 清单失效"};
+            const md = briefText(r,[selectionFor(warning,c),selectionFor(probeFor(c,"board",{ref:"J1",pin:"4"}),c)]);
+            assert.equal(restoreReview(md,r,c,[warning]).rows.size,2);
+            assert.throws(()=>restoreReview(md,r,c,[{...warning,board:""}]),/E01/);
+        """)
+        self.check_js(self.case("@base", "@base", "--intent", "@swap-plan.csv"), """
+            const r = fixture.result, planned = r.intent.missing[0];
+            const missing = {...planned,planned,approval:"missing"};
+            const md = briefText(r,[selectionFor(missing,c)]);
+            assert.equal(restoreReview(md,r,c,[missing]).rows.size,1);
+            assert.throws(()=>restoreReview(md,r,c,[]),/E01/);
         """)

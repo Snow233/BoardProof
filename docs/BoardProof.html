@@ -93,6 +93,9 @@ h2{font-size:15px;font-weight:680}.tools input{width:100%;margin:13px 0 10px;pad
 #replyResult b{display:block}#replyResult p{white-space:pre-wrap}#brief .flex{flex-wrap:wrap}
 .briefRow{display:flex;gap:9px;align-items:center;margin-bottom:7px;flex-wrap:wrap}
 .briefRow input{min-width:110px;flex:1;padding:5px 9px;border:1px solid var(--line);border-radius:6px}
+.briefRow span{max-width:100%}.briefRow button:first-of-type{color:var(--green)}
+#restoreField{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0}
+#restoreFile{max-width:100%;font-size:12px}#restoreStatus{font-weight:600;color:var(--green)}#restoreStatus.warn{color:#994920}
 .briefAction{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
 .briefAction button:first-child,#saveBrief{background:#0c6b5b;color:white;border-color:#0c6b5b}
 .briefAction button:disabled{background:#e1f4ee;color:var(--green);border-color:transparent;cursor:default}
@@ -141,6 +144,10 @@ footer{padding:13px 0 20px}footer summary{cursor:pointer}footer p{max-width:890p
 <details id="brief" class="panel">
 <summary><span id="briefLabel">复核单 · 0 项</span><span class="tiny">选取证据，交给同事或 AI 复核</span></summary>
 <p>在审查详情或全板查找结果中点击「加入复核单」。各案例分别保存选择，刷新页面后清空。仅在本机生成，分享前请检查网名、位号和备注。</p>
+<label id="restoreField">从本机恢复复核单或核对记录
+<input id="restoreFile" type="file" accept=".md" aria-label="恢复复核文件"><span class="tiny">仅接受本工具导出的 Markdown。每项证据须与当前报告一致。</span></label>
+<p id="restoreHint" class="tiny" hidden>要继续上一次复核，请点击工作台顶栏的「恢复复核单」，选择先前保存的 Markdown。</p>
+<p id="restoreStatus" role="status"></p>
 <div id="briefItems"></div>
 <div id="briefOutput" hidden>
 <textarea id="briefText" readonly rows="8" aria-label="复核单全文"></textarea>
@@ -566,6 +573,101 @@ function checkReply(packet,raw) {
 }
 
 "use strict";
+// Restore our own generated Markdown only. File contents cannot supply
+// executable actions, selectors or board facts: rebuild those from the new
+// report. Accept all selected records or leave the current selection intact.
+function watchIssue(tracked,row) {
+  const ref = row.before === null ? tracked.after_ref : tracked.before_ref;
+  return {...row, ref, before_ref:tracked.before_ref, after_ref:tracked.after_ref,
+    kind:"watch", label:"接口追踪", old:{others:row.lost,peers:row.removed},
+    new:{others:row.gained,peers:row.added}};
+}
+
+function selectionFor(item,index,note="") {
+  const fact = briefRecord(item,index);
+  const label = item ? item.netName || endpoint(item.ref,item.pin) || "NET" : "";
+  const name = (label ? label+" · " : "")+fact.type;
+  return {name,fact,item,note};
+}
+
+function findProbe(fact,index) {
+  const versions = index.board ? ["board"] : ["before","after"];
+  for (const side of versions) {
+    const entry = fact[side];
+    if (!entry) continue;
+    if (fact.type === "同名网络" && index[side].nets.has(entry.net)) {
+      return probeFor(index,side,{net:entry.net});
+    }
+    const part = index[side].parts.get(entry.ref);
+    if (!part) continue;
+    if (fact.type === "器件实测") return probeFor(index,side,{ref:entry.ref});
+    if (fact.type === "引脚实测" && typeof fact.pin==="string" && Object.hasOwn(part.pins,fact.pin)) {
+      return probeFor(index,side,{ref:entry.ref,pin:fact.pin});
+    }
+  }
+  return null;
+}
+
+function restoreReview(text,result,index,issues) {
+  const match = /(?:^|\n)```json\n([\s\S]*?)\n```\s*$/.exec(text.replace(/\r\n/g,"\n"));
+  const invalid = "请使用本版本直接保存的复核单或核对记录 Markdown，保留原始 JSON 区块。";
+  if (!match) throw Error(invalid);
+  let data;
+  try {
+    data = JSON.parse(match[1]);
+    if (!Array.isArray(data?.evidence) || !data.evidence.length || match[1]!==briefJSON(data)) throw Error();
+  } catch {
+    throw Error(invalid);
+  }
+  if (JSON.stringify(data.summary)!==JSON.stringify(briefSummary(result))) {
+    throw Error("板数据、检查方式或计数已变化。请打开对应版本的报告，核实选板和清单。");
+  }
+  const wanted = new Set(), ordered = [];
+  for (const [n,row] of data.evidence.entries()) {
+    const label = "E"+String(n+1).padStart(2,"0");
+    if (row?.id!==label) throw Error(invalid);
+    const {id,question="",...fact} = row;
+    if (typeof question!=="string" || /[\r\n]/.test(question)) throw Error(invalid);
+    const key = JSON.stringify(fact);
+    if (wanted.has(key)) throw Error(label+" 重复选择了同一份证据。");
+    wanted.add(key);
+    ordered.push({id,key,fact,question});
+  }
+  const fresh = new Map();
+  function consider(item) {
+    const selection = selectionFor(item,index);
+    const key = JSON.stringify(selection.fact);
+    if (wanted.has(key)) fresh.set(key,selection);
+  }
+  consider(null);
+  for (const item of issues) consider(item);
+  if (result.watch) for (const row of result.watch.rows) consider(watchIssue(result.watch,row));
+  const rows = new Map();
+  for (const {id,key,fact,question} of ordered) {
+    if (!fresh.has(key)) {
+      const probe = findProbe(fact,index);
+      if (probe) consider(probe);
+    }
+    const selection = fresh.get(key);
+    if (!selection) throw Error(id+" 与本次证据不符。请核对原始文件名、行号、追踪位号和审批表。");
+    rows.set(key,{...selection,note:question});
+  }
+  const packet = reviewPacket(result,rows.values());
+  if (data.replies !== undefined) {
+    if (!Array.isArray(data.replies)) throw Error(invalid);
+    const array = data.replies.map(item=>[item?.id,item?.quote,item?.task,item?.step]);
+    const reply = briefJSON(array);
+    const checked = checkReply(packet,reply);
+    if (!checked.ok || briefJSON({summary:packet.summary,evidence:packet.evidence,replies:checked.items})!==match[1]) {
+      throw Error("回复与当前选中证据不符，请核实问题和回复版本。");
+    }
+    return {rows,reply};
+  }
+  if (briefJSON(packet)!==match[1]) throw Error(invalid);
+  return {rows,reply:""};
+}
+
+"use strict";
 // Only these facts go into the handoff. Never stringify the whole case, the
 // design inventory, or the DOM. Case-local selections exist only in this tab.
 const selections = new WeakMap();
@@ -576,6 +678,11 @@ function connectWorkbench() {
     if (event.source !== window.parent || workbenchPort || event.data !== "boardproof-export-port" ||
         event.ports.length!==1 || !/^http:\/\/127\.0\.0\.1:\d+$/.test(event.origin)) return;
     workbenchPort = event.ports[0];
+    workbenchPort.onmessage = event=>{
+      if (event.data?.kind === "restore" && event.data.file instanceof File) restoreFile(event.data.file);
+    };
+    byId("restoreField").hidden = true;
+    byId("restoreHint").hidden = !!getSelectionRows().size;
     byId("saveBrief").disabled = byId("saveReply").disabled = false;
   });
   byId("saveBrief").disabled = byId("saveReply").disabled = true;
@@ -672,6 +779,8 @@ function getSelectionRows() {
 function refreshBrief() {
   const rows = getSelectionRows();
   byId("briefLabel").textContent = "复核单 · " + rows.size + " 项";
+  byId("restoreField").hidden = !!workbenchPort || !!rows.size;
+  byId("restoreHint").hidden = !workbenchPort || !!rows.size;
   byId("briefOutput").hidden = !rows.size;
   byId("briefText").value = rows.size ? briefText(report,rows.values()) : "";
   if (!rows.size) replies.delete(current);
@@ -696,11 +805,23 @@ function drawBriefItems() {
     note.setAttribute("aria-label",id+" 复核问题");
     note.oninput = ()=>{
       row.note = note.value;
+      byId("restoreStatus").textContent = "";
       byId("briefText").value = briefText(report,rows.values());
       resetReply();
     };
-    item.append($("span",id+" · "+row.name),note,control("移除 "+id,()=>{
+    item.append($("span",id+" · "+row.name),note);
+    if (row.item) item.append(control("定位 "+id,()=>{
+      const picked = row.item;
+      byId("brief").open = false;
+      if (picked.kind==="probe") {
+        openProbe(picked.origin,{ref:picked.ref,pin:picked.pin,net:picked.netName});
+      } else if (picked.kind==="watch") choose(picked);
+      else jump(picked);
+      byId("detail").scrollIntoView({block:"nearest"});
+    }));
+    item.append(control("移除 "+id,()=>{
       rows.delete(key);
+      byId("restoreStatus").textContent = "";
       refreshBrief();
       drawDetail();
     }));
@@ -708,14 +829,13 @@ function drawBriefItems() {
   }
 }
 function briefAction(container, item) {
-  const fact = briefRecord(item,catalog);
-  const key = JSON.stringify(fact);
+  const selection = selectionFor(item,catalog);
+  const key = JSON.stringify(selection.fact);
   const rows = getSelectionRows();
-  const label = item?.kind === "probe" ? item.netName || keyOf(item) : item ? keyOf(item) : "";
-  const name = (label ? label + " · " : "") + fact.type;
   const line = $("div",null,"briefAction flex spread wrap");
   const button = control("",()=>{
-    if (!rows.has(key)) rows.set(key,{name,fact,note:""});
+    if (!rows.has(key)) rows.set(key,selection);
+    byId("restoreStatus").textContent = "";
     refreshBrief();
     update();
   });
@@ -769,7 +889,38 @@ function runReplyCheck() {
   for (const item of checked.items) area.append($("p",item.id+" · "+item.task+"　"+item.step));
   return {summary:packet.summary,evidence:packet.evidence,replies:checked.items};
 }
+async function restoreFile(file) {
+  const field = byId("restoreFile"), message = byId("restoreStatus");
+  const target = current;
+  field.value = "";
+  if (!file || field.disabled || getSelectionRows().size) return;
+  byId("brief").open = true;
+  field.disabled = true;
+  message.className = "";
+  message.textContent = "正在逐项核对…";
+  try {
+    if (!/\.md$/i.test(file.name) || file.size>4*1024*1024) throw Error("请选取不超过 4 MiB 的 Markdown 文件。");
+    const bytes = await file.arrayBuffer();
+    if (current!==target || getSelectionRows().size) return;
+    const data = restoreReview(new TextDecoder("utf-8",{fatal:true}).decode(bytes),report,catalog,entries);
+    selections.set(current,data.rows);
+    if (data.reply) replies.set(current,data.reply);
+    byId("replyBox").open = !!data.reply;
+    refreshBrief();
+    drawDetail();
+    if (data.reply) runReplyCheck();
+    message.textContent = "已恢复 "+data.rows.size+" 项证据和问题"+(data.reply ? "，已重新核对回复。" : "。");
+  } catch (error) {
+    if (current!==target) return;
+    message.className = "warn";
+    message.textContent = "没有恢复。"+(error.name==="Error" ? error.message : "请检查文件编码和内容。");
+  } finally {
+    field.disabled = false;
+    if (current===target) message.scrollIntoView({block:"center"});
+  }
+}
 function bindBrief() {
+  byId("restoreFile").onchange = event=>restoreFile(event.target.files[0]);
   byId("brief").ontoggle = ()=>{if (byId("brief").open) drawBriefItems();};
   byId("selectBrief").onclick = ()=>{byId("briefText").focus(); byId("briefText").select();};
   byId("saveBrief").onclick = ()=>{
@@ -785,6 +936,7 @@ function bindBrief() {
   };
   byId("replyText").oninput = ()=>{
     replies.set(current,byId("replyText").value);
+    byId("restoreStatus").textContent = "";
     resetReply();
   };
   byId("checkReply").onclick = ()=>{
@@ -908,6 +1060,7 @@ const selectCase = index => {
   report = current.result;
   byId("brief").open = false;
   byId("replyBox").open = false;
+  byId("restoreStatus").textContent = "";
   byId("briefItems").replaceChildren();
   refreshBrief();
   lint = report.lint;
@@ -997,10 +1150,7 @@ const selectCase = index => {
       (tracked.identity_changed ? "　身份待核" : "")));
     watchBlock.open = true;
     for (const row of tracked.rows) {
-      const ref = row.before === null ? tracked.after_ref : tracked.before_ref;
-      const issue = {...row, ref, before_ref:tracked.before_ref, after_ref:tracked.after_ref,
-        kind:"watch", label:"接口追踪", old:{others:row.lost,peers:row.removed},
-        new:{others:row.gained,peers:row.added}};
+      const issue = watchIssue(tracked,row);
       const line = control("", () => {
         choose(issue);
         line.setAttribute("aria-pressed","true");

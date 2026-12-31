@@ -105,6 +105,7 @@ const selectCase = index => {
   report = current.result;
   byId("brief").open = false;
   byId("replyBox").open = false;
+  byId("restoreStatus").textContent = "";
   byId("briefItems").replaceChildren();
   refreshBrief();
   lint = report.lint;
@@ -194,10 +195,7 @@ const selectCase = index => {
       (tracked.identity_changed ? "　身份待核" : "")));
     watchBlock.open = true;
     for (const row of tracked.rows) {
-      const ref = row.before === null ? tracked.after_ref : tracked.before_ref;
-      const issue = {...row, ref, before_ref:tracked.before_ref, after_ref:tracked.after_ref,
-        kind:"watch", label:"接口追踪", old:{others:row.lost,peers:row.removed},
-        new:{others:row.gained,peers:row.added}};
+      const issue = watchIssue(tracked,row);
       const line = control("", () => {
         choose(issue);
         line.setAttribute("aria-pressed","true");

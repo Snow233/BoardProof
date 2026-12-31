@@ -91,6 +91,7 @@ python3 -B boardproof.py old/project.eprj3 new/project.eprj3 --before-pcb Main -
 - **追一条线**。在[全板查找](docs/explorer.md)里搜 `J1.3`，查看两侧的同网端点。用 [`--watch J1`](docs/watch.md) 跟踪旧版接口，用 [`--impact`](docs/impact.md) 检查网络拆分、合并与影响范围。
 - **核对物料**。[`--bom`](docs/bom.md) 汇总型号、封装和参数变化，区分替换与整件增删。
 - **发起复核**。点「加入复核单」，附上问题，预览[只含所选证据与整体计数的 Markdown](docs/brief.md)。贴回同事或 AI 的答复，可以检查漏项、重复和引文是否与本次证据一致。建议的正确性仍需人工判断。工具不会主动把设计交给模型，分享前请检查保密范围，HTML 内嵌完整的已解析板数据。
+- **继续上次的审查**。在同版报告中[恢复已保存的复核单或回复](docs/brief.md#隔天继续复核)。导入时会从当前报告重新匹配证据，点击「定位 E01」可回到原始变更。
 - **接入代码评审**。可把 [Markdown 摘要](docs/markdown.md)和 [SARIF 2.1.0](docs/sarif.md)接入 CI。`python3 -B tools/package_release.py` 从干净的 Git 提交生成公开交付包。
 
 ## 方法与边界

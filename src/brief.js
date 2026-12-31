@@ -9,6 +9,11 @@ function connectWorkbench() {
     if (event.source !== window.parent || workbenchPort || event.data !== "boardproof-export-port" ||
         event.ports.length!==1 || !/^http:\/\/127\.0\.0\.1:\d+$/.test(event.origin)) return;
     workbenchPort = event.ports[0];
+    workbenchPort.onmessage = event=>{
+      if (event.data?.kind === "restore" && event.data.file instanceof File) restoreFile(event.data.file);
+    };
+    byId("restoreField").hidden = true;
+    byId("restoreHint").hidden = !!getSelectionRows().size;
     byId("saveBrief").disabled = byId("saveReply").disabled = false;
   });
   byId("saveBrief").disabled = byId("saveReply").disabled = true;
@@ -105,6 +110,8 @@ function getSelectionRows() {
 function refreshBrief() {
   const rows = getSelectionRows();
   byId("briefLabel").textContent = "复核单 · " + rows.size + " 项";
+  byId("restoreField").hidden = !!workbenchPort || !!rows.size;
+  byId("restoreHint").hidden = !workbenchPort || !!rows.size;
   byId("briefOutput").hidden = !rows.size;
   byId("briefText").value = rows.size ? briefText(report,rows.values()) : "";
   if (!rows.size) replies.delete(current);
@@ -129,11 +136,23 @@ function drawBriefItems() {
     note.setAttribute("aria-label",id+" 复核问题");
     note.oninput = ()=>{
       row.note = note.value;
+      byId("restoreStatus").textContent = "";
       byId("briefText").value = briefText(report,rows.values());
       resetReply();
     };
-    item.append($("span",id+" · "+row.name),note,control("移除 "+id,()=>{
+    item.append($("span",id+" · "+row.name),note);
+    if (row.item) item.append(control("定位 "+id,()=>{
+      const picked = row.item;
+      byId("brief").open = false;
+      if (picked.kind==="probe") {
+        openProbe(picked.origin,{ref:picked.ref,pin:picked.pin,net:picked.netName});
+      } else if (picked.kind==="watch") choose(picked);
+      else jump(picked);
+      byId("detail").scrollIntoView({block:"nearest"});
+    }));
+    item.append(control("移除 "+id,()=>{
       rows.delete(key);
+      byId("restoreStatus").textContent = "";
       refreshBrief();
       drawDetail();
     }));
@@ -141,14 +160,13 @@ function drawBriefItems() {
   }
 }
 function briefAction(container, item) {
-  const fact = briefRecord(item,catalog);
-  const key = JSON.stringify(fact);
+  const selection = selectionFor(item,catalog);
+  const key = JSON.stringify(selection.fact);
   const rows = getSelectionRows();
-  const label = item?.kind === "probe" ? item.netName || keyOf(item) : item ? keyOf(item) : "";
-  const name = (label ? label + " · " : "") + fact.type;
   const line = $("div",null,"briefAction flex spread wrap");
   const button = control("",()=>{
-    if (!rows.has(key)) rows.set(key,{name,fact,note:""});
+    if (!rows.has(key)) rows.set(key,selection);
+    byId("restoreStatus").textContent = "";
     refreshBrief();
     update();
   });
@@ -202,7 +220,38 @@ function runReplyCheck() {
   for (const item of checked.items) area.append($("p",item.id+" · "+item.task+"　"+item.step));
   return {summary:packet.summary,evidence:packet.evidence,replies:checked.items};
 }
+async function restoreFile(file) {
+  const field = byId("restoreFile"), message = byId("restoreStatus");
+  const target = current;
+  field.value = "";
+  if (!file || field.disabled || getSelectionRows().size) return;
+  byId("brief").open = true;
+  field.disabled = true;
+  message.className = "";
+  message.textContent = "正在逐项核对…";
+  try {
+    if (!/\.md$/i.test(file.name) || file.size>4*1024*1024) throw Error("请选取不超过 4 MiB 的 Markdown 文件。");
+    const bytes = await file.arrayBuffer();
+    if (current!==target || getSelectionRows().size) return;
+    const data = restoreReview(new TextDecoder("utf-8",{fatal:true}).decode(bytes),report,catalog,entries);
+    selections.set(current,data.rows);
+    if (data.reply) replies.set(current,data.reply);
+    byId("replyBox").open = !!data.reply;
+    refreshBrief();
+    drawDetail();
+    if (data.reply) runReplyCheck();
+    message.textContent = "已恢复 "+data.rows.size+" 项证据和问题"+(data.reply ? "，已重新核对回复。" : "。");
+  } catch (error) {
+    if (current!==target) return;
+    message.className = "warn";
+    message.textContent = "没有恢复。"+(error.name==="Error" ? error.message : "请检查文件编码和内容。");
+  } finally {
+    field.disabled = false;
+    if (current===target) message.scrollIntoView({block:"center"});
+  }
+}
 function bindBrief() {
+  byId("restoreFile").onchange = event=>restoreFile(event.target.files[0]);
   byId("brief").ontoggle = ()=>{if (byId("brief").open) drawBriefItems();};
   byId("selectBrief").onclick = ()=>{byId("briefText").focus(); byId("briefText").select();};
   byId("saveBrief").onclick = ()=>{
@@ -218,6 +267,7 @@ function bindBrief() {
   };
   byId("replyText").oninput = ()=>{
     replies.set(current,byId("replyText").value);
+    byId("restoreStatus").textContent = "";
     resetReply();
   };
   byId("checkReply").onclick = ()=>{

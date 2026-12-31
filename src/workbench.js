@@ -210,6 +210,7 @@ function connectExports(frame) {
   if (exportPort) exportPort.close();
   const channel = new MessageChannel();
   exportPort = channel.port1;
+  el("importReview").hidden = hasNotes;
   exportPort.onmessage = event=>{
     if (exportPort !== channel.port1 || el("out").hidden) return;
     const file = event.data;
@@ -228,6 +229,18 @@ function connectExports(frame) {
   // owns both fixed filenames and URLs. Neither text nor URLs go to Python.
   frame.contentWindow.postMessage("boardproof-export-port","*",[channel.port2]);
 }
+el("importFile").onchange = ()=>{
+  const file = el("importFile").files[0];
+  el("importFile").value = "";
+  if (!file || !exportPort || hasNotes || el("out").hidden) return;
+  if (!/\.md$/i.test(file.name) || file.size>4*1024*1024) {
+    el("previewInfo").hidden = false;
+    el("previewInfo").textContent = "请选择本工具保存的 Markdown 复核文件，大小不超过 4 MiB。";
+    return;
+  }
+  el("previewInfo").hidden = true;
+  exportPort.postMessage({kind:"restore",file});
+};
 window.addEventListener("message", event=>{
   const frame = el("frame");
   // srcdoc runs in a sandbox with a distinct opaque origin. Listen only to
@@ -235,6 +248,7 @@ window.addEventListener("message", event=>{
   if (event.source !== frame.contentWindow || event.origin !== "null" || !frame.hasAttribute("srcdoc")) return;
   if (event.data === "boardproof-has-notes" || event.data === "boardproof-no-notes") {
     hasNotes = event.data === "boardproof-has-notes";
+    el("importReview").hidden = hasNotes || !exportPort;
     if (!hasNotes) el("leaveNotice").hidden = true;
     return;
   }
@@ -254,6 +268,7 @@ function clearResult() {
   clearTimeout(previewTimer);
   if (exportPort) exportPort.close();
   exportPort = null;
+  el("importReview").hidden = true;
   hasNotes = false;
   el("leaveNotice").hidden = true;
   expandReport(false);
