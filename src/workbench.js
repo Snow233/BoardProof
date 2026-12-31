@@ -23,6 +23,10 @@ const sampleData = JSON.parse(el("samples").textContent);
 const extensions = ".zip,.epcb2,.net,.json";
 const limit = 128*1024*1024;
 let mode = "compare", files = {}, urls = [], busy = false;
+// Keep File references only for this tab. Switching modes must not mix a
+// comparison plan with the NC list or silently reset the engineer's checks.
+const drafts = new Map();
+const toggles = ["impact","bom","strict"];
 const formatSize = size=>size >= 1048576 ? (size/1048576).toFixed(1)+" MiB"
   : size < 1024 ? size+" B" : (size/1024).toFixed(1)+" KiB";
 function error(message) {
@@ -41,7 +45,7 @@ function element(tag,cls,text) {
   if (text) node.textContent = text;
   return node;
 }
-function slot(role, title, accept) {
+function slot(role, title, accept, previousBoard="") {
   const fixed = role === "plan";
   const section = element("div","slot"), tag = element("div","tag"), drop = element("label","drop");
   const remove = element("button","remove","移除");
@@ -103,11 +107,22 @@ function slot(role, title, accept) {
   };
   remove.onclick = ()=>select(null);
   select(files[role]);
+  if (!board.hidden) choice.value = previousBoard;
   return section;
 }
-function setup(value, sample=false) {
+function switchMode(value) {
+  if (value === mode || busy) return;
+  drafts.set(mode, {
+    files, watch:el("watch").value, left:el("leftBoard").value, right:el("rightBoard")?.value,
+    checks:Object.fromEntries(toggles.map(key=>[key, el(key).checked]))
+  });
+  const previous = drafts.get(value);
+  drafts.delete(value);
+  setup(value, false, previous);
+}
+function setup(value, sample=false, previous={}) {
   mode = value;
-  files = {};
+  files = previous.files || {};
   if (sample) {
     for (const [role,[name,data]] of Object.entries(sampleData[value])) {
       files[role] = new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],name);
@@ -116,8 +131,8 @@ function setup(value, sample=false) {
   const m = modes[value];
   for (const tab of document.querySelectorAll("[data-mode]")) tab.setAttribute("aria-pressed",String(tab.dataset.mode===mode));
   for (const id of ["prompt","hint","note","sample"]) el(id).textContent = m[id];
-  el("cards").replaceChildren(slot("left",m.left,mode==="sync"?".net,.json":extensions));
-  if (m.right) el("cards").append(slot("right",m.right,extensions));
+  el("cards").replaceChildren(slot("left",m.left,mode==="sync"?".net,.json":extensions,previous.left));
+  if (m.right) el("cards").append(slot("right",m.right,extensions,previous.right));
   el("plan").hidden = !m.plan;
   el("plan").replaceChildren();
   if (m.plan) el("plan").append(slot("plan",m.plan,mode==="lint"?".csv":".csv,.json"));
@@ -125,17 +140,36 @@ function setup(value, sample=false) {
   el("bomLabel").hidden = mode!=="compare";
   el("strictLabel").hidden = mode==="sync";
   el("strictText").textContent = m.strict || "";
-  el("watch").value = "";
-  for (const key of ["impact","bom","strict"]) el(key).checked = true;
+  el("watch").value = previous.watch || "";
+  for (const key of toggles) el(key).checked = previous.checks?.[key] ?? true;
   error("");
   summary();
 }
+let previewTimer;
+window.addEventListener("message", event=>{
+  const frame = el("frame");
+  // srcdoc runs in a sandbox with a distinct opaque origin. Listen only to
+  // this frame's ready signal, never trust content supplied by a message.
+  if (event.source !== frame.contentWindow || event.origin !== "null" ||
+      event.data !== "boardproof-preview-ready" || !frame.hasAttribute("srcdoc")) return;
+  clearTimeout(previewTimer);
+  el("previewInfo").hidden = true;
+});
+function expandReport(expanded) {
+  el("out").classList.toggle("expanded",expanded);
+  el("expand").textContent = expanded ? "恢复预览" : "放大预览";
+  el("expand").setAttribute("aria-pressed",String(expanded));
+  document.querySelector("header").hidden = expanded;
+}
+el("expand").onclick = ()=>expandReport(!el("out").classList.contains("expanded"));
 function clearResult() {
+  clearTimeout(previewTimer);
+  expandReport(false);
   el("out").hidden = true;
-  el("frame").removeAttribute("src");
+  el("frame").removeAttribute("srcdoc");
   for (const url of urls) URL.revokeObjectURL(url);
   urls = [];
-  for (const key of ["openReport","html","json","markdown","sarif"]) el(key).removeAttribute("href");
+  for (const key of ["html","json","markdown","sarif"]) el(key).removeAttribute("href");
 }
 function show(data) {
   const types = {html:"text/html",json:"application/json",markdown:"text/markdown",sarif:"application/sarif+json"};
@@ -144,13 +178,21 @@ function show(data) {
     el(key).href = url;
     urls.push(url);
   }
-  el("openReport").href = el("html").href;
-  el("frame").src = el("html").href;
   el("setup").hidden = el("help").hidden = true;
   el("out").hidden = false;
-  el("status").className = data.status ? "warn" : "";
-  el("status").textContent = data.status ? "退出 1 · 请复核" : "退出 0 · 已生成报告";
+  const info = el("previewInfo");
+  info.textContent = "正在准备交互预览…";
+  info.hidden = false;
+  // The downloaded HTML stays self-contained. Some embedded browsers block
+  // navigating sandboxed subframes to blob: even though downloads succeed.
+  el("frame").srcdoc = data.html;
+  previewTimer = setTimeout(()=>{
+    info.textContent = "尚未显示预览。可点上方 HTML 保存报告，双击下载的文件继续复核。";
+  },6000);
+  el("status").className = data.attention ? "warn" : "";
+  el("status").textContent = "退出 " + data.status + " · " + data.summary;
   window.scrollTo(0,0);
+  el("back").focus({preventScroll:true});
 }
 async function run() {
   if (busy) return;
@@ -174,7 +216,7 @@ async function run() {
       headers:{"Content-Type":"application/octet-stream","X-BoardProof-Key":localKey}});
     const data = await response.json();
     if (response.ok) show(data);
-    else error(data.error || "无法核对所选文件，请重新选择。");
+    else error((data.status===2 ? "输入错误 · 退出 2 · " : "") + (data.error || "无法核对所选文件，请重新选择。"));
   } catch {
     error("未能取得本机报告。请确认终端中的工作台仍在运行，并使用本次启动的地址。");
   } finally {
@@ -191,7 +233,5 @@ el("back").onclick = ()=>{
   el("setup").hidden = el("help").hidden = false;
   window.scrollTo(0,0);
 };
-for (const tab of document.querySelectorAll("[data-mode]")) tab.onclick = ()=>{
-  if (tab.dataset.mode!==mode) setup(tab.dataset.mode);
-};
+for (const tab of document.querySelectorAll("[data-mode]")) tab.onclick = ()=>switchMode(tab.dataset.mode);
 setup(mode);

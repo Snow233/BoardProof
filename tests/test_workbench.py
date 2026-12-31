@@ -1,9 +1,13 @@
 """Security and round-trip tests for the optional loopback workbench."""
 import io
 import json
+from email.message import Message
 from pathlib import Path
+import re
 import tempfile
 import unittest
+from unittest.mock import patch
+import zipfile
 
 from tools import workbench
 
@@ -31,6 +35,130 @@ def payload(mode, files, **overrides):
 
 
 class Workbench(unittest.TestCase):
+    @staticmethod
+    def review(mode, files=None, **options):
+        if files is None:
+            files = [(role, EXAMPLES / name) for role, name in workbench.SAMPLES[mode].items()]
+        _, data = payload(mode, files, **options)
+        return workbench.review(io.BytesIO(data), len(data))
+
+    def test_review_status_is_distinct_from_process_success(self):
+        left, right = EXAMPLES / "base/pcb/Main.epcb2", EXAMPLES / "swap/pcb/Main.epcb2"
+        for mode, files, options, expected in [
+                ("compare", [("left", left), ("right", right)], {"strict": False}, (0, True, "待核对")),
+                ("compare", [("left", left), ("right", left)], {}, (0, False, "无差异")),
+                ("compare", None, {"strict": False}, (1, True, "清单不符")),
+                ("lint", None, {"strict": False}, (0, True, "待核 1 项")),
+                ("lint", [("left", EXAMPLES / "spare.json"), ("plan", EXAMPLES / "spare-nc.csv")],
+                 {}, (0, False, "无错误或警告")),
+                ("sync", None, {}, (1, True, "图板差异 2 脚")),
+                ("sync", [("left", EXAMPLES / "schematic.net"), ("right", left)],
+                 {}, (0, False, "图板一致 37 脚"))]:
+            with self.subTest(expected=expected):
+                result = self.review(mode, files, **options)
+                self.assertEqual((result["status"], result["attention"], result["summary"]), expected)
+
+    def test_inline_sandbox_and_downloads_agree(self):
+        page = workbench.page("sample-key").decode()
+        self.assertIn('sandbox="allow-scripts allow-downloads"', page)
+        self.assertIn('srcdoc = data.html', page)
+        self.assertNotIn("allow-same-origin", page)
+        for mode in workbench.SAMPLES:
+            with self.subTest(mode=mode):
+                output = self.review(mode)
+                raw = re.search(r'id="cases">(.*?)</script>', output["html"], re.S)
+                self.assertIsNotNone(raw)
+                case, = json.loads(raw[1])
+                self.assertEqual(case["result"], json.loads(output["json"]))
+                self.assertIn("boardproof-preview-ready", output["html"])
+                self.assertNotIn("boardproof-local-", str(output))
+                self.assertIn(case["title"], output["markdown"])
+                findings = json.loads(output["sarif"])["runs"][0]["results"]
+                self.assertEqual(len(findings), {"compare": 4, "sync": 2, "lint": 1}[mode])
+
+    def test_same_basename_two_revisions_and_csv_evidence(self):
+        output = self.review("compare", watch="J1")
+        swap, _, device, _ = json.loads(output["json"])["issues"]
+        for field in ("before_source", "after_source"):
+            self.assertEqual(swap[field], {"file": "Main.epcb2", "lines": [33]})
+            self.assertEqual(device[field], {"file": "Main.epcb2", "lines": [39]})
+        self.assertEqual(swap["plan_source"], {"file": "swap-plan.csv", "lines": [2]})
+        first = json.loads(output["sarif"])["runs"][0]["results"][0]
+        locations = first["locations"] + first["relatedLocations"]
+        self.assertEqual({r["properties"]["role"]: r["physicalLocation"]["region"]["startLine"]
+                          for r in locations}, {"before_source": 33, "after_source": 33, "plan_source": 2})
+        self.assertIn("swap-plan.csv#2", output["markdown"])
+        self.assertIn("TS-06B", output["markdown"])
+
+    def test_zip_name_and_selector_retry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "板卡.zip"
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.write(next((EXAMPLES / "base").glob("*.eprj3")), "项目/a.eprj3")
+                archive.write(EXAMPLES / "base/pcb/Main.epcb2", "项目/pcb/Main.epcb2")
+            files = [("left", path), ("right", path)]
+            with self.assertRaisesRegex(ValueError, "板卡.zip.*可选 Main"):
+                self.review("compare", files, after_pcb="Wrong")
+            got = self.review("compare", files, before_pcb="Main", after_pcb="ba01000000000002")
+            self.assertEqual(got["summary"], "无差异")
+            self.assertIn("板卡.zip", got["markdown"])
+
+    def test_invalid_input_does_not_leave_temp_files(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("tempfile.tempdir", tmp):
+            with self.assertRaisesRegex(ValueError, "Missing"):
+                self.review("compare", watch="Missing")
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+            self.assertEqual(self.review("compare", watch="J1")["status"], 1)
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+
+    def test_design_text_stays_json_in_srcdoc(self):
+        label = "</script><b>&原理图</b>"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "测试.json"
+            path.write_text(json.dumps({"name": label, "parts": [{"ref": "R1", "pins": {"1": label}}]}))
+            output = self.review("lint", [("left", path)])
+        self.assertNotIn(label, output["html"])
+        embedded = re.search(r'id="cases">(.*?)</script>', output["html"], re.S)
+        self.assertEqual(json.loads(embedded[1])[0]["board"]["name"], label)
+
+    def test_reject_extra_fields_options_and_short_stream(self):
+        files = [("left", EXAMPLES / "base/pcb/Main.epcb2"), ("right", EXAMPLES / "swap/pcb/Main.epcb2")]
+        meta, raw = payload("compare", files)
+        total = sum(f["size"] for f in meta["files"])
+        for fields in ({"eda": "/tmp"}, {"impact": 1}, {"strict": "0"}, {"before_pcb": "Main"},
+                       {"mode": "sync"}, {"mode": "lint"}, {"watch": " J1"}, {"watch": "x"*513}):
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                workbench._validate(dict(meta, **fields), total)
+        with self.assertRaisesRegex(ValueError, "输入不完整"):
+            workbench.review(io.BytesIO(raw[:-1]), len(raw))
+        for data, length in ((b"a"*workbench.META_LIMIT+b"\n", workbench.META_LIMIT+1),
+                             (b"", workbench.LIMIT + workbench.META_LIMIT+1), (b"", 0),
+                             (b'{"mode":1,"mode":2}\n', 20)):
+            with self.subTest(length=length), self.assertRaises(ValueError):
+                workbench.review(io.BytesIO(data), length)
+
+    def test_request_headers_are_unambiguous(self):
+        address = ("127.0.0.1", 4321)
+        ok = {"Host": "127.0.0.1:4321", "Origin": "http://127.0.0.1:4321",
+              "Content-Type": "application/octet-stream", "Content-Length": "25", "X-BoardProof-Key": "token"}
+
+        def accepted(headers):
+            return workbench.allowed_request(headers, address, "token", post=True)
+
+        self.assertTrue(accepted(ok))
+        for key in ok:
+            with self.subTest(key=key):
+                self.assertFalse(accepted({k: v for k, v in ok.items() if k != key}))
+                duplicated = Message()
+                for k, v in ok.items():
+                    duplicated[k] = v
+                duplicated[key.lower()] = ok[key]
+                self.assertFalse(accepted(duplicated))
+        for k, value in (("Origin", "null"), ("Host", "localhost:4321"), ("X-BoardProof-Key", "密钥"),
+                         ("Content-Type", "text/plain"), ("Content-Length", "2_5"), ("Content-Length", "-25"),
+                         ("Transfer-Encoding", "chunked"), ("Origin", "http://127.0.0.1:1234")):
+            self.assertFalse(accepted({**ok, k: value}))
+
     def test_validate_exact_roles_and_no_paths(self):
         left = EXAMPLES / "base/pcb/Main.epcb2"
         meta, raw = payload("compare", [("left", left), ("right", left)])

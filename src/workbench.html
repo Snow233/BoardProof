@@ -47,10 +47,16 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--green);margin:0}
 button.primary{color:#fff;background:var(--green);border-color:var(--green);padding:10px 26px;font-size:15px}
 button.primary:hover{background:#03594d}#error{color:#873814;background:#fff1e6;border:1px solid #f1c8af;border-radius:10px;padding:12px 16px;overflow-wrap:anywhere;margin:0 0 14px}
 footer{padding:18px 0 32px}footer details{margin-top:10px}summary{cursor:pointer}footer p{max-width:850px;margin-top:8px}
-#out{width:min(97vw,1500px);margin:15px auto 20px}.resultbar{justify-content:space-between;gap:9px;margin-bottom:12px}
-.downloads{gap:8px}.downloads a,#openReport{text-decoration:none;padding:6px 12px;background:white;border-radius:7px;border:1px solid var(--line);font-size:13px}
-#openReport{color:#fff;background:var(--green)}#status{padding:5px 10px;border-radius:6px;font-weight:600;background:var(--mint);color:var(--green)}
+#out{width:min(97%,1500px);margin:15px auto 20px}.resultbar{justify-content:space-between;gap:9px;margin-bottom:12px}
+.downloads{gap:8px}.downloads a,#expand{text-decoration:none;padding:6px 12px;background:white;border-radius:7px;border:1px solid var(--line);font-size:13px}
+#expand{color:#fff;background:var(--green)}#status{padding:5px 10px;border-radius:6px;font-weight:600;background:var(--mint);color:var(--green)}
 #status.warn{color:#9b401c;background:#ffe8d7}#frame{display:block;width:100%;height:calc(100vh - 144px);min-height:530px;border:1px solid var(--line);border-radius:12px;background:white}
+#previewInfo{padding:12px 16px;background:#fff2dd;border-radius:10px;margin:8px 0}
+#out.expanded{position:fixed;inset:0;margin:0;width:100%;padding:0;background:var(--paper);display:flex;flex-direction:column;z-index:2}
+#out.expanded .resultbar{background:#fff;padding:7px 12px;border-bottom:1px solid var(--line);margin:0}
+#out.expanded #frame{min-height:0;flex:1;border:none;border-radius:0}
+@media(max-width:640px){.downloads{gap:5px}.downloads a,#expand{font-size:12px;padding:5px 7px}.downloads span{display:none}
+#back,#status{font-size:12px;padding:6px 8px}.resultbar{gap:8px}.resultbar .row{gap:6px}}
 @media(max-width:820px){.setup{grid-template-columns:1fr;padding:16px;gap:18px}.settings{border-top:1px solid var(--line);border-left:0;padding:16px 0 0}.drop{min-height:120px}.actions{padding:14px 16px}.tabs button{font-size:13px}.tabs svg{display:none}.top{margin-bottom:14px}main{margin-top:18px}.cards{margin-top:15px}.brand small{display:none}}
 @media(max-width:480px){header{padding:11px 4vw}.brand{font-size:18px}nav span{display:none}.cards{gap:10px}.top{gap:10px}.tabs button{padding:13px 0 11px}.slot .drop{min-height:105px}.drop svg{width:25px;height:25px}.tag{margin-bottom:6px}#frame{min-height:640px}}
 </style>
@@ -94,14 +100,16 @@ footer{padding:18px 0 32px}footer details{margin-top:10px}summary{cursor:pointer
 <div class="resultbar"><div class="row">
 <button id="back">← 调整输入</button><span id="status" role="status"></span>
 </div>
-<div class="downloads"><a id="openReport" target="_blank" rel="noopener">单独打开报告 ↗</a><span class="muted">保存</span>
+<div class="downloads"><button id="expand" aria-controls="frame" aria-pressed="false">放大预览</button><span class="muted">保存</span>
 <a id="html" download="BoardProof.html">HTML</a><a id="json" download="BoardProof.json">JSON</a>
 <a id="markdown" download="BoardProof.md">Markdown</a><a id="sarif" download="BoardProof.sarif">SARIF</a></div>
 </div>
+<p id="previewInfo" role="status" hidden></p>
 <iframe id="frame" sandbox="allow-scripts allow-downloads" title="本次审查报告"></iframe>
 </section>
 <footer id="help">
 <p>文件仅在本机浏览器和本机 Python 进程之间传输。临时副本在处理结束后清理。报告中可能含设计信息，分享前请先检查。</p>
+<p>切换检查方式时分别保留文件和选项。试用示例或清空时仅替换当前选择，刷新页面清除所有模式的文件。</p>
 <details><summary>如何选择文件和判断结果</summary>
 <p>文件夹工程请将索引与 pcb 目录一起压缩为 ZIP，每份压缩包只放一个工程。多板时填写 PCB 名称或 UUID。直接选择单个 .epcb2 时，只检查该文件。</p>
 <p>需要核对单个工程的原理图和 PCB 时，可在终端使用 --sync 与 --eda。此网页只处理所选文件，不会启动桌面客户端。单次选择总计最多 128 MiB，更大工程请直接用命令行。</p>

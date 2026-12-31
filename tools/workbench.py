@@ -55,7 +55,7 @@ def _validate(meta, remaining):
             raise ValueError("位号或板名无效")
     mode = meta["mode"]
     if ((mode == "lint" and any(meta[k] for k in ("watch", "impact", "bom", "after_pcb"))) or
-            (mode == "sync" and (meta["bom"] or meta["before_pcb"]))):
+            (mode == "sync" and (meta["bom"] or meta["before_pcb"] or meta["strict"]))):
         raise ValueError("选项与本次检查方式不符")
     required = {"left"} if mode == "lint" else {"left", "right"}
     allowed = required | ({"plan"} if mode != "sync" else set())
@@ -81,6 +81,9 @@ def _validate(meta, remaining):
             extensions = NETLIST if role == "left" else DESIGN
         if ext not in extensions:
             raise ValueError(f"不支持 {name}。文件夹工程请先保留目录结构打包为 ZIP")
+        selector = {"left": "before_pcb", "right": "after_pcb"}.get(role)
+        if selector and meta[selector] and ext != ".zip":
+            raise ValueError("工作台仅对 ZIP 工程提供选板功能")
         if type(size) is not int or size <= 0 or size > remaining:
             raise ValueError("文件为空或长度不符")
         remaining -= size
@@ -139,6 +142,26 @@ def _command(meta, paths):
     return boardproof._arguments(argv)[1]
 
 
+def _status(args, result):
+    """An unchecked strict flag can make a review exit 0 with open findings."""
+    code = boardproof.exit_status(args, result)
+    if args.sync:
+        sync = result["sync"]
+        differences = sync["different"] + sync["only_schematic"] + sync["only_pcb"]
+        summary = f"图板差异 {differences} 脚" if differences else f"图板一致 {sync['same']} 脚"
+        attention = not sync["ok"]
+    elif args.lint:
+        counts = result["lint"]["counts"]
+        attention = not result["lint"]["ok"]
+        summary = f"待核 {counts['error'] + counts['warning']} 项" if attention else "无错误或警告"
+    else:
+        attention = result["verdict"] == "review" or bool(code)
+        summary = boardproof.VERDICTS[result["verdict"]]
+        if args.intent:
+            summary = "清单不符" if not result["intent"]["ok"] else "清单吻合 · " + summary
+    return {"status": code, "attention": attention, "summary": summary}
+
+
 def review(stream, length):
     with tempfile.TemporaryDirectory(prefix="boardproof-local-") as temp:
         meta, paths = _read_files(stream, length, Path(temp))
@@ -149,7 +172,7 @@ def review(stream, length):
         cases = boardproof._cases(args, labels=labels)
         case, = cases
         result = case["result"]
-        return {"status": boardproof.exit_status(args, result),
+        return {**_status(args, result),
                 "html": report.render(cases) + "\n" + boardproof.HTML_MARK,
                 "markdown": markdown_report.render(cases), "sarif": sarif.render(cases),
                 "json": json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n"}
@@ -157,15 +180,25 @@ def review(stream, length):
 
 def allowed_request(headers, address, key, *, post):
     host = f"127.0.0.1:{address[1]}"
+    critical = ["Host", "Origin", "Content-Type", "Content-Length", "X-BoardProof-Key"]
+    if hasattr(headers, "get_all") and any(len(headers.get_all(k, [])) > 1 for k in critical):
+        return False
     if headers.get("Host") != host:
         return False
     if not post:
         return True
     supplied = headers.get("X-BoardProof-Key", "")
+    length = headers.get("Content-Length", "")
     return (headers.get("Origin") == "http://" + host
             and headers.get("Content-Type") == "application/octet-stream"
             and "Transfer-Encoding" not in headers
+            and 0 < len(length) <= 10 and length.isascii() and length.isdecimal()
             and supplied.isascii() and secrets.compare_digest(supplied, key))
+
+
+class LocalServer(ThreadingHTTPServer):
+    # Finish active temporary directory cleanup even when Ctrl+C stops serving.
+    daemon_threads = False
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -184,7 +217,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; "
-                         "style-src 'unsafe-inline'; connect-src 'self'; frame-src blob:; "
+                         "style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self'; "
                          "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(data)
@@ -210,8 +243,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             try:
                 result = review(self.rfile, int(self.headers.get("Content-Length", "0")))
-            except (ValueError, OSError, RecursionError, RuntimeError) as exc:
-                return self.reply(400, {"error": str(exc)[:800]})
+            except (ValueError, RuntimeError, OverflowError) as exc:
+                return self.reply(400, {"status": 2, "error": str(exc)[:800]})
+            except OSError:
+                return self.reply(500, {"error": "临时文件读写失败，请检查本机可用空间并重试。"})
             self.reply(200, result)
         finally:
             self.server.busy.release()
@@ -219,7 +254,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     argparse.ArgumentParser(description="启动本机 BoardProof 工作台。只监听 127.0.0.1，按 Ctrl+C 结束。").parse_args()
-    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+    with LocalServer(("127.0.0.1", 0), Handler) as server:
         server.key = secrets.token_urlsafe(32)
         server.busy = Lock()
         server.page = page(server.key)
