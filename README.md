@@ -12,7 +12,13 @@
 
 ## 先试一个案例
 
-下载仓库 ZIP 并解压，双击根目录的 [index.html](index.html) 看视频或挑选问题。也可直接打开 [docs/BoardProof.html](docs/BoardProof.html)，或[单独下载 11 例交互报告](https://raw.githubusercontent.com/Snow233/BoardProof/main/docs/BoardProof.html)，保存成 HTML 再打开。无需安装 Python、EDA 或模型。
+看视频和试用 11 个交互案例都无需安装 Python、EDA 或模型。
+
+- **看完整演示**。在 GitHub 仓库首页选 `Code → Download ZIP`。解压后双击根目录的 [index.html](index.html)，保留同级 `docs` 文件夹。点「打开报告查证」进入第一例。
+- **只下载交互报告**。GitHub 的 [docs/BoardProof.html](docs/BoardProof.html) 文件页会显示源码。点文件右上方的向下箭头 `Download raw file`，再双击下载的 `BoardProof.html`。
+- **检查自己的设计**。按[安装和首次运行](#安装和首次运行)启动本地工作台。离线案例只展示示例数据。
+
+打开第一例后，沿着清单找到计划外的改动。
 
 1. 在「只批准了换脚」中查看 U2 的新旧型号，点 U2.1，核对清单第 2 行与 PCB 第 33 行。
 2. 切换改版前后，查看同网器件。点「加入复核单」，可为所选证据附上要查的问题。
