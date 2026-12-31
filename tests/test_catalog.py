@@ -347,6 +347,32 @@ class CatalogTests(unittest.TestCase):
             assert.equal(briefText(r,restored(md).rows.values()),md);
         """)
 
+    def test_restore_rejects_equal_counts_after_changing_checked_parts_or_watch(self):
+        def build(watch, second, *options):
+            return self.case("@base", "@shift", "--placement", "J1", "--placement", second,
+                             "--watch", watch, *options)
+        case = build("J1", "J2")
+        case["other"] = [build("J2","J2"), build("J1","C1"), build("J1","J2","--impact")]
+        self.check_js(case, """
+            const r = fixture.result, rows = [selectionFor(r.issues[0],c,"检查开孔")];
+            const md = briefText(r,rows), packet = reviewPacket(r,rows);
+            const reply = JSON.stringify(packet.reply_template.map(([id,q])=>[id,q,"核实实物","核查安装孔"]));
+            assert(checkReply(packet,reply).ok);
+            assert(!md.includes("J2"));
+            assert.equal(restoreReview(md,r,c,r.issues).rows.size,1);
+            for (const [j,alt] of fixture.other.entries()) {
+              const other = alt.result;
+              assert.deepEqual(r.issues,other.issues);
+              assert.throws(()=>restoreReview(md,other,makeCatalog(alt),other.issues),
+                            j<2 ? /检查范围不同/ : /检查选项不同.*网络影响/);
+              assert(!checkReply(reviewPacket(other,rows),reply).ok);
+            }
+            const legacy = briefText({...r,review_scope:undefined},rows);
+            assert.throws(()=>restoreReview(legacy,r,c,r.issues),/原始 HTML/);
+            const wrong = {...r,review_scope:{...r.review_scope,boards_sha256:"0".repeat(64)}};
+            assert.throws(()=>restoreReview(md,wrong,c,r.issues),/板数据不符/);
+        """)
+
     def test_restore_lint_and_missing_plan_record(self):
         self.check_js(self.case("@spare-wired.json", "--lint", "--nc", "@spare-nc.csv"), """
             const r = fixture.result;

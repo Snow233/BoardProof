@@ -154,6 +154,7 @@ footer{padding:13px 0 20px}footer summary{cursor:pointer}footer p{max-width:890p
 <details id="bom" class="panel" hidden></details>
 <details id="brief" class="panel">
 <summary><span id="briefLabel">复核单 · 0 项</span><span class="tiny">选取证据，交给同事或 AI 复核</span></summary>
+<p id="briefScope" class="tiny" hidden></p>
 <p>在审查详情或全板查找结果中点击「加入复核单」。各案例分别保存选择，刷新页面后清空。仅在本机生成，分享前请检查网名、位号和备注。</p>
 <label id="restoreField">从本机恢复复核单或核对记录
 <input id="restoreFile" type="file" accept=".md" aria-label="恢复复核文件"><span class="tiny">仅接受本工具导出的 Markdown。每项证据须与当前报告一致。</span></label>
@@ -162,7 +163,7 @@ footer{padding:13px 0 20px}footer summary{cursor:pointer}footer p{max-width:890p
 <div id="briefItems"></div>
 <div id="briefOutput" hidden>
 <textarea id="briefText" readonly rows="8" aria-label="复核单全文"></textarea>
-<div class="flex wrap spread"><span class="tiny">包含所选证据和整体计数。复核单不修改检查结果，也不代表批准改动。</span>
+<div class="flex wrap spread"><span class="tiny">包含所选证据、计数和范围摘要。复核单不修改检查结果，也不代表批准改动。</span>
 <div class="flex"><button id="selectBrief">选中全文</button><button id="saveBrief">保存 Markdown</button></div></div>
 <details id="replyBox">
 <summary>核对同事或 AI 的回复</summary>

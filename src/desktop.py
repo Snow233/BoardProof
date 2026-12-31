@@ -179,6 +179,7 @@ def check_project(project, executable, pcb=None, schematic=None):
             if left["format"] != "jlceda":
                 raise ValueError("未取得 JLCEDA 格式原理图网表")
             left["name"] = choice["schematic"]
+            left["document_id"] = choice["schematic_id"]
         finally:
             if (_sources(index, choice) != files or
                     any(_digest(index.parent / file) != value for file, value in hashes.items())):

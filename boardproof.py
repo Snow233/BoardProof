@@ -8,6 +8,7 @@ import unicodedata
 
 from src.loader import load
 from src.review import LABELS, PIN_KINDS, compare, endpoint_label
+from src.review_scope import review_scope
 from src.sync import hint_text, summary as sync_summary
 
 
@@ -95,6 +96,13 @@ def _case(title, before, after, *, placement=()):
 
 
 def _cases(args, *, labels=None):
+    cases = _evaluate_cases(args, labels=labels)
+    for case in cases:
+        case["result"]["review_scope"] = review_scope(case, strict=args.strict or args.lint_strict)
+    return cases
+
+
+def _evaluate_cases(args, *, labels=None):
     labels = labels or {}
 
     def display_name(path, board, selector):
@@ -217,14 +225,15 @@ def _prior_report(path, kind):
     items = data if isinstance(data, list) else [data]
     if all(isinstance(item, dict) and isinstance(item.get("lint"), dict)
            for item in items):
-        return bool(items) and all(set(item) == {"version", "lint"} and item["version"] == 1
+        return bool(items) and all(set(item) in ({"version", "lint"}, {"version", "lint", "review_scope"})
+                                   and item["version"] == 1
                                    and item["lint"].get("version") == 1
                                    and {"ok", "board", "counts", "findings"} <= item["lint"].keys()
                                    and isinstance(item["lint"]["findings"], list)
                                    for item in items)
     required = {"version", "before", "after", "matched", "matched_by_id", "lost", "gained",
                 "changed_pins", "review", "info", "verdict", "issues"}
-    allowed = required | {"watch", "impact", "bom", "intent", "sync", "sync_review", "placement"}
+    allowed = required | {"watch", "impact", "bom", "intent", "sync", "sync_review", "placement", "review_scope"}
     return bool(items) and all(isinstance(r, dict) and required <= r.keys() <= allowed
                                and r["version"] == 1 and isinstance(r["issues"], list)
                                for r in items)

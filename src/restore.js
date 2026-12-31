@@ -34,6 +34,30 @@ function findProbe(fact,index) {
   return null;
 }
 
+const optionNames = new Map([
+  ["watch","接口追踪"], ["placement","关键件位置"], ["intent","改版清单"], ["nc","预留脚清单"],
+  ["bom","物料影响"], ["impact","网络影响"], ["eda","桌面核验"],
+  ["strict","严格检查"], ["lint-strict","严格检查"]
+]);
+function describeChecks(scope) {
+  if (!Array.isArray(scope?.options) || scope.options.length>optionNames.size) return "未知选项";
+  return scope.options.map(k=>optionNames.get(k) || "未知选项").join("、") || "基础检查";
+}
+function verifyReviewScope(previous,current) {
+  if (!current) return;
+  if (previous?.version!==current.version) {
+    throw Error("缺少兼容的检查范围记录。请用保存此单时的原始 HTML 报告继续复核。");
+  }
+  if (previous.boards_sha256!==current.boards_sha256) {
+    throw Error("板数据不符。请核实所选文档、板名、输入格式和前后版本，角度或板面变化也会影响恢复。");
+  }
+  if (previous.checks_sha256!==current.checks_sha256) {
+    if (JSON.stringify(previous.options)!==JSON.stringify(current.options)) {
+      throw Error("检查选项不同。原单使用「"+describeChecks(previous)+"」，本次为「"+describeChecks(current)+"」。");
+    }
+    throw Error("检查范围不同。请核实追踪位号、关键件、清单内容和桌面核验范围。");
+  }
+}
 function restoreReview(text,result,index,issues) {
   const match = /(?:^|\n)```json\n([\s\S]*?)\n```\s*$/.exec(text.replace(/\r\n/g,"\n"));
   const invalid = "请使用本版本直接保存的复核单或核对记录 Markdown，保留原始 JSON 区块。";
@@ -45,6 +69,7 @@ function restoreReview(text,result,index,issues) {
   } catch {
     throw Error(invalid);
   }
+  verifyReviewScope(data.summary?.scope,result.review_scope);
   if (JSON.stringify(data.summary)!==JSON.stringify(briefSummary(result))) {
     throw Error("板数据、检查方式或计数已变化。请打开对应版本的报告，核实选板和清单。");
   }

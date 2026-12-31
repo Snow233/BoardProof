@@ -228,6 +228,7 @@ def _pcb(path, *, board_id="", title="", fmt="epcb2"):
     pad_lines = {}
     component_lines, attr_lines, library_lines = {}, {}, {}
     doc, doc_id, seen_pcb = "", "", False
+    pcb_id = board_id
     for kind, ident, body, i in _records(path):
         if kind == "DOCHEAD":
             doc = _text(body.get("docType"), "DOCHEAD.docType", required=True)
@@ -237,6 +238,7 @@ def _pcb(path, *, board_id="", title="", fmt="epcb2"):
                     raise ValueError("文件中包含多个 PCB 文档")
                 if board_id and doc_id and doc_id != board_id:
                     raise ValueError("PCB 文档 UUID 与 .eprj3 索引不一致")
+                pcb_id = doc_id or board_id
                 seen_pcb = True
         elif kind == "META" and doc_id:
             if doc in {"DEVICE", "FOOTPRINT"}:
@@ -296,6 +298,8 @@ def _pcb(path, *, board_id="", title="", fmt="epcb2"):
             if lines:
                 fields[field] = sorted(lines)
     board = _board(title or path.stem, fmt, parts)
+    if pcb_id:
+        board["document_id"] = pcb_id
     board["orientation"] = orientation
     board["trace"] = {
         "file": path.name,
