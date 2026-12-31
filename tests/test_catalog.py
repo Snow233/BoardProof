@@ -75,6 +75,34 @@ class CatalogTests(unittest.TestCase):
             assert.equal(fitEvidence(0,710,720),null);
         """)
 
+    def test_evidence_scroll_handles_stacked_columns_and_mobile_reading_order(self):
+        self.check_js({"board": {"parts": []}}, """
+            const moves = [];
+            const window = {innerHeight:720, scrollBy:(x,y)=>moves.push(y)};
+            let map, evidence;
+            const detail = {getBoundingClientRect:()=>evidence, scrollIntoView:opts=>moves.push(opts.block)};
+            const title = {closest:()=>({getBoundingClientRect:()=>map})};
+            const byId = id=>({detail,mapTitle:title})[id];
+            map={top:220,bottom:580};
+            evidence={top:164,bottom:699,height:535};
+            revealEvidence();
+            assert.deepEqual(moves,[]);
+            evidence={top:164,bottom:765,height:601};
+            revealEvidence();
+            assert.deepEqual(moves,[55]);
+            map={top:843,bottom:1190};
+            revealEvidence(true);
+            assert.deepEqual(moves,[55]);
+            revealEvidence();
+            assert.equal(moves.pop(),"nearest");
+            evidence={top:-90,bottom:749,height:839};
+            revealEvidence();
+            assert.equal(moves.pop(),"start");
+            evidence={top:25,bottom:420,height:395};
+            revealEvidence();
+            assert.deepEqual(moves,[55]);
+        """)
+
     def test_lookup_renamed_part_and_pin_record_in_both_directions(self):
         case = {"before": load(ROOT / "examples/base"), "after": load(ROOT / "examples/swap"),
                 "result": {}}

@@ -35,35 +35,35 @@ function valueOf(i, side) {
   return diff(i[side]);
 }
 const advice = {
-  swap:"请对照新版器件的数据手册，确认两脚的功能顺序以及与主控的对应关系。",
-  detach:"引脚的网络字段已清空。请检查是否有意悬空，并在 EDA 内复查网络与布线。",
-  attach:"原来未分配的引脚现在有网络。请确认器件允许此连接。",
-  reroute:"核对原网络和目标网络的端点，确认信号归属与电压域符合改版要求。",
-  device:"请核对替代料的引脚定义、额定参数和物料清单。",
-  manufacturer:"制造商字段已变。请核对厂家、具体料号和替代料审批。",
-  manufacturer_part:"即使显示名称相同，厂家料号也可能不同。请核对订货后缀、引脚定义、额定值和封装。",
-  supplier:"供应商字段已变。请核对供货渠道与物料映射。",
-  supplier_part:"请核对新料号对应的厂家、完整型号和封装。不同供应商的编号不能直接互换。",
-  add_into_bom:"请在 EDA 中重新导出 BOM，确认此器件是否应列入物料清单，另行核对贴装要求。",
-  footprint:"请对照封装图检查引脚编号、焊盘尺寸及装配方向。",
-  value:"请复核参数与单位，并确认采购清单同步更新。",
-  identity:"同一位号对应不同的持久 ID。请核对是否更换器件或重新导出，再解释引脚差异。",
-  placement:"请先核实两版坐标基准与封装锚点，再对照外壳开孔、板边和装配方向。",
-  net_candidate:"缺少足够的共同端点来确认纯改名。请核实完整网表和外部端口。",
-  net_rename:"板内成员完全相同。请核查依赖网络名称的外部端口、测试或设计规则。",
-  ref_rename:"持久 ID 一致。请同步更新装配图、测试点说明和物料清单。",
-  pin_added:"请核对新增的脚号、网络与器件封装。",
-  pin_removed:"新版不再声明该脚号。请核对是否改了编号或漏导出了焊盘。",
-  part_removed:"请确认删件意图，并核对原先依赖该器件的网络。",
-  part_added:"请核对新增器件的引脚归属、物料清单及封装。"
+  swap:"按新器件的脚号，逐一核对主控端的信号。",
+  detach:"新版没填网名。对照原理图，确认这只脚能否悬空。",
+  attach:"这只脚原先留空。查手册，看它能不能接到这个网。",
+  reroute:"先看原来接到哪只脚，再查新端点的信号和电压。",
+  device:"对照两份手册的脚序、额定值，再查 BOM。",
+  manufacturer:"核对 BOM 中的厂家、订货号和替代料审批记录。",
+  manufacturer_part:"核对订货号的后缀，再查两份手册里的封装、脚序和额定值。",
+  supplier:"查采购记录，确认新供应商对应的厂家和订货号。",
+  supplier_part:"用新编号查供应商目录，核对厂家、完整型号和封装。",
+  add_into_bom:"重新导出 BOM，检查该位号是否在列。是否贴装还要看装配要求。",
+  footprint:"对照封装图，核实脚号、焊盘尺寸和装配方向。",
+  value:"先看参数和单位，再核对采购清单。",
+  identity:"同一位号的器件 ID 变了。先查是否换过器件或重新导出过工程。",
+  placement:"先核对两版原点和封装锚点，再看器件能否对准外壳开孔和板边。",
+  net_candidate:"共同端点不足，无法确定是否只改了名字。对照完整网表和外部端口。",
+  net_rename:"板内端点没变。查一下外部端口、测试脚本和设计规则里还有没有旧网名。",
+  ref_rename:"器件 ID 没变。查装配图、测试点说明和 BOM 里还有没有旧位号。",
+  pin_added:"对照封装，核实新增的脚号和网络。",
+  pin_removed:"新版找不到这只脚。查脚号是否改过，焊盘是否漏导。",
+  part_removed:"先查删件记录，再看原先接到这个器件的网络。",
+  part_added:"按 BOM 查新器件的型号和封装，逐脚核实网络。"
 };
 const syncAdvice = {
-  one_side:"请核实两侧的位号、封装脚号和转换到 PCB 的设置。单侧记录不能自动配对。",
-  empty:"请核实留空要求，回到图纸检查该脚的网络标签与 PCB 更新状态。",
-  members_changed:"请先对照减少和新增的同网引脚。位号改动也会影响端点集合，需回查原图和 PCB。",
-  reused:"两侧的同网端点相同，但网名在另一侧被复用。请检查是否互换了网络标签。",
-  singleton:"单端网没有其他引脚可供交叉确认，请查外部端口、测试点和网络标签。",
-  same_members:"这组网络的全部位号和脚号相同。仍须核实外部接口、规则和网名是否同步。"
+  one_side:"只有一侧有这条记录。核对位号和封装脚号，再查转 PCB 时是否排除了这个器件。",
+  empty:"有一侧没填网名。先看图上的网络标签，再查最后一次更新 PCB 的记录。",
+  members_changed:"比较下面减少和新增的引脚。若位号变过，先对照改名前后的编号。",
+  reused:"同网端点一致，但另一侧也在用这个网名。检查两组网络标签是否互换。",
+  singleton:"这个网只有一只脚。查外部端口、测试点和网络标签。",
+  same_members:"两边的位号和脚号一一对应。核实外部接口和设计规则用的是哪个网名。"
 };
 let current, report, lint, entries, selected, side, filter, visible, pageStart;
 const sideTitle = version => version === "board" ? "当前板" : report.sync
@@ -103,7 +103,7 @@ function initLint() {
   const pending = counts.warning + counts.error;
   const approved = lint.nc?.accepted.length || 0;
   document.title = "BoardProof · " + current.title;
-  document.querySelector(".brand small").textContent = "单板静态检查";
+  document.querySelector(".brand small").textContent = "单板检查";
   byId("query").placeholder = "搜索位号、网络、规则或留空理由";
   byId("query").setAttribute("aria-label","搜索检查记录");
   byId("context").textContent = [board.name, board.parts + " 个器件", counts.error + " 个错误",
@@ -131,15 +131,16 @@ const selectCase = index => {
   pair.onchange = ()=>reset("same_members",true);
   document.body.classList.toggle("lint", Boolean(lint));
   byId("title").textContent = current.title;
-  byId("guide").hidden = !current.guide;
+  byId("guide").hidden = byId("guideActions").hidden = !current.guide;
+  byId("command").hidden = true;
+  byId("meta").open = !current.guide;
   if (current.guide) {
     const guide = current.guide;
     byId("step").textContent = "示例 " + (index+1) + " / " + cases.length;
     byId("tip").textContent = guide.tip;
     const command = byId("command"), replay = byId("replay");
-    command.textContent = guide.command;
-    command.hidden = true;
-    replay.textContent = "复现命令 · 退出 " + guide.exit;
+    byId("expectedExit").textContent = "在仓库根目录运行，预期退出码 " + guide.exit;
+    byId("commandText").textContent = guide.command;
     replay.setAttribute("aria-expanded","false");
     replay.onclick = ()=>{
       command.hidden = !command.hidden;
@@ -158,7 +159,7 @@ const selectCase = index => {
   }
   if (lint) return initLint();
   document.title = "BoardProof · " + current.title;
-  document.querySelector(".brand small").textContent = report.sync ? "原理图与 PCB 核对" : "板级改版审查";
+  document.querySelector(".brand small").textContent = report.sync ? "图板核对" : "两版比较";
   byId("query").placeholder = "搜索位号、网络、型号或料号";
   byId("query").setAttribute("aria-label","搜索变更");
   for (const s of ["before","after"]) byId(s).textContent = sideTitle(s);
@@ -201,9 +202,11 @@ const selectCase = index => {
     }
     block.className = plan.ok ? "" : "fail";
     block.open = Object.keys(plan.mismatches).length > 0;
-    block.replaceChildren($("summary", (plan.ok ? "符合清单" : "清单不符") +
-      "　已匹配 " + plan.matched + "/" + plan.expected + "　计划外 " + plan.unexpected.length +
-      "　未执行 " + plan.missing.length), $("p",plan.bound ? "已绑定版本摘要" : "未绑定版本摘要","tiny"));
+    const differences = [plan.unexpected.length ? "计划外 "+plan.unexpected.length : "",
+      plan.missing.length ? "未执行 "+plan.missing.length : "",
+      Object.keys(plan.mismatches).length ? "范围不符" : ""].filter(Boolean);
+    block.replaceChildren($("summary", ["变更单", "已匹配 "+plan.matched+"/"+plan.expected, ...differences].join("　")),
+      $("p",(plan.ok ? "符合清单" : "清单不符") + (plan.bound ? "，已绑定版本摘要" : "，未绑定版本摘要"),"tiny"));
     for (const i of entries.filter(i => i.approval === "unexpected" || i.planned).slice(0,12)) {
       const item = i.planned || i;
       const text = approvalText[i.approval] + "　" + keyOf(item) + "  " + valueOf(item,"before") +
@@ -218,9 +221,9 @@ const selectCase = index => {
   const tracked = report.watch, watchBlock = byId("watch");
   watchBlock.hidden = !tracked;
   if (tracked) {
-    watchBlock.replaceChildren($("summary", "接口追踪　" + tracked.before_ref + " → " +
-      (tracked.after_ref || "已移除") + "　" + tracked.rows.length + " 个引脚的声明或同网端点有变化" +
-      (tracked.identity_changed ? "　身份待核" : "")));
+    const target = tracked.before_ref + (tracked.after_ref === tracked.before_ref ? "" : " → "+(tracked.after_ref || "已移除"));
+    watchBlock.replaceChildren($("summary", "接口追踪　" + target + (tracked.rows.length ?
+      " 有 " + tracked.rows.length + " 脚变化" : " 未检出引脚变化") + (tracked.identity_changed ? "　身份待核" : "")));
     watchBlock.open = !!tracked.rows.length;
     if (!tracked.rows.length) watchBlock.append($("p","核对 " + tracked.pins +
       " 个编号引脚，网络声明和同网端点均无变化。器件身份和位置需单独检查。","tiny"));
@@ -244,9 +247,9 @@ const selectCase = index => {
     const labels = {added:"新增网络", removed:"移除网络", rename:"网络改名",
       reroute:"网络改接", split:"网络拆分", merge:"网络合并",
       repartition:"网络重分配", modified:"网络成员变化"};
-    impactBlock.replaceChildren($("summary", "全板网络影响　" + impact.changed +
-      " 个网络区域　区域内改接 " + impact.moved_endpoints + "，移除端点 " + impact.removed_endpoints +
-      "，新增端点 " + impact.added_endpoints));
+    impactBlock.replaceChildren($("summary", "全板网络影响　" + impact.changed + " 个区域"),
+      $("p","区域内改接 " + impact.moved_endpoints + " 脚，移除 " + impact.removed_endpoints +
+      " 个端点，新增 " + impact.added_endpoints + " 个端点。","tiny"));
     const changes = new Map(report.issues.filter(i=>i.pin).map(i=>[JSON.stringify([i.before_ref,i.pin]),i]));
     for (const row of impact.rows) {
       const before = row.before_nets.join("、") || "（无）";
@@ -275,9 +278,10 @@ const selectCase = index => {
   const bom = report.bom, bomBlock = byId("bom");
   bomBlock.hidden = !bom;
   if (bom) {
-    bomBlock.replaceChildren($("summary", "BOM 影响　" + bom.changes.length + " 件属性变化　" +
-      bom.added.length + " 件新增　" + bom.removed.length + " 件移除"),
-      $("p",bom.group_deltas.length + " 个物料组数量变化。按设计实例计数，采购和贴装数量请另查导出的 BOM。","tiny"));
+    const total = bom.changes.length + bom.added.length + bom.removed.length;
+    bomBlock.replaceChildren($("summary", "BOM 影响　" + (total ? total + " 件有变化" : "无变化")),
+      $("p","属性变化 " + bom.changes.length + " 件，新增 " + bom.added.length + " 件，移除 " +
+        bom.removed.length + " 件。" + bom.group_deltas.length + " 个物料组数量变化。采购和贴装数量请查导出的 BOM。","tiny"));
     const itemText = item => materialDescription(item) || "（未填写）";
     for (const row of bom.changes) {
       const line = $("p", "变化　" + row.before_ref + " → " + row.after_ref + "　" +
@@ -346,7 +350,10 @@ function drawRows() {
     if (queue.priority) groups.push(["priority","优先核对",queue.priority]);
     groups.push(["same_members","端点相同",queue.same_members]);
   }
-  const buttons = groups.map(([id,label,n]) => control(label + " " + n, () => reset(id,true), id === filter));
+  const buttons = groups.map(([id,label,n]) => control(label + " " + n, () => {
+    reset(id,true);
+    byId("filters").querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+  }, id === filter));
   if (report.intent) buttons.splice(4,0,$("span",null,"filterBreak"));
   if (queue?.same_members) buttons.splice(3,0,$("span",null,"filterBreak"));
   byId("filters").replaceChildren(...buttons);
@@ -354,12 +361,16 @@ function drawRows() {
   const list = byId("rows"), frag = document.createDocumentFragment();
   const page = reviewPage(visible.length,pageStart);
   for (const i of visible.slice(page.start,page.end)) {
-    const button = control("", () => {choose(i); revealEvidence();}, i === selected && !probe);
+    const button = control("", () => {
+      choose(i);
+      byId("rows").querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+      revealEvidence();
+    }, i === selected && !probe);
     button.className = "row";
     const head = $("div",null,"flex spread");
     const status = i.approval ? approvalText[i.approval] + " · " : "";
     head.append($("b",keyOf(i)), $("span",status + i.label,"badge " + (i.approval || i.severity)));
-    const summary = lint ? i.record?.reason || i.message : i.planned
+    const summary = lint ? i.record?.reason || i.message : i.placement ? i.placement.summary : i.planned
       ? "预期 " + valueOf(i.planned,"after") + " · 实际 " + valueOf(i,"after")
       : valueOf(i,"before") + " → " + valueOf(i,"after");
     button.append(head, $("p",summary));
@@ -386,6 +397,49 @@ function drawRows() {
 }
 function inspect(ref) {
   openProbe(side,{ref});
+}
+// A locator, not a footprint renderer. Keep the centre on the source anchor
+// and the label upright. Limit decorative leads, even for high-pin-count ICs.
+function drawAnchor(group,p,stroke,on,peer,chosen) {
+  const count = Object.keys(p.pins).length;
+  const header = /^(?:HDR|PinHeader)[-_ ]/i.test(p.footprint);
+  const passive = count === 2 && /^[RC]\d/i.test(p.footprint);
+  const chip = !header && count > 4;
+  const label = p.ref.length > 9 ? p.ref.slice(0,8) + "…" : p.ref;
+  const width = Math.max(header ? 66 : chip ? 56 : 48, 12 + 10*label.length);
+  const height = header ? 44 : chip ? 42 : 28;
+  const l = -width/2, t = -height/2;
+  const ink = on ? "#37220c" : peer ? "#b9fff4" : "#e6efff";
+  const fill = on ? "#ffb452" : peer ? "#104449" : "#1e3456";
+  const pin = (x,y,w,h) => group.append(svg("rect",{x,y,width:w,height:h,rx:1.1,fill:stroke}));
+  if (on) {
+    const a = width/2+(passive ? 13 : 9), b = height/2+(chip ? 15 : 9);
+    const d = [-1,1].flatMap(s=>[-1,1].map(v=>
+      "M "+(s*(a-10))+" "+(v*b)+" h "+(s*10)+" v "+(-v*10))).join(" ");
+    group.append(svg("path",{d,fill:"none",stroke:chosen ? "white" : stroke,"stroke-width":2.5}));
+  }
+  if (passive) {
+    pin(l-5,t+2,7,height-4);
+    pin(-l-2,t+2,7,height-4);
+  } else if (!header) {
+    const leads = Math.min(5,Math.ceil(count/2));
+    for (let n=0;n<leads;n++) {
+      const x = (n-(leads-1)/2)*10-2.5;
+      pin(x,t-6,5,7);
+      if (n+leads<count) pin(x,-t-1,5,7);
+    }
+  }
+  group.append(svg("rect",{class:"outline",x:l,y:t,width,height,rx:passive ? 2 : 4,
+    stroke,"stroke-width":on || peer ? 2.2 : 1.5,fill}));
+  if (header) {
+    const holes = Math.min(6,count);
+    for (let n=0;n<holes;n++) {
+      group.append(svg("circle",{cx:(n-(holes-1)/2)*10,cy:12,r:3,fill:"#101e35",stroke:ink}));
+    }
+  }
+  if (chip) group.append(svg("circle",{cx:l+7,cy:t+7,r:2.2,fill:ink}));
+  group.append(svg("text",{"text-anchor":"middle",y:header ? -1 : 6,"font-size":17,"font-weight":650,
+    "font-family":"monospace",fill:ink},label));
 }
 function drawBoard(keepPins=false) {
   const i = probe || selected, parts = current[side].parts;
@@ -442,7 +496,7 @@ function drawBoard(keepPins=false) {
   }
   const xs = bounds.map(p => p.x), ys = bounds.map(p => p.y);
   const cx = (Math.min(...xs)+Math.max(...xs))/2, cy = (Math.min(...ys)+Math.max(...ys))/2;
-  const scale = Math.min(620/Math.max(1, Math.max(...xs)-Math.min(...xs)), 236/Math.max(1, Math.max(...ys)-Math.min(...ys)));
+  const scale = Math.min(598/Math.max(1, Math.max(...xs)-Math.min(...xs)), 224/Math.max(1, Math.max(...ys)-Math.min(...ys)));
   const pos = p => [360 + (p.x-cx)*scale, 160 - (p.y-cy)*scale];
   const board = svg("svg",{viewBox:"0 0 720 320",role:"group","aria-label":"器件锚点位置和同网关系"});
   map.append(board);
@@ -453,7 +507,7 @@ function drawBoard(keepPins=false) {
     for (const p of located) {
       if (!peers.has(p.ref) || edges >= 48) continue;
       const [x2,y2] = pos(p);
-      board.append(svg("line",{x1,y1,x2,y2,stroke:"#70e4c2","stroke-width":dense ? 1 : 1.7,
+      board.append(svg("line",{x1,y1,x2,y2,stroke:"#65e4cf","stroke-width":dense ? 1 : 1.7,
         "stroke-dasharray":"5 5",opacity:dense ? .52 : .92}));
       edges++;
     }
@@ -466,20 +520,20 @@ function drawBoard(keepPins=false) {
   const [ox,oy] = moved ? pos({x:alt.x_mil,y:alt.y_mil}) : [0,0];
   for (const p of located.sort((a,b)=>rank(a)-rank(b))) {
     const [x,y] = pos(p), on = ref === p.ref, peer = peers.has(p.ref), chosen = !!probe && on;
-    const stroke = on ? "#ffbc73" : peer ? "#6ee7c0" : changes.has(p.ref) ? "#ffe1b5" : "#73a69f";
+    const stroke = on ? "#ffb452" : peer ? "#65e4cf" : changes.has(p.ref) ? "#ffcc9d" : "#8faedd";
     const group = svg("g",{transform:"translate("+x+" "+y+")",role:"button",tabindex:0,
       "aria-label":"查看 " + p.ref + " 引脚"});
     group.append(svg("title",{},p.ref + " · " + p.device + " · " + p.x + ", " + p.y + " mil"));
     if (moved && on && Math.hypot(ox-x,oy-y)>24) {
       // Use point markers for displacement. A full component glyph can hide
       // the second anchor, especially for small moves on a long board.
-      const horizontal = Math.abs(ox-x)>=Math.abs(oy-y), paint = "#ffcb82";
+      const horizontal = Math.abs(ox-x)>=Math.abs(oy-y), paint = "#ffb452";
       const label = p.ref.length>8 ? p.ref.slice(0,7)+"…" : p.ref;
       const width = Math.max(43,10*label.length+12);
       const dx = horizontal ? 0 : (width/2+17)*(x<360 ? 1 : -1);
       const dy = horizontal ? (y<160 ? 31 : -31) : 0;
       group.append(svg("line",{x1:0,y1:0,x2:ox-x,y2:oy-y,stroke:paint,"stroke-width":2.5,"pointer-events":"none"}),
-        svg("circle",{cx:ox-x,cy:oy-y,r:9,fill:"#0a2926",stroke:paint,"stroke-width":2.5,
+        svg("circle",{cx:ox-x,cy:oy-y,r:9,fill:"#101e35",stroke:paint,"stroke-width":2.5,
           "pointer-events":"none"}),
         svg("circle",{r:11,fill:paint,stroke:"#fff5d9","stroke-width":1.5,class:"outline"}),
         svg("rect",{x:dx-width/2,y:dy-12,width,height:24,rx:5,fill:paint}),
@@ -491,21 +545,7 @@ function drawBoard(keepPins=false) {
     } else {
       if (moved && on) byId("caption").textContent = "位移 "+i.placement.distance_mm+
         " mm · 两版锚点在当前比例下接近或重叠";
-      const count = Object.keys(p.pins).length;
-      const height = count > 4 ? 40 : 26, width = Math.min(94,Math.max(49,14 + 9*p.ref.length));
-      const leads = Math.min(5,Math.ceil(count/2));
-      if (on || chosen) group.append(svg("rect",{x:-width/2-8,y:-height/2-9,width:width+16,height:height+18,
-        rx:9,fill:"none",stroke:chosen ? "white" : stroke,"stroke-dasharray":"4 3","stroke-width":1.5}));
-      for (let n=0;n<leads;n++) for (const sign of [-1,1]) {
-        if (sign === 1 && n+leads >= count) continue;
-        group.append(svg("rect",{x:(n-(leads-1)/2)*9-2,y:sign===1?height/2:-height/2-5,
-          rx:1,width:4,height:5,fill:stroke}));
-      }
-      group.append(svg("rect",{class:"outline",x:-width/2,y:-height/2,width,height,rx:5,
-        stroke,"stroke-width":on || peer ? 2 : 1.3,fill:on ? "#ffbc73" : peer ? "#145848" : "#112e2c"}));
-      const label = p.ref.length > 9 ? p.ref.slice(0,8) + "…" : p.ref;
-      group.append(svg("text",{"text-anchor":"middle",y:5,"font-size":15,"font-weight":650,
-        "font-family":"monospace",fill:on ? "#382409" : peer ? "#afffdf" : "#d4ece8"},label));
+      drawAnchor(group,p,stroke,on,peer,chosen);
     }
     group.onclick = () => inspect(p.ref);
     group.onkeydown = event => {
@@ -539,13 +579,13 @@ function drawLintDetail(detail, i) {
     i.severity === "review" ? "alert" : "new");
   if (!i.record) {
     const notes = {
-      "unassigned-pin":"对照原理图和器件手册确认是否应接线。" + (part?.uid ?
-        "确认需要留空后，可凭位号、脚号和 UID 登记 NC 清单。" : "此器件没有稳定 UID，请人工核对。"),
-      "singleton-net":"核对网络名称和另一端引脚。测试点、连接器引出也可能只有一个端点。",
-      "local-net":"核对同一器件上的这些引脚是否应当连接。请检查另一端的网络名是否一致。",
-      "shared-nc-net":"检查是否把占位标记写成了同一网络。多个 NC 引脚不一定应当互连。"
+      "unassigned-pin":"先查原理图和器件手册。" + (part?.uid ?
+        "若确实要留空，把位号、脚号和 UID 记入 NC 清单。" : "这只器件没有稳定 UID，不能用 NC 清单确认。"),
+      "singleton-net":"查另一端的网名是否拼错。测试点或连接器引出也可能只有一个端点。",
+      "local-net":"这个网只连到同一器件。若还接到别处，检查另一端的网名。",
+      "shared-nc-net":"检查这些脚能否相连。把多个预留脚都标成同一个网名，会把它们归到同一个网。"
     };
-    cell("下一步","回到设计复核",notes[i.kind] || "请在 EDA 中核实引脚声明。");
+    cols.append($("p",notes[i.kind] || "回到 EDA 查看这只脚的网名。","advice"));
   }
   detail.append(heading,cols);
   if (part && i.board) listPeers(detail,"board",i.board,i.ref,i.pin,true);
@@ -562,8 +602,8 @@ function drawLintDetail(detail, i) {
 function drawDetail() {
   drawEvidence();
   markSide();
-  reviewTurns(byId("detail"));
   briefAction(byId("detail"),probe || selected);
+  reviewTurns(byId("detail"));
 }
 function drawEvidence() {
   const detail = byId("detail"), i = selected;
@@ -577,8 +617,9 @@ function drawEvidence() {
     return;
   }
   const heading = $("div",null,"flex spread wrap");
-  heading.append($("h2",keyOf(i) + "　" + (i.approval ? approvalText[i.approval] + " · " : "") + i.label),$("span",
-    i.planned ? "两版实际记录" : i.pin ? "同网端点证据" : i.anchors ? "共同端点 " + i.anchors + " 个" : "器件属性","tiny"));
+  heading.append($("h2",keyOf(i) + "　" + i.label));
+  if (i.approval) heading.append($("span",approvalText[i.approval],"badge " + i.approval));
+  else if (i.anchors) heading.append($("span","共同端点 " + i.anchors + " 个","tiny"));
   const columns = $("div",null,"cols");
   for (const version of ["before","after"]) {
     const old = version === "before", group = old ? i.old : i.new;
@@ -587,15 +628,22 @@ function drawEvidence() {
     const line = $("div",null,"flex spread wrap");
     let versionLabel = sideTitle(version);
     if ((i.kind === "watch" || i.planned || i.placement) && i[version+"_ref"]) versionLabel += " · " + endpoint(i[version+"_ref"], i.pin);
-    line.append($("span",versionLabel,"tiny"),$("b",valueOf(i,version)));
+    line.append($("span",versionLabel,"tiny"));
     cell.append(line);
+    const pose = i.placement?.[version];
+    if (pose) {
+      const surface = pose.layer_id === 1 ? "顶面" : "底面";
+      line.append($("b",surface + " · " + pose.angle_deg + "°"));
+      cell.append($("p","(" + pose.x_mil + ", " + pose.y_mil + ") mil","peers mono"));
+      if (!old && i.placement.flags.includes("identity")) cell.append($("p","同位号新 ID","badge review"));
+    } else line.append($("b",valueOf(i,version)));
     if (i.sync_hint && (old ? i.sync_hint.lost : i.sync_hint.gained)) {
-      cell.append($("p","共 " + group.others + " 个其他同网端点","peers"));
+      cell.append($("p","另有 " + group.others + " 脚同网","peers"));
     } else if (group) {
       const suffix = group.others > group.peers.length ? " 等 " + group.others + " 脚" : "";
       let text = group.peers.length ? group.peers.join("  ·  ") + suffix : "无其他同网端点";
       if (i.kind === "watch") {
-        text = (old ? "移除同网 " : "新增同网 ") + group.others + " 个" +
+        text = (old ? "移除 " : "新增 ") + group.others + " 个" +
           (group.peers.length ? "　" + group.peers.join(" · ") + (suffix ? " …" : "") : "");
       }
       cell.append($("p",text,"peers mono"));
@@ -620,18 +668,18 @@ function drawEvidence() {
   if (i.placement) note.prepend($("b",i.placement.summary + "。"),$("br"));
   if (report.sync) {
     note.textContent = syncAdvice[i.sync_hint?.reason] || (i.pin
-      ? "请对照两侧的脚号和网名，在 EDA 内核实是否漏更新。仅网名有差异时也请核实网络标签和外部引用。"
-      : "请核实位号、转换到 PCB 的设置和所选图纸。只在单侧出现的器件需要逐项确认。");
+      ? "对照脚号和网名，查 PCB 是否漏更新。若只是改名，还要查外部引用。"
+      : "只在一侧找到了这个器件。检查选择的图纸、位号和转 PCB 设置。");
   }
   if (i.kind === "watch") {
     note.textContent = i.before === i.after
-      ? "网名相同，同网端点发生变化。请对照两侧核实对端引脚。"
-      : "两侧列出该脚失去和新增的同网端点。请核实引脚定义和外部接口要求。";
+      ? "网名没变。对照移除和新增的引脚，看另一端接到了哪里。"
+      : "按接口定义核对两版网名，再看移除和新增的引脚。";
   }
   if (i.planned) {
-    note.textContent = "清单预期 " + valueOf(i.planned,"before") + " → " + valueOf(i.planned,"after") +
-      "。未完全匹配，请核对所选版本、位号和改动类型。" +
-      (i.identity_changed ? " 器件身份变化，无法沿用审批。" : "");
+    note.textContent = "变更单写的是 " + valueOf(i.planned,"before") + " → " + valueOf(i.planned,"after") +
+      "。实际记录与这项要求不符。" +
+      (i.identity_changed ? " 器件 ID 变了，原审批不再适用。" : " 先核对版本和位号。");
   }
   if (i.plan_source) note.append($("span","　清单 " + i.plan_source.file + " · 第 " + i.plan_source.lines[0] + " 行"));
   if (i.mate && !i.planned) {
@@ -668,7 +716,7 @@ for (const s of ["before","after"]) byId(s).onclick = () => {
   if (s !== side) {
     side = s;
     drawBoard(true);
-    // The evidence is already side by side. Replacing it here would discard
+    // Both versions are already visible. Replacing them here would discard
     // expanded peer lists, network searches and the current page of a probe.
     markSide();
   }

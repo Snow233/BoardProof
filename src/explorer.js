@@ -68,7 +68,7 @@ function paintProbe() {
   drawRows();
   drawBoard();
   drawDetail();
-  byId("detail").scrollIntoView({block:"nearest"});
+  revealEvidence();
 }
 function returnReview() {
   side = savedSide || side;

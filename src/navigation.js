@@ -48,14 +48,15 @@ function revealEvidence(keepSwitch=false) {
   // When the viewport is short, reveal both the map switch and the evidence
   // if they fit. Never auto-scroll on the initial render or while typing.
   const detail = byId("detail");
-  const top = byId("mapTitle").closest(".visual").getBoundingClientRect().top;
-  const bottom = detail.getBoundingClientRect().bottom;
+  const mapArea = byId("mapTitle").closest(".visual").getBoundingClientRect();
+  const area = detail.getBoundingClientRect();
+  const top = Math.min(mapArea.top, area.top);
+  const bottom = Math.max(mapArea.bottom, area.bottom);
   const height = window.innerHeight;
   const delta = fitEvidence(top,bottom,height);
   if (delta !== null) {
     if (delta) window.scrollBy(0,delta);
   } else if (!keepSwitch) {
-    const area = detail.getBoundingClientRect();
     if (area.top < 0 || area.bottom > height) {
       detail.scrollIntoView({block:area.height > height-20 ? "start" : "nearest"});
     }
@@ -75,8 +76,6 @@ function reviewTurns(detail) {
   if (probe || !selected || visible.length < 2) return;
   const at = visible.indexOf(selected);
   if (at === -1) return; // Watch-only rows do not belong to the filtered list.
-  const heading = detail.querySelector("h2")?.parentElement;
-  if (!heading) return;
   const nav = $("div",null,"turns");
   const move = direction=>{
     if (!visible[at+direction]) return;
@@ -91,5 +90,5 @@ function reviewTurns(detail) {
   const progress = $("span",(at+1)+" / "+visible.length,"mono");
   progress.title = "当前筛选中的位置";
   nav.append(prev,progress,next);
-  heading.append(nav);
+  detail.append(nav);
 }
