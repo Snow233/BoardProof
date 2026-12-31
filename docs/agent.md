@@ -6,7 +6,7 @@
 
 ## 运行记录
 
-2026-12-30，OpenAI GPT-6，Codex 宿主，两个独立会话。两次都给出技能位置、原始工程和问题。下列命令把会话的临时输出路径换成可复现的相对路径。模型表述可能不同，可用 JSON 和工程原文复核事实。未测其他模型厂商。
+2026-12-30，OpenAI GPT-6，Codex 宿主。前两项来自两个独立会话，两次都给出技能位置、原始工程和问题。随后三项为已有预期结果的补充复核，未作独立盲测。下列命令把会话的临时输出路径换成可复现的相对路径。模型表述可能不同，可用 JSON 和工程原文复核事实。未测其他模型厂商。
 
 ### 复核换脚清单
 
@@ -36,6 +36,8 @@ python3 -B boardproof.py examples/base examples/rename --strict \
 
 实测分别退出 1 和 0。模型优先指出 [J1.5](../examples/broken/pcb/Main.epcb2#L16) 的 ALERT 改到 +3V3，以及 [C1.1](../examples/broken/pcb/Main.epcb2#L75) 从 +3V3 变为空网。另一个候选版只有 8 个网络与 1 个位号改名。模型建议采用后者，同时核对接口命名和测试脚本。两次均未将同网引脚对计数解释为实际铜线数量。
 
+## 三项补充复核
+
 ### 复核预留脚清单
 
 > 请用 `$boardproof-review` 检查 `examples/spare.json` 和 `examples/spare-wired.json`，都使用 `examples/spare-nc.csv`。能否直接进入打样？
@@ -64,4 +66,21 @@ python3 -B boardproof.py examples/base examples/swap --watch J1 --strict \
 
 在临时副本中只把 `examples/spare.json` 的 `J1` UID 改为 `connector-2`，仍使用原来的 `examples/spare-nc.csv`，再运行单板检查。实测退出 1，模型识别出原清单因 UID 不匹配而失效，同时保留当前 J1.4 未确认留空的警告。它要求核实实际器件后重新登记清单，没有自行替换 UID 或消除警告。
 
-这三次新增试验与前面的两次试验都只用于验证模型能否引用 BoardProof 的结构化证据。最终结论仍以命令行退出码、JSON 报告和 PCB 原文为准。
+下面的命令只在临时副本中改 UID，退出 1 为预期结果。使用 POSIX 终端，或将代码块的 Python 部分保存成脚本从仓库根目录运行。
+
+```sh
+python3 -B - <<'PY'
+import json, subprocess, sys, tempfile
+from pathlib import Path
+with tempfile.TemporaryDirectory() as folder:
+    board = json.loads(Path("examples/spare.json").read_text(encoding="utf-8"))
+    next(p for p in board["parts"] if p["ref"] == "J1")["uid"] = "connector-2"
+    path = Path(folder) / "spare-new-id.json"
+    path.write_text(json.dumps(board), encoding="utf-8")
+    status = subprocess.call([sys.executable, "-B", "boardproof.py", path,
+                              "--lint", "--nc", "examples/spare-nc.csv", "--lint-strict", "--details"])
+sys.exit(status)
+PY
+```
+
+这些试验只用于验证模型能否引用 BoardProof 的结构化证据。最终结论仍以命令行退出码、JSON 报告和 PCB 原文为准。

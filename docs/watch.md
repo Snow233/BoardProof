@@ -10,16 +10,16 @@
 - `gained` 是观察引脚新增的同网端点数量
 - `removed` 和 `added` 是最多 8 个可复核的端点示例
 
-网络名相同但端点集合不变时不会产生行。网络名变化而端点仍然保持同一连接关系时，会保留该行以显示网络名变化，`lost` 与 `gained` 都为零。引脚缺失用 JSON `null` 表示，引脚存在但明确未连接用空字符串表示。
+网络名和同网端点都不变时不会产生行。网络名变化而端点仍然保持同一连接关系时，会保留该行以显示网络名变化，`lost` 与 `gained` 都为零。引脚缺失用 JSON `null` 表示，引脚存在但明确未连接用空字符串表示。
 
 端点示例使用 `endpoint_label` 生成。普通端点写作 `R1.1`。位号或引脚含有点号、方括号和引号时会使用 JSON 数组形式，以免把两个端点混成一个字符串。
 
-共享电源网只进行分组计数，不展开全部端点对。无论网络包含多少端点，单个引脚最多输出 8 个示例。
+共享电源网只进行分组计数，不展开全部端点对。无论网络包含多少端点，单个引脚在移除和新增两个方向各最多输出 8 个示例。
 
-命令行输出中，观察结果位于 JSON 的 `watch` 字段。示例
+运行以下命令，观察结果位于 `build/watch.json` 的 `watch` 字段。
 
 ```sh
-python boardproof.py examples/base examples/swap --watch J1
+python3 -B boardproof.py examples/base examples/swap --watch J1 --json build/watch.json
 ```
 
 结果会同时保留原有比较报告，便于继续使用整体报告中的 `lost`、`gained` 和审核明细。
@@ -31,6 +31,7 @@ python boardproof.py examples/base examples/swap --watch J1
 ```sh
 python3 -B boardproof.py examples/base examples/swap \
   --watch J1 --details \
+  --json build/watch.json \
   --markdown build/watch.md \
   --html build/watch.html
 ```
