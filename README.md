@@ -4,7 +4,7 @@
 
 BoardProof 读取嘉立创 EDA 专业版文件夹工程、PCB 或网表，在本机核对改版、原理图与 PCB、预留脚约定。对 PCB 中的引脚和物料变化，报告给出对应版本的原文行号。用独立审批表还能查出计划外的改动和没有执行的计划。
 
-**[观看或下载演示视频](https://raw.githubusercontent.com/Snow233/BoardProof/main/docs/BoardProof.mp4)** · [视频简介与复现](docs/demo.md) · [目标验收表](#目标验收表) · [桌面版实测](docs/editor.md) · [AI 复核示例](docs/agent.md)
+**[观看或下载 2 分 48 秒操作实录](https://raw.githubusercontent.com/Snow233/BoardProof/main/docs/BoardProof.mp4)** · [视频章节与复现](docs/demo.md) · [目标验收表](#目标验收表) · [桌面版实测](docs/editor.md) · [AI 复核示例](docs/agent.md)
 
 #嘉立创EDA AI生态热身赛
 
