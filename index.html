@@ -28,7 +28,7 @@ button{appearance:none;cursor:pointer;background:none;border:0;padding:0;font:in
 .kicker::before{content:"";width:30px;height:2px;background:currentColor}
 .lead{font-size:16px;max-width:27em;line-height:1.85;color:#4b576d;margin:18px 0 0}
 code,time,.id,.ref,.count,.diagram text{font:500 .93em/1.5 var(--mono)}
-.lead code{color:var(--ink);white-space:nowrap}
+.lead code{color:var(--ink);white-space:nowrap}.lead .source{display:block}.lead .source span{display:inline-block;width:28px;text-align:center;color:var(--blue)}
 .actions{gap:26px;margin-top:26px;flex-wrap:wrap}
 .go{font-size:15px;color:white;background:var(--blue);font-weight:600;gap:22px;padding:12px 20px;border-radius:6px}
 .go:hover{background:#133dbd;color:white}.play{gap:9px;font-weight:560;font-size:14px}.play time{font-size:12px;color:var(--quiet)}
@@ -49,7 +49,8 @@ code,time,.id,.ref,.count,.diagram text{font:500 .93em/1.5 var(--mono)}
 .scene:after{content:"↗";font-size:18px;line-height:1;color:#8996aa;justify-self:end}
 .scene:hover:after{color:var(--blue)}.scene:hover{background:#f6f9ff}
 .small,footer{font-size:13px;color:var(--quiet)}.count{font-size:13px;color:var(--quiet)}
-video,.cover,.cover img{width:100%;aspect-ratio:16/9;display:block;background:#152338;border-radius:6px}
+video,.cover,.cover img{width:100%;height:auto;aspect-ratio:16/9;display:block;background:#152338;border-radius:6px}
+.workbench{color:var(--blue);font-weight:620}
 .cover{position:relative;overflow:hidden}.cover svg{position:absolute;width:46px;left:calc(50% - 23px);top:calc(50% - 23px);color:#fff}
 .cover:hover svg{color:#d9e9ff}
 dialog{width:min(94vw,calc((95dvh - 60px)*16/9),1500px);max-width:100vw;padding:0;border:0;border-radius:9px;background:#101a30;color:#fff}
@@ -74,14 +75,14 @@ footer a,.small a{color:#254ba0}
 <body>
 <header>
 <div class="brand"><svg class="mark" viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><path d="M1 23.7 18 33l17-9.3v4L18 37 1 27.7z" fill="#102d96" transform="translate(0 -1.8)"/><path d="M1 15.4 18 24.7l17-9.3v4l-17 9.3-17-9.3z" fill="#487aff"/><path d="m1 10 17-9.3L35 10l-17 9.3z" fill="#2255ef"/><path d="m9.5 10 6-3.3 9 4.9" stroke="#fff" fill="none" stroke-width="2.3" stroke-linecap="round"/><ellipse cx="24.5" cy="11.6" rx="2.55" ry="1.55" fill="#fff"/></svg>BoardProof<small>嘉立创 EDA · PCB 改版审查</small></div>
-<nav aria-label="离线导航"><a href="#cases">示例报告</a><a href="#video">操作实录</a><a href="#run">本机运行</a><a href="README.md">中文说明 ↗</a></nav>
+<nav aria-label="演示导航"><a href="#cases">示例报告</a><a href="#video">操作实录</a><a href="#run">本机运行</a><a href="README.md">中文说明 ↗</a></nav>
 </header>
 <main>
 <section class="hero">
 <div class="story">
-<p class="kicker">温度记录板 · 改版记录</p>
+<p class="kicker">温度记录板 · 两版 PCB 对照</p>
 <h1>U2 换了型号，<br>变更单里没写。</h1>
-<p class="lead">原计划只互换 U2 的 1 脚和 2 脚。对照两版 PCB 的第 39 行，传感器也从 <code>TS-06A</code> 换成了 <code>TS-06B</code>。</p>
+<p class="lead">原计划只调换传感器的 1 脚和 2 脚。<span class="source">两版 PCB 第 39 行　<code>TS-06A<span>→</span>TS-06B</code></span></p>
 <div class="actions"><a class="go" href="docs/BoardProof.html#case-1">查看两版差异<svg width="19" height="18" viewBox="0 0 20 18" aria-hidden="true"><path d="M2 9h15m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></a><a class="play" href="#video"><svg width="21" height="21" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9.6" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M9 6.8v8.4l6.5-4.2z" fill="currentColor"/></svg>操作实录 <time datetime="PT168S">02:48</time></a></div>
 </div>
 <figure class="diagram"><img width="1460" height="925" src="docs/sensor.png" alt="温度记录板示意图，U2 传感器位于主控右侧。插画不代表实际走线。">
@@ -114,7 +115,7 @@ footer a,.small a{color:#254ba0}
 <button data-time="21"><time datetime="PT21S">00:21</time>对照变更单，查 U2 的型号</button>
 <button data-time="41"><time datetime="PT41S">00:41</time>沿着 SDA 找到换过的引脚</button>
 <button data-time="58"><time datetime="PT58S">00:58</time>保存复核单，检查回复里的引用</button>
-<button data-time="108"><time datetime="PT108S">01:48</time>对照 J1 在两版板上的位置</button>
+<button data-time="108"><time datetime="PT108S">01:48</time>查看 J1 移了多远、翻到哪一面</button>
 <button data-time="120"><time datetime="PT120S">02:00</time>用嘉立创 EDA 专业版复查</button>
 </div>
 <p class="small">中文画内字幕，静音。<a href="docs/demo.md">章节和复现步骤</a></p>

@@ -29,6 +29,8 @@ header{background:white;border-bottom:1px solid var(--line)}
 nav{justify-self:end;justify-content:flex-end;font-size:13px;gap:17px}
 nav a,nav span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}nav span{color:var(--quiet)}
 nav svg:not(.mark){width:15px;height:15px}nav a{color:var(--ink);font-weight:540}
+@media(max-width:1150px){nav span{display:none}}
+@media(max-width:390px){nav{gap:10px;font-size:12px}nav a svg{display:none}}
 .reviewing .tabs{display:none}.reviewing .head{display:flex;justify-content:space-between;min-height:57px}
 .top{justify-content:space-between;align-items:flex-end;margin:clamp(30px,5.7vh,62px) 0 25px}
 .top p{color:var(--quiet);margin-top:6px;font-size:14px}
@@ -151,7 +153,8 @@ nav{grid-row:1;grid-column:2}nav span{display:flex}.settings{gap:12px}.right{gap
 <button data-mode="lint" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5M7 10l2.5 2.5 4-4"/></svg>单板检查</button>
 </div>
 <nav><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>仅本机处理</span>
-<a href="/examples" target="_blank" rel="noopener">示例报告<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11"/></svg></a></nav>
+<a href="/examples" target="_blank" rel="noopener">示例报告</a>
+<a href="/index.html#video" target="_blank" rel="noopener">操作实录<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11"/></svg></a></nav>
 </div>
 </header>
 <main id="setup">

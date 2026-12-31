@@ -4,6 +4,7 @@ import base64
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+import re
 import secrets
 import sys
 import tempfile
@@ -29,6 +30,42 @@ SAMPLES = {
 SHIFT_SAMPLE = {"left": "base/pcb/Main.epcb2", "right": "shift/pcb/Main.epcb2"}
 RENAME_SAMPLE = {"left": "schematic.net", "right": "rename/pcb/Main.epcb2"}
 ORDER_SAMPLE = {"left": "order-a.epcb2", "right": "order-b.epcb2", "plan": "order-plan.csv"}
+
+# Only the public files linked by the casebook. Never serve an arbitrary
+# project path or fall back to a static server rooted in the checkout.
+PUBLIC_FILES = {
+    "index.html": "text/html; charset=utf-8",
+    "docs/BoardProof.html": "text/html; charset=utf-8",
+    "docs/sensor.png": "image/png",
+    "docs/cover.jpg": "image/jpeg",
+    "docs/BoardProof.mp4": "video/mp4",
+    **{name: "text/plain; charset=utf-8" for name in (
+        "README.md", "docs/demo.md", "docs/workbench.md", "docs/brief.md",
+        "docs/editor.md", "docs/session.cast")},
+}
+
+
+def public_file(route):
+    name = "docs/BoardProof.html" if route == "/examples" else route.removeprefix("/")
+    if not route.startswith("/") or name not in PUBLIC_FILES:
+        return None
+    asset = ROOT / name
+    if asset.is_symlink() or asset.parent.is_symlink() or not asset.is_file():
+        return None
+    return asset
+
+
+def movie_range(request, size):
+    """Return a half-open byte interval for a single local video seek."""
+    match = re.fullmatch(r"bytes=([0-9]{0,20})-([0-9]{0,20})", request)
+    if not match or not (match[1] or match[2]):
+        return None
+    if match[1]:
+        start = int(match[1])
+        stop = min(size, int(match[2])+1) if match[2] else size
+    else:
+        start, stop = max(0, size-int(match[2])), size
+    return (start, stop) if start < stop else None
 
 
 def page(secret):
@@ -244,20 +281,53 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass  # Do not log engineering filenames, headers, or submitted data.
 
-    def send(self, code, data, content="application/json; charset=utf-8"):
+    def begin_response(self, code, content, length, *, media_range=None):
         self.send_response(code)
         self.send_header("Content-Type", content)
-        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Content-Length", str(length))
+        if content == "video/mp4":
+            self.send_header("Accept-Ranges", "bytes")
+            if media_range:
+                self.send_header("Content-Range", media_range)
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Content-Security-Policy", "default-src 'none'; img-src data:; script-src 'unsafe-inline'; "
+        media = "img-src 'self'; media-src 'self'" if self.path == "/index.html" else "img-src data:"
+        self.send_header("Content-Security-Policy", f"default-src 'none'; {media}; script-src 'unsafe-inline'; "
                          "style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self'; "
                          "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
         self.end_headers()
-        self.wfile.write(data)
+
+    def send(self, code, data, content="application/json; charset=utf-8"):
+        self.begin_response(code, content, len(data))
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
+    def send_movie(self, asset):
+        size = asset.stat().st_size
+        requested = self.headers.get("Range")
+        bounds = movie_range(requested, size) if requested is not None else (0, size)
+        if bounds is None:
+            return self.begin_response(416, "video/mp4", 0, media_range=f"bytes */{size}")
+        start, stop = bounds
+        partial = requested is not None
+        marker = f"bytes {start}-{stop-1}/{size}" if partial else None
+        self.begin_response(206 if partial else 200, "video/mp4", stop-start, media_range=marker)
+        if self.command == "HEAD":
+            return
+        try:
+            with asset.open("rb") as stream:
+                stream.seek(start)
+                while start < stop:
+                    chunk = stream.read(min(65536, stop-start))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    start += len(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # Seeking and closing the player can interrupt an earlier range.
 
     def reply(self, code, obj):
         self.send(code, json.dumps(obj, ensure_ascii=True).encode("ascii"))
@@ -267,9 +337,19 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(403, {"error": "仅限本机访问"})
         if self.path == "/":
             return self.send(200, self.server.page, "text/html; charset=utf-8")
-        if self.path == "/examples":
-            return self.send(200, (ROOT / "docs/BoardProof.html").read_bytes(), "text/html; charset=utf-8")
-        self.reply(404, {"error": "没有此页面"})
+        asset = public_file(self.path)
+        if asset is None:
+            return self.reply(404, {"error": "没有此页面"})
+        content = PUBLIC_FILES[asset.relative_to(ROOT).as_posix()]
+        if content == "video/mp4":
+            return self.send_movie(asset)
+        data = asset.read_bytes()
+        if self.path == "/index.html":
+            data = data.replace('<a href="#run">本机运行</a>'.encode(),
+                                '<a class="workbench" href="/">进入工作台</a>'.encode(), 1)
+        self.send(200, data, content)
+
+    do_HEAD = do_GET
 
     def do_POST(self):
         if self.path not in ("/review", "/boards") or not allowed_request(
@@ -297,6 +377,7 @@ def main():
         server.busy = Lock()
         server.page = page(server.key)
         print(f"在本机浏览器打开 http://127.0.0.1:{server.server_port}/", flush=True)
+        print(f"示例与实录 http://127.0.0.1:{server.server_port}/index.html", flush=True)
         print("按 Ctrl+C 结束本次工作台。仅处理本机选择的文件。", flush=True)
         try:
             server.serve_forever()

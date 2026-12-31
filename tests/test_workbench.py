@@ -5,6 +5,7 @@ import json
 from email.message import Message
 from pathlib import Path
 import re
+from types import SimpleNamespace
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -36,6 +37,65 @@ def payload(mode, files, **overrides):
 
 
 class Workbench(unittest.TestCase):
+    def get_public(self, route, byte_range=None, method="GET", host="127.0.0.1:1234"):
+        handler = object.__new__(workbench.Handler)
+        handler.wfile = io.BytesIO()
+        handler.server = SimpleNamespace(server_address=("127.0.0.1", 1234), key="sample-key")
+        handler.command, handler.path = method, route
+        handler.request_version = "HTTP/1.0"
+        handler.requestline = f"{method} {route} HTTP/1.0"
+        handler.headers = Message()
+        handler.headers["Host"] = host
+        if byte_range is not None:
+            handler.headers["Range"] = byte_range
+        getattr(handler, "do_" + method)()
+        header, body = handler.wfile.getvalue().split(b"\r\n\r\n", 1)
+        return header.decode("ascii"), body
+
+    def test_casebook_serves_only_its_public_dependencies(self):
+        header, data = self.get_public("/index.html")
+        self.assertIn("media-src 'self'", header)
+        self.assertIn("进入工作台", data.decode())
+        self.assertNotIn("sample-key", data.decode())
+        for link in re.findall(r'(?:href|src|poster)="([^"]+)"', data.decode()):
+            name = link.partition("#")[0]
+            if name not in ("", "/"):
+                self.assertEqual(workbench.public_file("/" + name), ROOT / name)
+        self.assertEqual(self.get_public("/examples"), self.get_public("/docs/BoardProof.html"))
+        self.assertNotIn("media-src", self.get_public("/examples")[0])
+        for name in ("/.private/test", "/docs/../README.md", "/docs/%2e%2e/README.md",
+                     "/build/review.html", "//README.md", "/tools/workbench.py", "/index.html?file=a"):
+            self.assertIn("404", self.get_public(name)[0].splitlines()[0])
+        self.assertIn("403", self.get_public("/docs/cover.jpg", host="other")[0].splitlines()[0])
+        with tempfile.TemporaryDirectory() as directory, patch.object(workbench, "ROOT", Path(directory)):
+            (Path(directory)/"docs").symlink_to(ROOT/"docs", target_is_directory=True)
+            self.assertIsNone(workbench.public_file("/docs/cover.jpg"))
+            (Path(directory)/"README.md").symlink_to(ROOT/"README.md")
+            self.assertIsNone(workbench.public_file("/README.md"))
+
+    def test_local_player_seeks_without_sending_an_entire_movie(self):
+        route = "/docs/BoardProof.mp4"
+        sample = workbench.public_file(route)
+        size = sample.stat().st_size
+        header, body = self.get_public(route, method="HEAD")
+        self.assertIn(f"Content-Length: {size}", header)
+        self.assertIn("Accept-Ranges: bytes", header)
+        self.assertEqual(body, b"")
+        for request, start, stop in (("0-15", 0, 16), ("100-100", 100, 101),
+                                     ("-37", size-37, size), (f"{size-70}-", size-70, size),
+                                     (f"{size-8}-{size+50}", size-8, size)):
+            header, body = self.get_public(route, "bytes=" + request)
+            self.assertIn("206", header.splitlines()[0])
+            self.assertIn(f"Content-Range: bytes {start}-{stop-1}/{size}", header)
+            with sample.open("rb") as f:
+                f.seek(start)
+                self.assertEqual(body, f.read(stop-start))
+        for request in ("-", "-0", "10-5", f"{size}-", "0-7,9-10", "0-"+"9"*300, "x-"):
+            header, body = self.get_public(route, "bytes=" + request)
+            self.assertIn("416", header.splitlines()[0])
+            self.assertIn(f"Content-Range: bytes */{size}", header)
+            self.assertEqual(body, b"")
+
     def test_artwork_is_embedded_only_in_the_input_page(self):
         page = workbench.page("sample-key").decode()
         images = re.findall(r'src="data:image/png;base64,([^"]+)"', page)
