@@ -33,7 +33,7 @@ def _run(executable, *args):
     return result
 
 
-def export(executable, index, destination, schematic=None, *, selection=None):
+def export(executable, index, destination, schematic=None, *, selection=None, placement=None):
     """Export from an already disposable copy. Close only its confirmed session."""
     opened = _run(executable, "open", "--path", index, "--mode", "offline", "--headless")
     data = _object(opened.get("value"), "EDA open.value")
@@ -55,6 +55,8 @@ def export(executable, index, destination, schematic=None, *, selection=None):
             sch = {"schematic": selection["schematic_id"], "expectedUuid": selection["schematic_id"],
                    "expectedPages": list(selection["pages"])}
         invoke("editor_pins.js", destination, pcb)
+        if placement:
+            invoke("editor_pins.js", placement, {**pcb, "placementOnly": True})
         if schematic:
             invoke("editor_schematic.js", schematic, sch)
     finally:

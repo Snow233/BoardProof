@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 from tools.check_editor import check, main
+from tools.verify_reference_editor import check_anchors
 
 
 PRIVATE = Path(__file__).resolve().parents[1] / ".private" / "eda"
@@ -29,6 +30,21 @@ def fixture(uid):
 
 
 class EditorTests(unittest.TestCase):
+    def test_anchor_export_rejects_mixed_boards_missing_and_incorrect_readings(self):
+        board = {"name":"Main", "parts":[dict(ref="J1", x=10, y=-40), dict(ref="J2", x=26.5, y=0)],
+                 "orientation":{"J1":dict(layer_id=1, angle_deg=315), "J2":dict(layer_id=2, angle_deg=90)}}
+        row1, row2 = ["J1",10.00000001,-40,1,-45], ["J2",26.5,0,2,450]
+        check_anchors(board, {"pcb":"Main", "rows":[row2,row1]})
+        for bad in ({"pcb":"Other", "rows":[row1,row2]}, {"pcb":"Main", "rows":[row1]},
+                    {"pcb":"Main", "rows":[row1,row2,row1]}, {"pcb":"Main", "rows":None}, {}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                check_anchors(board, bad)
+        for col, value in [(0,"J3"), (1,10.1), (1,None), (2,float("nan")), (3,2), (3,True), (4,315.1)]:
+            row = row1.copy()
+            row[col] = value
+            with self.subTest(column=col, value=value), self.assertRaises(ValueError):
+                check_anchors(board, {"pcb":"Main", "rows":[row,row2]})
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)

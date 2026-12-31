@@ -21,6 +21,13 @@ if (!tab || !(await editor.activateDocument(tab)) || !(await editor.waitForDocum
 }
 const components = await eda.pcb_PrimitiveComponent.getAll();
 if (!components?.length) throw Error("编辑器未返回器件");
+if (__CLI__.args?.placementOnly === true) {
+  const rows = components.map(part => [
+    part.getState_Designator(), part.getState_X(), part.getState_Y(),
+    part.getState_Layer(), part.getState_Rotation(),
+  ]);
+  return {pcb: pcbs[0].name, rows};
+}
 const parts = [];
 for (const part of components) {
   const pads = await part.getAllPins();
