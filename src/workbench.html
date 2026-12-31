@@ -19,7 +19,8 @@ nav{font-size:13px;gap:20px}nav span{display:flex;align-items:center;gap:6px;col
 nav span:before{content:"";width:7px;height:7px;background:#148a71;border-radius:50%}
 main,footer{width:min(92vw,1160px);margin:auto}main{margin-top:30px}
 .top{justify-content:space-between;align-items:flex-end;margin-bottom:20px}.top p{color:var(--muted);margin-top:3px}
-#sample,#shift{display:flex;align-items:center;gap:7px;color:var(--green);font-weight:620}
+.samples{gap:8px}.samples button{color:var(--green);font-weight:620}
+@media(max-width:480px){.samples button{font-size:13px;padding-inline:8px}}
 .panel{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 4px 14px #1b473709;overflow:hidden}
 .tabs{background:#ebf1ee;border-bottom:1px solid var(--line);gap:0;flex-wrap:nowrap}
 .tabs button{flex:1;display:flex;justify-content:center;align-items:center;gap:9px;background:none;border:0;border-radius:0;border-bottom:3px solid transparent;padding:16px 0 13px;font-size:15px;color:var(--muted)}
@@ -76,12 +77,13 @@ header{padding-block:9px}main{margin-top:16px}h1{font-size:26px}.top{margin-bott
 </head><body>
 <header>
 <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0b6556"/><path d="M9 9h7l6 6v7M9 23v-7h5" stroke="#b1ffdf" fill="none" stroke-width="2"/><g fill="white"><circle cx="9" cy="9" r="2.6"/><circle cx="22" cy="22" r="2.6"/><circle cx="9" cy="23" r="2.6"/></g></svg>BoardProof<small>本地工作台</small></div>
-<nav><span>本机处理</span><a href="/examples" target="_blank" rel="noopener">九个示例 ↗</a></nav>
+<nav><span>本机处理</span><a href="/examples" target="_blank" rel="noopener">全部交互案例 ↗</a></nav>
 </header>
 <main id="setup">
 <div class="row top">
-<div><h1>板级设计审查</h1><p>检查网络、物料、关键件位置和清单遗漏，追到原始文件行号。</p></div>
-<div class="row"><button type="button" id="shift">试用移位示例</button>
+<div><h1 id="heading">打样前，核对 PCB 改了什么</h1><p id="intro"></p></div>
+<div class="row samples"><button type="button" id="shift">试用移位示例</button>
+<button type="button" id="rename" hidden>试用批量改名示例</button>
 <button type="button" id="sample">试用换型示例</button></div>
 </div>
 <div id="error" role="alert" hidden></div>
@@ -129,7 +131,7 @@ header{padding-block:9px}main{margin-top:16px}h1{font-size:26px}.top{margin-bott
 <iframe id="frame" sandbox="allow-scripts" title="本次审查报告"></iframe>
 </section>
 <footer id="help">
-<p>文件仅在本机浏览器和本机 Python 进程之间传输。临时副本在处理结束后清理。报告中可能含设计信息，分享前请先检查。</p>
+<p>文件只在本机处理，不调用在线模型。需要同事或 AI 帮忙时，可在报告里选取证据，生成复核单。分享前请检查设计信息。</p>
 <p>切换检查方式时分别保留文件和选项。试用示例或清空时仅替换当前选择，刷新页面清除所有模式的文件。</p>
 <details><summary>如何选择文件和判断结果</summary>
 <p>文件夹工程请将索引与 pcb 目录一起压缩为 ZIP，每份压缩包只放一个工程。选择 ZIP 后由本机读取索引，多块板时请从下拉列表选择。直接选择单个 .epcb2 时，只检查该文件。</p>

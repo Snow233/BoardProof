@@ -2,17 +2,23 @@
 const el = id=>document.getElementById(id);
 const modes = {
   compare:{
+    heading:"打样前，核对 PCB 改了什么",
+    intro:"对照两版设计和变更单，找出漏改的引脚、计划外换型和指定接口的移位。",
     sample:"试用换型示例", prompt:"选择改版前后的文件", left:"改版前", right:"改版后",
     hint:"按器件 ID 对齐，区分重编号、改接、换脚和物料变化。",
     note:"有变更单时，在核对选项中选择独立的 CSV 或 JSON 清单。严格检查会标出所有待核项，即使它们都已列入清单。",
     plan:"改版审批表（选填）", strict:"有待核变化时返回 1"
   },
   sync:{
+    heading:"原理图改完，PCB 跟上了吗？",
+    intro:"先查缺件、空网和接线差异，再按组核对引脚完全相同的网络名称。",
     sample:"试用图板差异示例", prompt:"原理图网表与 PCB 一一核对", left:"原理图网表", right:"PCB",
     hint:"按位号和引脚编号核对网名。缺件、缺脚和空网分别展示。",
     note:"左侧选择原理图导出的 JLCEDA 网表，右侧选择对应的 PCB。此检查不写回工程，也不核验物料或布线。发现差异时返回 1。"
   },
   lint:{
+    heading:"这些引脚应该留空吗？",
+    intro:"对照一块板和预留脚清单，找出误接电源的备用脚和已经失效的留空记录。",
     sample:"试用预留脚示例", prompt:"检查单板上的空网和预留脚", left:"待检查的板",
     hint:"检查空网、单端网络、局部网络以及多个引脚共用的 NC 网络。",
     note:"独立的预留脚清单应写明位号、脚号、器件 UID 和留空理由。换件、缺脚或接入电源时，原确认记录可能失效。",
@@ -191,7 +197,7 @@ function setup(value, sample=false, previous={}) {
   }
   const m = modes[value];
   for (const tab of document.querySelectorAll("[data-mode]")) tab.setAttribute("aria-pressed",String(tab.dataset.mode===mode));
-  for (const id of ["prompt","hint","note","sample"]) el(id).textContent = m[id];
+  for (const id of ["heading","intro","prompt","hint","note","sample"]) el(id).textContent = m[id];
   el("cards").replaceChildren(slot("left",m.left,mode==="sync"?".net,.json":extensions,previous.left));
   if (m.right) el("cards").append(slot("right",m.right,extensions,previous.right));
   el("plan").hidden = !m.plan;
@@ -199,6 +205,7 @@ function setup(value, sample=false, previous={}) {
   if (m.plan) el("plan").append(slot("plan",m.plan,mode==="lint"?".csv":".csv,.json"));
   el("watchLabel").hidden = el("impactLabel").hidden = mode==="lint";
   el("placementLabel").hidden = el("shift").hidden = mode!=="compare";
+  el("rename").hidden = mode!=="sync";
   el("bomLabel").hidden = mode!=="compare";
   el("strictLabel").hidden = mode==="sync";
   el("strictText").textContent = m.strict || "";
@@ -353,6 +360,7 @@ el("run").onclick = run;
 el("reset").onclick = ()=>setup(mode);
 el("sample").onclick = ()=>setup(mode,mode);
 el("shift").onclick = ()=>setup("compare","shift",{placement:"J1, J2",watch:"J1"});
+el("rename").onclick = ()=>setup("sync","rename");
 function adjustInputs() {
   clearResult();
   el("setup").hidden = el("help").hidden = false;

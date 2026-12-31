@@ -27,12 +27,13 @@ SAMPLES = {
     "lint": {"left": "spare-wired.json", "plan": "spare-nc.csv"},
 }
 SHIFT_SAMPLE = {"left": "base/pcb/Main.epcb2", "right": "shift/pcb/Main.epcb2"}
+RENAME_SAMPLE = {"left": "schematic.net", "right": "rename/pcb/Main.epcb2"}
 
 
 def page(secret):
     """These public examples are compiled into the UI, never taken from a request."""
     samples = {}
-    for mode, files in (SAMPLES | {"shift": SHIFT_SAMPLE}).items():
+    for mode, files in (SAMPLES | {"shift": SHIFT_SAMPLE, "rename": RENAME_SAMPLE}).items():
         samples[mode] = {}
         for role, name in files.items():
             data = (ROOT / "examples" / name).read_bytes()
@@ -172,9 +173,13 @@ def _status(args, result):
     code = boardproof.exit_status(args, result)
     if args.sync:
         sync = result["sync"]
-        differences = sync["different"] + sync["only_schematic"] + sync["only_pcb"]
-        summary = f"图板差异 {differences} 脚" if differences else f"图板一致 {sync['same']} 脚"
         attention = not sync["ok"]
+        # An unmatched part is one finding even if it has hundreds of pins.
+        # The report shows the separate pin totals for each side.
+        summary = f"图板差异 {len(result['issues'])} 项" if attention else f"图板一致 {sync['same']} 脚"
+        queue = result["sync_review"]
+        if queue["groups"] and queue["priority"]:
+            summary += f" · 优先核对 {queue['priority']} 项"
     elif args.lint:
         counts = result["lint"]["counts"]
         attention = not result["lint"]["ok"]

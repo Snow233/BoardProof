@@ -1,4 +1,5 @@
 """Security and round-trip tests for the optional loopback workbench."""
+import base64
 import io
 import json
 from email.message import Message
@@ -51,12 +52,34 @@ class Workbench(unittest.TestCase):
                 ("lint", None, {"strict": False}, (0, True, "待核 1 项")),
                 ("lint", [("left", EXAMPLES / "spare.json"), ("plan", EXAMPLES / "spare-nc.csv")],
                  {}, (0, False, "无错误或警告")),
-                ("sync", None, {}, (1, True, "图板差异 2 脚")),
+                ("sync", None, {}, (1, True, "图板差异 2 项")),
                 ("sync", [("left", EXAMPLES / "schematic.net"), ("right", left)],
                  {}, (0, False, "图板一致 37 脚"))]:
             with self.subTest(expected=expected):
                 result = self.review(mode, files, **options)
                 self.assertEqual((result["status"], result["attention"], result["summary"]), expected)
+
+    def test_sync_sample_counts_unmatched_parts_once_and_keeps_both_pin_totals(self):
+        page = workbench.page("test").decode()
+        samples = json.loads(re.search(r'id="samples">(.*?)</script>', page, re.S)[1])
+        with tempfile.TemporaryDirectory() as temp:
+            files = []
+            for role, (label, body) in samples["rename"].items():
+                source = Path(temp) / label
+                source.write_bytes(base64.b64decode(body, validate=True))
+                files.append((role, source))
+            output = self.review("sync", files)
+        self.assertEqual((output["status"], output["attention"], output["summary"]),
+                         (1, True, "图板差异 37 项 · 优先核对 14 项"))
+        result = json.loads(output["json"])
+        self.assertEqual(len(result["issues"]), 37)
+        self.assertEqual(result["sync"], dict(ok=False, same=0, different=35, only_schematic=2, only_pcb=2))
+        self.assertEqual(result["sync_review"]["same_members"], 23)
+        self.assertEqual(len(json.loads(output["sarif"])["runs"][0]["results"]), 37)
+        # No identical-member groups, but still two two-pin parts on one side each.
+        other = self.review("sync", [("left", EXAMPLES / "schematic.net"),
+                                     ("right", EXAMPLES / "swap/pcb/Main.epcb2")])
+        self.assertEqual(other["summary"], "图板差异 4 项")
 
     def test_placement_is_an_independent_gate_and_records_anchors(self):
         files = [(role, EXAMPLES / name) for role, name in workbench.SHIFT_SAMPLE.items()]
