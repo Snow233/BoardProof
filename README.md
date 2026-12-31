@@ -4,7 +4,7 @@
 
 BoardProof 读取嘉立创 EDA 专业版的两个文件夹工程，按器件和引脚核对网络归属，把改名、改接和物料变化分开。可用一份独立的变更清单检查计划外改动和遗漏。每条引脚证据都能回到对应版本的 PCB 文件行号。
 
-**[观看或下载演示视频](https://raw.githubusercontent.com/Snow233/BoardProof/main/docs/BoardProof.mp4)** · 中文字幕，静音。[视频简介、章节和原始终端记录](docs/demo.md) · [目标验收表](#目标验收表) · [桌面版实测](docs/editor.md)
+**[观看或下载演示视频](https://raw.githubusercontent.com/Snow233/BoardProof/main/docs/BoardProof.mp4)** · 中文字幕，静音。[图文演示简介和命令输出摘录](docs/demo.md) · [目标验收表](#目标验收表) · [桌面版实测](docs/editor.md)
 
 **无需安装即可试用。** [下载八个交互案例](https://raw.githubusercontent.com/Snow233/BoardProof/main/docs/BoardProof.html)，或在解压后的仓库双击 [docs/BoardProof.html](docs/BoardProof.html)。从「只批准了换脚」开始，点 U2.1 查看同网端点，再点「下一例」核对图纸和 PCB。每例的「复现命令」会显示生成方法与预期退出码。无需登录、联网或安装 EDA。
 
@@ -79,7 +79,7 @@ python3 -B boardproof.py examples/spare-wired.json --lint --nc examples/spare-nc
 | 离线交互演示可复现 | `python3 -B tools/showcase.py --check` | 八例结果和界面与仓库内的单文件演示逐字节一致 |
 | 万件板性能与正确性 | `python3 -B tools/benchmark.py` | 2 万脚中 100 脚改接，减少 990000 对、新增 800 对，反向对称 |
 | 官方样例与编辑器读数 | [桌面实测命令和验收记录](docs/editor.md) | 文件读取器 50 个案例通过，编辑器同版差异 0、交叉差异 2 |
-| 模型解释与事实核对 | [Codex Skill 的五次独立试验](docs/agent.md) | 覆盖换脚、误接电源、预留脚清单、接口对端变化和 UID 失效，结论均回到结构化证据 |
+| 模型解释与事实核对 | [Codex Skill 的试验与复核记录](docs/agent.md) | 覆盖换脚、误接电源、预留脚清单、接口对端变化和 UID 失效，结论均回到结构化证据 |
 
 选错板时先查提示中的可选板名。将上例的 `Wrong` 改成 `Main` 再运行，工具会输出换脚与换型的汇总。若要据此拦截待核项，需加 `--strict`。
 
