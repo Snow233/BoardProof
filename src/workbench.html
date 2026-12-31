@@ -38,7 +38,8 @@ main,footer{width:min(92vw,1160px);margin:auto}main{margin-top:30px}
 .drop b{max-width:100%;font-size:14px}.drop small{font-size:12px;max-width:100%}
 .slot .subrow{display:flex;justify-content:space-between;margin:8px 0;gap:8px}
 .remove{font-size:12px;font-weight:600;color:#92482b;padding:0 5px;border:0;margin-left:auto}
-label.field{display:block;font-size:13px;font-weight:620}.field input{display:block;padding:8px 9px;width:100%;border:1px solid var(--line);background:#fafcfb;border-radius:7px;margin-top:6px;font-weight:400}
+label.field{display:block;font-size:13px;font-weight:620}.field input,.field select{display:block;padding:8px 9px;width:100%;min-width:0;border:1px solid var(--line);background:#fafcfb;border-radius:7px;margin-top:6px;font-weight:400}
+.field select:required:invalid{border-color:#bb7743;background:#fffbf2}.field small{display:block;font-weight:400;overflow-wrap:anywhere;margin-top:4px}.field small.bad{color:#9b401c}
 .field input::placeholder{color:#748482}.settings .drop{min-height:82px;padding:11px 8px}.settings .drop b{font-size:13px}
 .checks{display:grid;gap:9px}.check{cursor:pointer;display:flex;gap:7px;align-items:center}
 input[type=checkbox]{width:16px;height:16px;accent-color:var(--green);margin:0}
@@ -111,7 +112,7 @@ footer{padding:18px 0 32px}footer details{margin-top:10px}summary{cursor:pointer
 <p>文件仅在本机浏览器和本机 Python 进程之间传输。临时副本在处理结束后清理。报告中可能含设计信息，分享前请先检查。</p>
 <p>切换检查方式时分别保留文件和选项。试用示例或清空时仅替换当前选择，刷新页面清除所有模式的文件。</p>
 <details><summary>如何选择文件和判断结果</summary>
-<p>文件夹工程请将索引与 pcb 目录一起压缩为 ZIP，每份压缩包只放一个工程。多板时填写 PCB 名称或 UUID。直接选择单个 .epcb2 时，只检查该文件。</p>
+<p>文件夹工程请将索引与 pcb 目录一起压缩为 ZIP，每份压缩包只放一个工程。选择 ZIP 后由本机读取索引，多块板时请从下拉列表选择。直接选择单个 .epcb2 时，只检查该文件。</p>
 <p>需要核对单个工程的原理图和 PCB 时，可在终端使用 --sync 与 --eda。此网页只处理所选文件，不会启动桌面客户端。单次选择总计最多 128 MiB，更大工程请直接用命令行。</p>
 <p>退出 1 表示有待处理的结果。未勾选严格检查时，生成成功也可能包含待核项。输入错误时不显示旧报告。任何结论都需要在实际工程中复核。</p></details>
 </footer>

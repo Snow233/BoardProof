@@ -298,26 +298,70 @@ def _pcb(path, *, board_id="", title="", fmt="epcb2"):
     return board
 
 
-def _select_pcb(path, selector):
+def _pcb_choices(path):
     profile = _object(_json(path).get("profile"), "profile")
     pcbs = _object(profile.get("pcbs"), "profile.pcbs")
-    choices = {}
+    choices, titles = {}, set()
     for key, value in pcbs.items():
-        _text(key, "PCB UUID", required=True)
+        if key != _text(key, "PCB UUID", required=True) or not key.isprintable():
+            raise ValueError("PCB UUID 含空白边界或控制字符")
         entry = _object(value, key)
         title = _text(entry.get("title"), f"PCB {key} title", required=True)
-        if "/" in title or "\\" in title or title in (".", "..") or "\x00" in title:
+        if "/" in title or "\\" in title or title in (".", "..") or not title.isprintable():
             raise ValueError(f"非法 PCB 文件名 {title!r}")
         if entry.get("uuid") and entry["uuid"] != key:
             raise ValueError(f"PCB {title} 的 UUID 与索引键不一致")
-        if title in choices.values():
+        if title in titles:
             raise ValueError(f"PCB 名称重复 {title}")
+        titles.add(title)
         choices[key] = title
+    if not choices:
+        raise ValueError("索引没有可选的 PCB")
+    return choices
+
+
+def _select_pcb(path, selector):
+    choices = _pcb_choices(path)
     selected = [(key, title) for key, title in choices.items()
                 if selector is None or selector in (key, title)]
     if len(selected) != 1:
         raise ValueError("请指定唯一 PCB 名称或 UUID，可选 " + ("、".join(choices.values()) or "无"))
     return selected[0]
+
+
+def _index_file(path):
+    if path.is_dir():
+        files = [p for p in path.iterdir() if p.suffix.lower() == ".eprj3" and p.is_file()]
+        if len(files) != 1:
+            raise ValueError("工程目录中须有且仅有一个 .eprj3 索引")
+        return files[0]
+    return path
+
+
+def list_pcbs(path: str | Path) -> list[dict]:
+    """List index entries without opening a board or selecting the first one."""
+    path = Path(path)
+    try:
+        path = _index_file(path)
+        if path.suffix.lower() == ".zip":
+            from .project_zip import open_project_zip
+
+            with open_project_zip(path) as (index, _):
+                choices = _pcb_choices(index)
+        elif path.suffix.lower() == ".eprj3":
+            choices = _pcb_choices(path)
+        else:
+            raise ValueError("仅工程目录、.eprj3 或 .zip 支持列出 PCB")
+        titles = set(choices.values())
+        rows = []
+        for uid, title in choices.items():
+            # A UUID can also occur as another board's title. Keep the same
+            # uniqueness rule as _select_pcb, even when both selectors collide.
+            selector = uid if uid == title or uid not in titles else title if title not in choices else None
+            rows.append({"uuid": uid, "title": title, "selector": selector})
+        return rows
+    except (OSError, ValueError, RecursionError) as err:
+        raise ValueError(f"{path.name}，{err}") from err
 
 
 def _project(path, selector):
@@ -332,11 +376,7 @@ def load(path: str | Path, pcb: str | None = None, *, netlist_name: str | None =
     """Read one board. For multi-board projects pass a PCB title or UUID."""
     path = Path(path)
     try:
-        if path.is_dir():
-            files = [p for p in path.iterdir() if p.suffix.lower() == ".eprj3" and p.is_file()]
-            if len(files) != 1:
-                raise ValueError("工程目录中须有且仅有一个 .eprj3 索引")
-            path = files[0]
+        path = _index_file(path)
         ext = path.suffix.lower()
         if ext == ".eprj3":
             return _project(path, pcb)

@@ -27,6 +27,30 @@ let mode = "compare", files = {}, urls = [], busy = false;
 // comparison plan with the NC list or silently reset the engineer's checks.
 const drafts = new Map();
 const toggles = ["impact","bom","strict"];
+// Read at most one ZIP index at a time, using the same loopback server as
+// review. Weak keys keep file choices scoped to the lifetime of this page.
+const indexes = new WeakMap();
+let requests = Promise.resolve();
+function request(path, body) {
+  const result = requests.then(async()=>{
+    try {
+      const response = await fetch(path,{method:"POST",body,
+        headers:{"Content-Type":"application/octet-stream","X-BoardProof-Key":localKey}});
+      return {ok:response.ok,data:await response.json()};
+    } catch {
+      return {ok:false,data:{error:"无法连接本机工作台。请确认终端仍在运行，并使用本次启动的地址。"}};
+    }
+  });
+  requests = result.then(()=>{});
+  return result;
+}
+function inspectZip(file) {
+  if (!indexes.has(file)) indexes.set(file,request("/boards",file).then(({ok,data})=>{
+    if (!ok) indexes.delete(file);
+    return data;
+  }));
+  return indexes.get(file);
+}
 const formatSize = size=>size >= 1048576 ? (size/1048576).toFixed(1)+" MiB"
   : size < 1024 ? size+" B" : (size/1024).toFixed(1)+" KiB";
 function error(message) {
@@ -68,16 +92,47 @@ function slot(role, title, accept, previousBoard="") {
   }
   drop.append(name,detail,input);
   section.append(tag,drop);
-  const board = element("label","field","指定 PCB（多板 ZIP 选填）");
-  const choice = element("input");
+  const board = element("label","field","工程中的 PCB");
+  const choice = element("select"), description = element("small");
   choice.id = role+"Board";
-  choice.placeholder = "板名或 UUID";
-  choice.autocomplete = "off";
-  choice.setAttribute("aria-label",title+" PCB 名称或 UUID");
-  board.append(choice);
+  choice.setAttribute("aria-label",title+"选板");
+  description.setAttribute("role","status");
+  board.append(choice, description);
   board.style.marginTop = "9px";
   if (!fixed) section.append(board);
-  function select(file) {
+  async function list(file, preferred) {
+    choice.add(new Option("读取工程索引…",""));
+    description.textContent = "只在本机列出板名和 UUID";
+    const data = await inspectZip(file);
+    if (files[role] !== file || !section.isConnected) return;
+    choice.replaceChildren();
+    if (data.error) {
+      choice.add(new Option("无法读取，请重新选择 ZIP",""));
+      description.className = "bad";
+      description.textContent = data.error;
+      return;
+    }
+    const boards = data.boards;
+    if (boards.length > 1) choice.add(new Option("请选择一块 PCB（共 "+boards.length+" 块）",""));
+    for (const row of boards) {
+      const option = new Option(row.title + " · " + row.uuid, row.selector || "");
+      if (!row.selector) {
+        option.disabled = true;
+        option.textContent += "（选择标识冲突）";
+      }
+      choice.add(option);
+    }
+    choice.disabled = false;
+    if (preferred && boards.some(row=>row.selector===preferred)) choice.value = preferred;
+    choice.onchange = ()=>{
+      const row = boards.find(b=>b.selector===choice.value);
+      description.textContent = row ? "已选 " + row.title + " · UUID " + row.uuid
+        : "多板工程需明确选板，核对时会重新校验文件。";
+      error("");
+    };
+    choice.onchange();
+  }
+  function select(file, preferred="") {
     error("");
     input.value = "";
     delete files[role];
@@ -85,6 +140,7 @@ function slot(role, title, accept, previousBoard="") {
     if (file && !accept.split(",").includes(ext)) {
       error(title+"不支持此文件。"+(ext === ".eprj3" ? "请将 .eprj3 和 pcb 目录一起压缩为 ZIP。" : "可选 "+accept));
     } else if (file && !file.size) error(title+"文件为空，请重新选择。");
+    else if (file?.size > limit) error(title+"文件超过 128 MiB，请用命令行处理。");
     else if (file) files[role] = file;
     const selected = files[role];
     name.textContent = selected?.name || (fixed ? "选择清单" : "点击或拖入文件");
@@ -92,8 +148,13 @@ function slot(role, title, accept, previousBoard="") {
     drop.classList.toggle("ready",!!selected);
     remove.hidden = !selected;
     remove.setAttribute("aria-label","移除"+title);
-    choice.value = "";
+    choice.replaceChildren();
+    choice.disabled = true;
+    choice.onchange = null;
+    description.className = "";
     board.hidden = !selected || ext !== ".zip";
+    choice.required = !board.hidden;
+    if (!board.hidden) list(selected,preferred);
     summary();
   }
   input.onchange = ()=>{if (input.files.length) select(input.files[0]);};
@@ -106,8 +167,7 @@ function slot(role, title, accept, previousBoard="") {
     select(event.dataTransfer.files[0]);
   };
   remove.onclick = ()=>select(null);
-  select(files[role]);
-  if (!board.hidden) choice.value = previousBoard;
+  select(files[role],previousBoard);
   return section;
 }
 function switchMode(value) {
@@ -199,6 +259,14 @@ async function run() {
   clearResult();
   error("");
   if (!files.left || (mode!=="lint" && !files.right)) return error("请选择"+modes[mode][files.left?"right":"left"]+"文件。");
+  for (const role of ["left","right"]) {
+    const board = el(role+"Board");
+    if (board?.required && !board.value) {
+      error(modes[mode][role]+"尚未选板。"+(board.disabled ? "请检查索引的读取提示。" : "请从列表中选择一块 PCB。"));
+      board.focus({preventScroll:true});
+      return;
+    }
+  }
   const parts = Object.entries(files);
   if (parts.reduce((n,[,f])=>n+f.size,0)>limit) return error("所选文件合计超过 128 MiB，请用命令行处理。");
   const metadata = {
@@ -212,13 +280,11 @@ async function run() {
   el("run").textContent = "正在核对…";
   el("setup").inert = true;
   try {
-    const response = await fetch("/review",{method:"POST",body:payload,
-      headers:{"Content-Type":"application/octet-stream","X-BoardProof-Key":localKey}});
-    const data = await response.json();
-    if (response.ok) show(data);
+    const {ok,data} = await request("/review",payload);
+    if (ok) show(data);
     else error((data.status===2 ? "输入错误 · 退出 2 · " : "") + (data.error || "无法核对所选文件，请重新选择。"));
   } catch {
-    error("未能取得本机报告。请确认终端中的工作台仍在运行，并使用本次启动的地址。");
+    error("未能显示本次报告，请重新核对或改用命令行。");
   } finally {
     el("setup").inert = false;
     el("run").textContent = "生成审查报告 →";

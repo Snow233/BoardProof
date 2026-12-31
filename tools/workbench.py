@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT))
 
 import boardproof
 from src import markdown_report, report, sarif
-from src.loader import _unique
+from src.loader import _unique, list_pcbs
 
 
 LIMIT = 128 * 1024 * 1024
@@ -91,6 +91,30 @@ def _validate(meta, remaining):
         raise ValueError("文件不齐或总长度不符")
 
 
+def _copy_file(stream, length, path):
+    with path.open("xb") as dest:
+        remaining = length
+        while remaining:
+            chunk = stream.read(min(remaining, 1024 * 1024))
+            if not chunk:
+                raise ValueError("输入不完整，请重新选择文件")
+            dest.write(chunk)
+            remaining -= len(chunk)
+
+
+def board_options(stream, length):
+    if not 0 < length <= LIMIT:
+        raise ValueError("ZIP 大小需在 1 字节至 128 MiB 之间")
+    with tempfile.TemporaryDirectory(prefix="boardproof-index-") as temp:
+        path = Path(temp) / "input.zip"
+        _copy_file(stream, length, path)
+        try:
+            rows = list_pcbs(path)
+        except ValueError as exc:
+            raise ValueError(str(exc).removeprefix("input.zip，")) from exc
+        return {"boards": rows}
+
+
 def _read_files(stream, length, root):
     if not 0 < length <= LIMIT + META_LIMIT:
         raise ValueError("网页每次最多处理 128 MiB，请改用命令行处理较大工程")
@@ -106,14 +130,7 @@ def _read_files(stream, length, root):
         folder.mkdir()
         # Never use a browser-supplied filename as a filesystem path.
         path = folder / ("input" + Path(item["name"]).suffix.lower())
-        with path.open("xb") as dest:
-            remaining = item["size"]
-            while remaining:
-                chunk = stream.read(min(remaining, 1024 * 1024))
-                if not chunk:
-                    raise ValueError("输入不完整，请重新选择文件")
-                dest.write(chunk)
-                remaining -= len(chunk)
+        _copy_file(stream, item["size"], path)
         paths[role] = path
     return meta, paths
 
@@ -235,14 +252,15 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(404, {"error": "没有此页面"})
 
     def do_POST(self):
-        if self.path != "/review" or not allowed_request(
+        if self.path not in ("/review", "/boards") or not allowed_request(
                 self.headers, self.server.server_address, self.server.key, post=True):
             return self.reply(403, {"error": "请从终端提供的本机地址重新打开工作台"})
         if not self.server.busy.acquire(blocking=False):
             return self.reply(409, {"error": "正在处理另一份工程，请稍后重试"})
         try:
             try:
-                result = review(self.rfile, int(self.headers.get("Content-Length", "0")))
+                action = board_options if self.path == "/boards" else review
+                result = action(self.rfile, int(self.headers["Content-Length"]))
             except (ValueError, RuntimeError, OverflowError) as exc:
                 return self.reply(400, {"status": 2, "error": str(exc)[:800]})
             except OSError:

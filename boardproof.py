@@ -25,8 +25,9 @@ def _arguments(argv):
         description="BoardProof · 检查单板，或比较两版 PCB 和网表的引脚网络及元件变化。",
         epilog="退出码 0 正常，1 严格检查未通过、清单不符或图板不一致，2 输入或输出错误。",
         allow_abbrev=False)
-    parser.add_argument("before", nargs="?", type=Path, help="旧版工程目录、.eprj3、.epcb2 或网表")
-    parser.add_argument("after", nargs="?", type=Path, help="新版工程目录、.eprj3、.epcb2 或网表")
+    parser.add_argument("before", nargs="?", type=Path, help="旧版工程目录、.zip、.eprj3、.epcb2 或网表")
+    parser.add_argument("after", nargs="?", type=Path, help="新版工程目录、.zip、.eprj3、.epcb2 或网表")
+    parser.add_argument("--list-pcbs", action="store_true", help="只列出一个文件夹工程或 ZIP 索引中的 PCB 名称和 UUID")
     parser.add_argument("--before-pcb", help="旧版 PCB 名称或 UUID")
     parser.add_argument("--after-pcb", help="新版 PCB 名称或 UUID")
     parser.add_argument("--demo", action="store_true", help="依次审查换型、错接和改名三个案例")
@@ -54,6 +55,11 @@ def _arguments(argv):
     parser.add_argument("--markdown", type=Path,
                         help="输出 Markdown 审查摘要，便于 GitHub Actions Summary 或 PR")
     args = parser.parse_args(argv)
+    if args.list_pcbs:
+        if not args.before or any(v is not None and v is not False
+                                  for k, v in vars(args).items() if k not in {"before", "list_pcbs"}):
+            parser.error("--list-pcbs 仅接受一个工程目录、.eprj3 或 .zip 路径")
+        return parser, args
     if args.eda and (not args.sync or args.after or not args.before):
         parser.error("--eda 需要 --sync 和一个受信任的本地文件夹工程或 .eprj3")
     if args.schematic is not None and not args.eda:
@@ -86,6 +92,12 @@ def _case(title, before, after):
 def _cases(args, *, labels=None):
     labels = labels or {}
 
+    def display_name(path, board, selector):
+        name = labels.get(path) or path.name or board["name"]
+        if board["format"] == "eprj3" and (selector is not None or path.suffix.lower() == ".zip"):
+            return f"{name} [{board['name']}]"
+        return name
+
     def read(path, pcb):
         name = labels.get(path)
         try:
@@ -112,7 +124,7 @@ def _cases(args, *, labels=None):
             "version": 1,
             "lint": report,
         }
-        title = f"{labels.get(args.before) or args.before.name or board['name']} 静态检查"
+        title = f"{display_name(args.before, board, args.before_pcb)} 静态检查"
         return [dict(title=title, board=board, result=result)]
     if args.demo:
         base = load(EXAMPLES / "base")
@@ -138,8 +150,8 @@ def _cases(args, *, labels=None):
     else:
         before = read(args.before, args.before_pcb)
         after = read(args.after, args.after_pcb)
-        title = (f"{labels.get(args.before) or args.before.name or before['name']} → "
-                 f"{labels.get(args.after) or args.after.name or after['name']}")
+        title = (f"{display_name(args.before, before, args.before_pcb)} → "
+                 f"{display_name(args.after, after, args.after_pcb)}")
     if args.sync:
         case = dict(title="原理图与 PCB 核对 · " + title, before=before, after=after,
                     result=compare(before, after, sync=True))
@@ -493,6 +505,15 @@ def exit_status(args, result):
 def main(argv=None):
     parser, args = _arguments(argv)
     try:
+        if args.list_pcbs:
+            from src.loader import list_pcbs
+
+            boards = list_pcbs(args.before)
+            print(f"索引列出 {len(boards)} 块 PCB，未读取焊盘")
+            for board in boards:
+                selected = board["selector"] or "名称与 UUID 存在歧义，请修正索引"
+                print(f"  {board['title']} · UUID {board['uuid']} · 选板参数 {selected}")
+            return 0
         if args.eda:
             _check_destinations(args)
         cases = _cases(args)

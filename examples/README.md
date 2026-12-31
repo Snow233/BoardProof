@@ -28,6 +28,8 @@ U1 为记录控制器，U2 为温度传感器。外部总线接口 J1 与这两�
 
 ## 复现
 
+如需验证多板选取，可用 `python3 -B examples/generate.py --multiboard build/two-boards.zip` 生成一份独立的[双板 ZIP 示例](../docs/zip.md)。原型板与试制板沿用 `base` 和 `swap` 的引脚声明，各有独立的板名与 UUID。
+
 在项目根目录用 Python 3.10 或更新版本运行。第一条命令只核对文件，第二条会重新写入四组夹具。
 
 ```sh

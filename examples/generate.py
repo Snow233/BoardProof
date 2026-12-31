@@ -1,8 +1,10 @@
 """Produce deterministic, reduced PCB connectivity fixtures for BoardProof."""
 
 import argparse
+import io
 import json
 from pathlib import Path
+import zipfile
 
 HERE = Path(__file__).resolve().parent
 BOARD = "ba01000000000001"
@@ -45,7 +47,7 @@ def index(name):
     return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
 
 
-def pcb(name):
+def pcb(name, *, uid_board=PCB, title="Main"):
     aliases = ALIASES if name == "rename" else {}
     lines = []
 
@@ -55,9 +57,9 @@ def pcb(name):
             header.update(ticket=len(lines), id=identifier)
         lines.append(encode(header) + "||" + encode(body) + "|")
 
-    emit("DOCHEAD", None, {"docType": "PCB", "uuid": PCB})
+    emit("DOCHEAD", None, {"docType": "PCB", "uuid": uid_board})
     emit("META", "META", {
-        "title": "Main", "board": BOARD, "parent": "", "source": "", "zIndex": None,
+        "title": title, "board": BOARD, "parent": "", "source": "", "zIndex": None,
     })
     emit("CANVAS", "CANVAS", {
         "originX": 0, "originY": 0, "unit": "mil",
@@ -110,10 +112,46 @@ def pcb(name):
     return "\n".join(lines) + "\n"
 
 
+def multiboard():
+    """A tiny two-layout archive for trying the real ZIP selector."""
+    manifest = json.loads(index("双板选型"))
+    manifest["pcb_count"] = 2
+    layouts = manifest["profile"]["pcbs"] = {}
+    files = {}
+    for uid, name, variant in [(PCB, "原型板", "base"), ("ba01000000000003", "试制板", "swap")]:
+        layouts[uid] = {"uuid": uid, "title": name, "board": BOARD}
+        files[f"双板选型/pcb/{name}.epcb2"] = pcb(variant, uid_board=uid, title=name)
+    files["双板选型/双板选型.eprj3"] = encode(manifest)
+    target = io.BytesIO()
+    with zipfile.ZipFile(target, "w") as output:
+        for name, content in sorted(files.items()):
+            output.writestr(zipfile.ZipInfo(name), content.encode("utf-8"))
+    return target.getvalue()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="compare on disk without writing")
-    check = parser.parse_args().check
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--check", action="store_true", help="compare on disk without writing")
+    group.add_argument("--multiboard", type=Path, metavar="FILE.zip", help="生成一份可选板的双板示例 ZIP")
+    args = parser.parse_args()
+    if args.multiboard:
+        path = args.multiboard
+        if path.suffix.lower() != ".zip":
+            parser.error("双板示例请指定 .zip 文件")
+        data = multiboard()
+        try:
+            if path.is_file() and not path.is_symlink() and path.stat().st_size == len(data) and path.read_bytes() == data:
+                print("Verified", path)
+                return
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("xb") as stream:
+                stream.write(data)
+        except OSError as exc:
+            parser.error(f"无法新建 {path}，请另选路径。{exc}")
+        print("Generated", path)
+        return
+    check = args.check
     for name in VARIANTS:
         for relative, text in ((f"{name}.eprj3", index(name)), ("pcb/Main.epcb2", pcb(name))):
             target = HERE / name / relative
