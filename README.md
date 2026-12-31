@@ -1,34 +1,37 @@
-# BoardProof · 嘉立创 EDA 板级改版审查
+# BoardProof · 嘉立创 EDA 改版审查
 
-**BoardProof 帮硬件工程师在打样前找出 PCB 上漏改和多改的地方。** 放入嘉立创 EDA 专业版的两版工程或 PCB，再附上变更单，即可逐项核对预期和实际改动。还可以对照原理图网表检查 PCB，或单独检查一块板的预留脚。
+<img align="right" width="305" src="docs/sensor.png" alt="温度记录板示意图，右上方是传感器 U2">
 
-例如，变更单只批准了传感器 U2 的数据脚和时钟脚互换。两项都改对了，报告仍提示「清单不符」。点「计划外 · 型号变化」，就能查到两版 PCB 第 39 行，型号从 TS-06A 换成了 TS-06B。
+BoardProof 在本机对比嘉立创 EDA 专业版的两份 PCB。附上变更单，报告会按位号列出哪些改动没写进单子，哪些写了却没改。
 
-检查在本机完成，无需联网或调用模型。需要同事或 AI 协助时，可单独选取证据和问题，导出复核单，再检查回复是否漏项或引错原文。
+[温度记录板的变更单](examples/swap-plan.csv)只列了两项改动。U2 的 1 脚从 SDA 换到 SCL，2 脚从 SCL 换到 SDA。两项都改对了，**传感器的型号也换了**。
 
-**[观看或下载 2 分 48 秒操作实录](https://raw.githubusercontent.com/Snow233/BoardProof/main/docs/BoardProof.mp4)** · [视频章节与复现](docs/demo.md) · [目标验收表](#目标验收表) · [桌面版实测](docs/editor.md) · [AI 复核示例](docs/agent.md)
+- [改版前，第 39 行](examples/base/pcb/Main.epcb2#L39)　`TS-06A`
+- [改版后，第 39 行](examples/swap/pcb/Main.epcb2#L39)　`TS-06B`
+
+打样前还得查两份器件手册，确认新型号的脚序和额定值。这一步由工程师判断。
+
+<br clear="both">
+
+**[看操作实录 · 2 分 48 秒](https://raw.githubusercontent.com/Snow233/BoardProof/main/docs/BoardProof.mp4)**　[按章节复现](docs/demo.md)　[目标验收表](#目标验收表)　[专业版实测](docs/editor.md)　[AI 复核记录](docs/agent.md)
 
 #嘉立创EDA AI生态热身赛
 
 ## 先试一个案例
 
-看视频和试用 11 个交互案例都无需安装 Python、EDA 或模型。
+在 GitHub 点 `Code → Download ZIP`，解压后双击 [index.html](index.html)。11 个案例都能离线看，无需安装 Python 或 EDA。只想试报告，也可以打开 [BoardProof.html 文件页](docs/BoardProof.html)，点右上角的 `Download raw file`，双击下载的文件。
 
-- **看完整演示**。在 GitHub 仓库首页选 `Code → Download ZIP`。解压后双击根目录的 [index.html](index.html)，保留同级 `docs` 文件夹。点「查看两版差异」进入第一例。
-- **只下载交互报告**。GitHub 的 [docs/BoardProof.html](docs/BoardProof.html) 文件页会显示源码。点文件右上方的向下箭头 `Download raw file`，再双击下载的 `BoardProof.html`。
-- **检查自己的设计**。按[安装和首次运行](#安装和首次运行)启动本地工作台。离线案例只展示示例数据。
+1. 点「查看两版差异」。先看 U2 换型的两条原始记录。板图上用橙色标出 U2 的位置。
+2. 点「已匹配 2」。选 U2.1，对照 PCB 第 33 行和变更单第 2 行。点「下一项」看 U2.2。
+3. 选第 3 例，在「接口追踪」中点 J1.3。两版都叫 SDA，另一端从 U2.1 换成了 U2.2。
 
-打开第一例后，沿着清单找到计划外的改动。
-
-1. 先看 U2 的新旧型号和 PCB 第 39 行。点 U2.1，核对变更单第 2 行与 PCB 第 33 行。
-2. 切换改版前后，查看同网器件。点「加入复核单」，可为所选证据附上要查的问题。
-3. 点「下一例」看原理图和 PCB 的差异。展开「复现命令」查看输入、命令和预期退出码。
-
-![离线报告中两项换脚已匹配，U2 型号变化在第 39 行](docs/walkthrough.jpg)
+![U2 换型没有写进变更单。浅蓝底的一栏显示新版型号和 PCB 行号。](docs/walkthrough.jpg)
 
 ## 安装和首次运行
 
-准备 Python 3.10 或更新版本。运行 `python3 --version` 确认版本。核心工具只用标准库。Windows 可将下方 `python3` 换为 `py -3 -X utf8`。使用 Git 的读者可执行前两行获取源码，已解压仓库的读者直接在含 `boardproof.py` 的目录执行后两行。
+用 `python3 --version` 确认 Python 版本不低于 3.10。核心工具只用标准库。Windows 可把 `python3` 换成 `py -3 -X utf8`。
+
+已经解压 ZIP 的话，在含 `boardproof.py` 的目录执行最后两行。
 
 ```sh
 git clone https://github.com/Snow233/BoardProof.git
@@ -37,7 +40,9 @@ python3 -B tests/test_acceptance.py
 python3 -B tools/workbench.py
 ```
 
-验收脚本打印 16 行 `PASS` 后退出 0。工作台会打印本机地址。复制到浏览器，点「传感器换型」再点「生成审查报告」。预期显示「退出 1 · 清单不符」。可保存 HTML、JSON、Markdown 和 SARIF。用完在终端按 Ctrl+C 关闭。详见[工作台操作与异常恢复](docs/workbench.md)。
+验收脚本应打印 16 行 `PASS`，退出码为 0。打开工作台打印的第一个本机地址，依次点「传感器换型」「生成审查报告」。这里会看到 **退出 1 · 清单不符**，原因就是上面的换型。报告可另存为 HTML、JSON、Markdown 和 SARIF。按 Ctrl+C 关闭工作台。
+
+工程只在本机处理。检查自己的板子时，可先看[工作台操作与报错示例](docs/workbench.md)。
 
 ### 用自己的文件
 
@@ -97,15 +102,24 @@ python3 -B boardproof.py old/project.eprj3 new/project.eprj3 --before-pcb Main -
 
 ## 从报告到工程复核
 
-- **核对计划**。`--intent` 支持[绑定解析摘要的 JSON](docs/intent.md)和[五列 CSV 审批表](docs/csv.md)。计划外改动和未执行计划分别列出。第 13 项展示计划值与实际值的区别。
-- **从大批网名差异中找到接线线索**。图板核对会把缺件、空网、同网端点变化和网名复用排在前面。[第十例](docs/sync.md#大批网名不一致时先查哪里)从 37 条差异中先看 14 项，再核对 6 组端点相同的网络。每个差异仍会阻止通过。
-- **追一条线**。在[全板查找](docs/explorer.md)里搜 `J1.3`，查看两侧的同网端点。用 [`--watch J1`](docs/watch.md) 跟踪旧版接口，用 [`--impact`](docs/impact.md) 检查网络拆分、合并与影响范围。
-- **检查结构关键件**。在两版比较时加 [`--placement J1`](docs/placement.md)。按旧版位号指定需要保持位置的连接器、按键或其他带脚元件。报告标出两侧的锚点坐标、角度、板面与毫米位移。
-- **核对物料**。两版显示名称相同也会核对厂家料号、供应商料号和 BOM 收录标记。[`--bom`](docs/bom.md) 按器件和物料组汇总变化。旧审批表绑定了摘要时，先确认新解析出的选料字段。
-- **发起复核**。点「加入复核单」，附上问题，预览[只含所选证据与整体计数的 Markdown](docs/brief.md)。贴回同事或 AI 的答复，可以检查漏项、重复和引文是否与本次证据一致。建议的正确性仍需人工判断。工具不会主动把设计交给模型，分享前请检查保密范围，HTML 内嵌完整的已解析板数据。
-- **继续上次的审查**。在同版报告中[恢复已保存的复核单或回复](docs/brief.md#隔天继续复核)。导入时会从当前报告重新匹配证据，点击「定位 E01」可回到原始变更。
-- **接入代码评审**。可把 [Markdown 摘要](docs/markdown.md)和 [SARIF 2.1.0](docs/sarif.md)接入 CI。
-- **交付与校验**。`python3 -B tools/package_release.py` 从干净的 Git 提交生成[可重复生成的公开交付包](docs/release.md)。交付 ZIP 解压后可用 `python3 -B tools/package_release.py --verify .` 核对清单。GitHub 自带的源码 ZIP 不含清单。
+| 要查的事 | 从哪里看 |
+| --- | --- |
+| 哪项改动没做 | 给 `--intent` 传入[五列 CSV](docs/csv.md)或[绑定版本的 JSON](docs/intent.md)。第 13 项里，两版 PCB 完全一样，变更单上的两项换脚仍会列为「未执行」。 |
+| 原理图和 PCB 有几十个网名不同 | [第 10 例](docs/sync.md#大批网名不一致时先查哪里)先列出 14 项缺件、空网、端点变化或网名复用，再把其余 23 脚归为 6 组。每组仍须核对网名。 |
+| 接口另一端换到了哪里 | [全板查找](docs/explorer.md)可以搜 `J1.3`。用 [`--watch J1`](docs/watch.md) 看整个接口，用 [`--impact`](docs/impact.md) 查网络拆分和合并。 |
+| 连接器还对得上外壳开孔吗 | [`--placement J1`](docs/placement.md) 比较指定器件的锚点坐标、角度和所在板面。要靠尺寸图判断能否装下。 |
+| BOM 上的型号没变，买的还是同一颗吗 | 查看厂家和供应商料号。第 11 例里，供应商编号变更已批，厂家订货号变更没批。[`--bom`](docs/bom.md) 另列出物料数量变化。 |
+
+### 请同事或 AI 复核某一项
+
+在第 1 例选 U2 换型，点「加入复核单」，写下「换成 TS-06B 后，1 脚和 2 脚分别该接哪条线？」再打开[复核单](docs/brief.md)预览，只导出所选证据、问题、计数和检查范围摘要。分享前留意位号、网名和备注。完整 HTML 内含板数据。
+
+工具不会自动把工程发给模型。把回复贴回页面，能查出漏项、重复和引错原文。**引文对得上，接法仍要查手册。** 下次打开同版报告，可以[恢复复核单或核对记录](docs/brief.md#隔天继续复核)，点「定位 E01」回到这条改动。
+
+### 代码评审和交付
+
+- 在 CI 中使用 [Markdown 摘要](docs/markdown.md)或 [SARIF 2.1.0](docs/sarif.md)。
+- 在干净的 Git 工作区运行 `python3 -B tools/package_release.py`，生成[带校验清单的交付包](docs/release.md)。解压后执行 `python3 -B tools/package_release.py --verify .`。GitHub 自带的源码 ZIP 不含这份清单。
 
 ## 方法与边界
 

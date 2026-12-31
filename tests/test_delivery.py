@@ -14,6 +14,16 @@ TOPIC = "#嘉立创EDA AI生态热身赛"
 
 
 class Delivery(unittest.TestCase):
+    def test_readme_model_change_points_to_the_actual_pcb_values(self):
+        body = (ROOT / "README.md").read_text(encoding="utf-8")
+        rows = re.findall(r"\[改版[前后]，第 (\d+) 行\]\((examples/[^)]+)#L(\d+)\)\s*`([^`]+)`", body)
+        self.assertEqual([row[-1] for row in rows], ["TS-06A", "TS-06B"])
+        for shown, path, number, model in rows:
+            self.assertEqual(shown, number)
+            source = (ROOT / path).read_text(encoding="utf-8").splitlines()[int(number)-1]
+            record = json.loads(source.split("||", 1)[1].removesuffix("|"))
+            self.assertEqual(json.loads(record["attrs"]["DeviceName"])["name"], model)
+
     def test_required_topic_and_demo_digests(self):
         demo = (DOCS / "demo.md").read_text(encoding="utf-8")
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
