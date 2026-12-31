@@ -21,6 +21,18 @@ class Showcase(unittest.TestCase):
         scene_links = re.findall(r'class="scene" href="docs/BoardProof.html#case-(\d+)"', page)
         self.assertEqual(scene_links, [str(n) for n in range(1, 12)])
         self.assertIn(f"{len(scene_links)} 个离线案例", page)
+        data = DESTINATION.read_text(encoding="utf-8")
+        cases = json.loads(re.search(r'id="cases">(.*?)</script>', data, re.S)[1])
+        commands = [shlex.split(case["guide"]["command"]) for case in cases]
+        self.assertEqual(re.findall('class="scene".*?data-mode="([^"]+)"', page), [
+            "图板核对" if "--sync" in cmd else "单板检查" if "--lint" in cmd else "两版比较"
+            for cmd in commands])
+        demo = (ROOT / "docs/demo.md").read_text(encoding="utf-8")
+        chapters = re.findall(r'<button data-time="(\d+)"><time [^>]*>(\d\d):(\d\d)</time>', page)
+        self.assertGreater(len(chapters), 0)
+        for seconds, mm, ss in chapters:
+            self.assertEqual(int(seconds), 60*int(mm)+int(ss))
+            self.assertIn(f"| {mm}:{ss} |", demo)
         for link in re.findall(r'(?:href|src|poster)="([^"]+)"', page):
             path, _, anchor = link.partition("#")
             if path:

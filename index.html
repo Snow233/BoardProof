@@ -3,82 +3,163 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; media-src 'self' file:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>BoardProof · 离线评审入口</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; media-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>BoardProof · PCB 改版审查</title>
 <style>
 *{box-sizing:border-box}
-:root{color-scheme:light;--ink:#12352f;--dim:#4d6863;--edge:#d6e3de;--green:#076957;--paper:#f4f7f5}
-body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.7 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
-main,header,footer{width:min(92%,1180px);margin:auto}header,nav,footer,.row,.brand{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
-header,footer{justify-content:space-between}header{padding:20px 0}.brand{font:bold 23px system-ui;letter-spacing:-1px;gap:10px}
-.brand svg{width:34px;height:34px}nav{font-size:14px;gap:26px}a{color:var(--green);text-underline-offset:4px}
-nav a,.go,.scene{text-decoration:none}:focus-visible{outline:3px solid #d58b14;outline-offset:4px}
-nav a:hover{text-decoration:underline}h1,h2,h3,p,figure,pre{margin:0}h1{font-size:clamp(31px,3.35vw,46px);font-weight:690;line-height:1.3;letter-spacing:-1.1px;margin:9px 0 15px}
-.hero{border-radius:22px;overflow:hidden;background:#0d3933;color:white;position:relative;display:grid;grid-template-columns:44% 1fr;gap:4%;align-items:center;padding:clamp(26px,3.4vw,46px)}
-.hero:before{position:absolute;inset:0;content:"";background:radial-gradient(#98e4ca33 .9px,transparent 1px) 2px 2px/20px 20px;mask-image:linear-gradient(to right,transparent,#000)}
-.hero>*{position:relative;min-width:0}.kicker{color:#a1dfc9;font-size:13px;font-weight:600;letter-spacing:1.4px}
-.lead{font-size:15px;max-width:30em;color:#d4e9e1}.hero .row{margin-top:26px;font-size:14px}
-.go{font-weight:675;display:inline-block;color:#12382e;background:#b1efcd;border-radius:9px;padding:11px 20px}.go:hover{background:#d9ffe9}
-.videoLink{color:#dcf8ee}video{aspect-ratio:16/9;display:block;border-radius:12px;width:100%;background:#06241e;box-shadow:0 10px 32px #06231e80;border:1px solid #ffffff33}
-figcaption{margin-top:12px;font-size:13px;color:#c9e3db;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
-section{margin:32px 0 36px}h2{font-size:23px;letter-spacing:-.4px}h3{font-size:16px}.sub,footer{color:var(--dim);font-size:14px}
-.row .sub{margin-left:auto}.scenes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:15px}
-.scene,.steps article{border:1px solid var(--edge);background:white;border-radius:13px;padding:18px;min-width:0}
-.scene{display:flex;flex-direction:column;gap:5px;color:var(--ink);position:relative}
-.scene:hover{border-color:#479b87;background:#fbfffd}.scene:after{content:"↗";position:absolute;right:18px;top:12px;color:#227769;font-size:18px}
-.scene small{color:var(--green);font:bold 12px/1.7 ui-monospace,monospace;letter-spacing:.7px}.scene b{font-size:16px}
-@media(min-width:921px){.scenes{grid-template-columns:repeat(6,minmax(0,1fr))}.scene{grid-column:span 2}.scene:nth-last-child(-n+2){grid-column:span 3;background:#e9f6f0}.scene:nth-last-child(-n+2):hover{background:#ddf1e7}}
-@media(min-width:501px) and (max-width:920px){.scene:last-child{grid-column:1/-1}}
-.scene span{font-size:13px;color:var(--dim)}.steps{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
-pre{user-select:all;overflow-wrap:anywhere;white-space:pre-wrap;font:14px/1.65 ui-monospace,monospace;background:#ecf4f0;color:var(--green);padding:11px 14px;border-radius:7px;margin:10px 0}
-footer{border-top:1px solid var(--edge);padding:20px 0 30px}footer a{overflow-wrap:anywhere}
-@media(max-width:920px){.hero{grid-template-columns:1fr 1fr;gap:22px}.scenes{grid-template-columns:1fr 1fr}.hero .row{gap:12px}}
-@media(max-width:730px){.hero,.steps{grid-template-columns:1fr}.row .sub{margin-left:0}.row{gap:6px}nav{gap:16px}header{gap:12px}.hero{padding:24px}h1{font-size:32px}.hero .row{margin-top:18px}section{margin:24px 0}}
-@media(max-width:500px){.scenes{grid-template-columns:1fr}.scene{padding:14px 16px;gap:2px}nav{font-size:13px}header{padding:14px 0}h1{font-size:27px}.lead{font-size:14px}}
+:root{--ink:#171d29;--quiet:#536078;--line:#dfe4ed;--blue:#204fe2;--mono:"SFMono-Regular",Menlo,Consolas,monospace;--ui:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color-scheme:light}
+body{margin:0;font:15px/1.6 var(--ui);color:var(--ink);background:#fff}
+header,main,footer{width:min(1160px,90%);margin:auto}
+header,nav,.brand,.actions,.play,.go,.subline,.filters,footer{display:flex;align-items:center}
+header,footer,.subline{justify-content:space-between}header{height:72px;border-bottom:1px solid var(--line)}
+.brand{font:700 22px/1.2 "Avenir Next","Helvetica Neue",system-ui,sans-serif;letter-spacing:-.8px;gap:9px}
+.brand small{font:500 13px/1.4 var(--ui);letter-spacing:0;border-left:1px solid #c7cfde;padding-left:16px;margin-left:8px;color:var(--quiet)}
+nav{gap:32px;font-weight:500;font-size:14px}
+h1,h2,h3,p,figure,pre{margin:0}h1{font:680 clamp(36px,4.2vw,60px)/1.22 var(--ui);letter-spacing:-.035em}
+h2{font-weight:650;letter-spacing:-.5px;font-size:22px}h3{font-size:16px;font-weight:600}
+a,button{color:inherit}a{text-underline-offset:4px;text-decoration-color:#b5c4e4}
+nav a,.play,.go,.scene{text-decoration:none}
+a:hover,button:hover{color:var(--blue)}:focus-visible{outline:3px solid #2458fb;outline-offset:4px}
+button{appearance:none;cursor:pointer;background:none;border:0;padding:0;font:inherit}
+[hidden]{display:none!important}
+.hero{display:grid;grid-template-columns:46% 54%;align-items:center;isolation:isolate;min-height:clamp(370px,34vw,454px);padding:15px 0 18px}
+.story{padding:18px 0}
+.kicker{font-size:14px;font-weight:600;color:var(--blue);display:flex;gap:12px;align-items:center;margin:0 0 15px}
+.kicker::before{content:"";width:30px;height:2px;background:currentColor}
+.lead{font-size:16px;max-width:27em;line-height:1.85;color:#4b576d;margin:18px 0 0}
+code,time,.id,.ref,.count,.diagram text{font:500 .93em/1.5 var(--mono)}
+.lead code{color:var(--ink);white-space:nowrap}
+.actions{gap:26px;margin-top:26px;flex-wrap:wrap}
+.go{font-size:15px;color:white;background:var(--blue);font-weight:600;gap:22px;padding:12px 20px;border-radius:6px}
+.go:hover{background:#133dbd;color:white}.play{gap:9px;font-weight:560;font-size:14px}.play time{font-size:12px;color:var(--quiet)}
+.diagram{position:relative;width:108%;margin-left:-3%;isolation:isolate}
+.diagram img{width:100%;height:auto;display:block}
+.diagram:before{content:"";position:absolute;inset:5% 2% 3% 4%;background:radial-gradient(circle at center,#bccbe6 .85px,transparent 1px) center/18px 18px;mask-image:radial-gradient(ellipse,#000 35%,transparent 74%);z-index:-1}
+.diagram svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.diagram text{font-size:21px;fill:#194bcc;font-weight:550;letter-spacing:.01em}
+.diagram .legend{font-size:12px;position:absolute;bottom:8%;right:7%;color:#6a7891}
+.collection{display:grid;grid-template-columns:minmax(0,1.58fr) minmax(0,1fr);gap:clamp(36px,6vw,89px);padding:30px 0 46px;border-top:1px solid #bcc6d8}
+.subline{gap:10px;flex-wrap:wrap;margin-bottom:17px}
+.filters{gap:21px;font-size:13px;color:var(--quiet)}
+.filters button{padding:5px 0;border-bottom:2px solid transparent}
+.filters button[aria-pressed=true]{color:var(--blue);border-bottom-color:var(--blue);font-weight:630}
+.scene{display:grid;grid-template-columns:34px 72px 1fr 18px;gap:6px;align-items:center;min-height:46px;border-top:1px solid var(--line);padding:10px 3px;line-height:1.55}
+.scene:last-child{border-bottom:1px solid var(--line)}.id{font-size:12px;color:#68748b}.ref{font-size:13px;color:var(--blue);font-weight:600}
+.scene span:nth-child(3){font-size:14px;font-weight:500}
+.scene:after{content:"↗";font-size:18px;line-height:1;color:#8996aa;justify-self:end}
+.scene:hover:after{color:var(--blue)}.scene:hover{background:#f6f9ff}
+.small,footer{font-size:13px;color:var(--quiet)}.count{font-size:13px;color:var(--quiet)}
+video,.cover,.cover img{width:100%;aspect-ratio:16/9;display:block;background:#152338;border-radius:6px}
+.cover{position:relative;overflow:hidden}.cover svg{position:absolute;width:46px;left:calc(50% - 23px);top:calc(50% - 23px);color:#fff}
+.cover:hover svg{color:#d9e9ff}
+dialog{width:min(94vw,calc((95dvh - 60px)*16/9),1500px);max-width:100vw;padding:0;border:0;border-radius:9px;background:#101a30;color:#fff}
+dialog::backdrop{background:#0b142cd6}dialog::backdrop,dialog{overscroll-behavior:contain}
+dialog .subline{padding:7px 14px 7px 21px;margin:0}dialog .subline h2{font-size:15px}
+dialog .subline button{padding:5px 8px;color:#e7efff;font-size:14px}dialog .subline button:hover{color:#fff;background:#2c3a54}
+dialog video{border-radius:0}body:has(dialog[open]){overflow:hidden}
+.chapters{display:grid;gap:1px;margin:16px 0 12px}
+.chapters button{display:flex;align-items:center;text-align:left;gap:18px;padding:7px 0;font-size:14px}
+.chapters time{font-size:12px;color:var(--blue)}
+.movie p.small{margin:15px 0}.run{padding:35px 0 48px;border-top:1px solid var(--line)}
+.run .subline{justify-content:flex-start;gap:22px}.steps{display:grid;grid-template-columns:1fr 1fr;gap:36px;margin:27px 0 12px}
+pre{user-select:all;overflow-wrap:anywhere;white-space:pre-wrap;font:14px/1.6 var(--mono);color:#23344a;background:#f2f5fa;padding:12px 16px;border-radius:4px;margin:10px 0}
+footer{border-top:1px solid var(--line);padding:23px 0 35px;gap:18px;flex-wrap:wrap}
+footer a,.small a{color:#254ba0}
+@media(max-width:1060px){nav{gap:22px}.filters{gap:14px}.scene{grid-template-columns:25px 50px 1fr 15px}.collection{gap:30px}.story{padding-block:16px}.hero{grid-template-columns:47% 53%}.actions{gap:18px}.diagram{width:105%;margin-left:0}.diagram .legend{bottom:2%}.go{gap:12px}.lead{font-size:15px}}
+@media(max-width:860px){.collection{grid-template-columns:1fr}.brand small{display:none}.diagram .legend{display:none}.hero{grid-template-columns:48% 52%}.actions{gap:12px}.go{font-size:14px;padding:10px 12px}.play time{display:none}.steps{gap:18px}}
+@media(max-width:710px){header{height:61px}.brand{font-size:19px;gap:6px}.mark{width:27px;height:27px}nav{gap:16px;font-size:13px}nav a:last-child{display:none}.hero,.steps{grid-template-columns:100%}.hero{padding:10px 0 0}.story{padding:20px 0 5px}.lead{margin-top:12px;max-width:100%}.actions{margin-top:18px;gap:22px}.play time{display:block}.kicker{margin-bottom:10px;font-size:13px}.diagram{width:min(100%,510px);justify-self:center}.diagram text{font-size:26px}.collection{padding-top:22px}.subline{margin-bottom:12px}.scene{grid-template-columns:21px 43px minmax(0,1fr) 15px;gap:5px;min-height:47px}.scene span:nth-child(3){font-size:13px}.id{font-size:11px}.ref{font-size:12px}.small,footer{font-size:12px}.steps{margin-top:14px;gap:23px}.run .subline{gap:6px}.run{padding:23px 0}.run h2{width:100%}.filters{gap:16px}.chapters button{padding:9px 0}h2{font-size:19px}footer{justify-content:flex-start}}
+@media(max-width:490px){.subline .filters{width:100%;justify-content:space-between}nav{gap:13px}nav a:nth-child(2){display:none}.brand{font-size:18px}.scene{grid-template-columns:45px 1fr 14px}.scene .id{display:none}.collection .scene .ref{display:block}.diagram text{font-size:28px}.actions{gap:16px}.play{gap:6px}}
+@media(max-width:350px){.filters{font-size:12px;gap:7px}.play time{display:none}nav{font-size:12px;gap:10px}}
 </style></head>
 <body>
 <header>
-<div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0b6556"/><path d="M9 9h7l6 6v7M9 23v-7h5" stroke="#b1ffdf" fill="none" stroke-width="2"/><g fill="white"><circle cx="9" cy="9" r="2.6"/><circle cx="22" cy="22" r="2.6"/><circle cx="9" cy="23" r="2.6"/></g></svg>BoardProof</div>
-<nav aria-label="离线导航"><a href="#cases">交互案例</a><a href="#run">安装与验收</a><a href="README.md">中文说明 ↗</a></nav>
+<div class="brand"><svg class="mark" viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><path d="M1 23.7 18 33l17-9.3v4L18 37 1 27.7z" fill="#102d96" transform="translate(0 -1.8)"/><path d="M1 15.4 18 24.7l17-9.3v4l-17 9.3-17-9.3z" fill="#487aff"/><path d="m1 10 17-9.3L35 10l-17 9.3z" fill="#2255ef"/><path d="m9.5 10 6-3.3 9 4.9" stroke="#fff" fill="none" stroke-width="2.3" stroke-linecap="round"/><ellipse cx="24.5" cy="11.6" rx="2.55" ry="1.55" fill="#fff"/></svg>BoardProof<small>嘉立创 EDA · PCB 改版审查</small></div>
+<nav aria-label="离线导航"><a href="#cases">示例报告</a><a href="#video">操作实录</a><a href="#run">本机运行</a><a href="README.md">中文说明 ↗</a></nav>
 </header>
 <main>
-<div class="hero">
-<div>
-<div class="kicker">嘉立创 EDA · 本地改版审查</div>
-<h1>打样之前，<br>查清 PCB 改了什么</h1>
-<p class="lead">对照两版设计和变更单，找出漏改和计划外的改动。例如，U2 的两处换脚都改对了，传感器型号却也跟着换了。</p>
-<div class="row"><a class="go" href="docs/BoardProof.html#case-1">打开报告查证 →</a><a class="videoLink" href="docs/BoardProof.mp4">单独播放视频</a></div>
+<section class="hero">
+<div class="story">
+<p class="kicker">温度记录板 · 改版记录</p>
+<h1>U2 换了型号，<br>变更单里没写。</h1>
+<p class="lead">原计划只互换 U2 的 1 脚和 2 脚。对照两版 PCB 的第 39 行，传感器也从 <code>TS-06A</code> 换成了 <code>TS-06B</code>。</p>
+<div class="actions"><a class="go" href="docs/BoardProof.html#case-1">查看两版差异<svg width="19" height="18" viewBox="0 0 20 18" aria-hidden="true"><path d="M2 9h15m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></a><a class="play" href="#video"><svg width="21" height="21" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9.6" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M9 6.8v8.4l6.5-4.2z" fill="currentColor"/></svg>操作实录 <time datetime="PT168S">02:48</time></a></div>
 </div>
-<figure>
-<video controls playsinline preload="metadata" poster="docs/cover.jpg" src="docs/BoardProof.mp4" aria-label="BoardProof 工作台与终端实录，中文字幕，静音，2 分 48 秒">请用本机播放器打开 docs/BoardProof.mp4。</video>
-<figcaption><span>操作实录 · 02:48 · 中文静音</span><a class="videoLink" href="docs/demo.md">章节和复现方法</a></figcaption>
-</figure>
-</div>
-<section id="cases" aria-labelledby="casesTitle">
-<div class="row"><h2 id="casesTitle">挑一个问题，直接查到证据</h2><span class="sub">11 个离线案例 · 无需安装 · 可查看复现命令</span></div>
-<div class="scenes">
-<a class="scene" href="docs/BoardProof.html#case-1"><small>01 / U2</small><b>换脚以外还改了什么？</b><span>审批表与两版型号逐项对照</span></a>
-<a class="scene" href="docs/BoardProof.html#case-2"><small>02 / J1.5</small><b>PCB 漏掉了图纸更新吗？</b><span>查出一处空网和一处误接电源</span></a>
-<a class="scene" href="docs/BoardProof.html#case-3"><small>03 / J1.3</small><b>接口网名没变，对端呢？</b><span>从 SDA 追到换过的传感器脚</span></a>
-<a class="scene" href="docs/BoardProof.html#case-4"><small>04 / J1.4</small><b>预留脚为何接上电源？</b><span>回查已经失效的留空要求</span></a>
-<a class="scene" href="docs/BoardProof.html#case-5"><small>05 / U2.1</small><b>两版相同也有问题？</b><span>逐项核对计划值和实测值</span></a>
-<a class="scene" href="docs/BoardProof.html#case-6"><small>06 / R11</small><b>批量改名影响接线吗？</b><span>核查八个网络和一个位号的变化</span></a>
-<a class="scene" href="docs/BoardProof.html#case-7"><small>07 / NC</small><b>留空是刻意的吗？</b><span>核对器件身份和线束使用约定</span></a>
-<a class="scene" href="docs/BoardProof.html#case-8"><small>08 / ALERT</small><b>图板一致后如何抽查？</b><span>从 37 个一致引脚中定位告警线</span></a>
-<a class="scene" href="docs/BoardProof.html#case-9"><small>09 / J1</small><b>接口没换线，开孔还对得上吗？</b><span>核查 2.54 mm 的移位、旋转和翻面</span></a>
-<a class="scene" href="docs/BoardProof.html#case-10"><small>10 / SDA</small><b>37 项图板差异，先看哪里？</b><span>先查缺件和同网端点变化，再分组核对其余 23 脚的网名</span></a>
-<a class="scene" href="docs/BoardProof.html#case-11"><small>11 / U2</small><b>显示型号没变，为什么还要查料号？</b><span>供应商编号变更获批，厂家料号却也跟着变了</span></a>
-</div>
+<figure class="diagram"><img width="1460" height="925" src="docs/sensor.png" alt="温度记录板示意图，U2 传感器位于主控右侧。插画不代表实际走线。">
+<svg viewBox="0 0 940 595" aria-hidden="true"><path d="M637 59h32l26-26h158" stroke="#2854d8" stroke-width="1.6" fill="none"/><circle cx="637" cy="59" r="4" fill="#2854d8"/><text x="696" y="64">U2 · TS-06B</text></svg><figcaption class="legend">温度记录板示意图</figcaption></figure>
 </section>
-<section id="run" aria-labelledby="runTitle">
-<h2 id="runTitle">在本机运行</h2>
-<p class="sub">准备 Python 3.10 或更新版本，终端进入本文件所在目录。Windows 可用 py -3 -X utf8 替换 python3。</p>
-<div class="steps">
-<article><h3>检查安装和公开样例</h3><pre>python3 -B tests/test_acceptance.py</pre><p class="sub">预期 16 行 PASS，退出 0。详见 <a href="README.md#目标验收表">目标验收表</a>。</p></article>
-<article><h3>打开本地文件工作台</h3><pre>python3 -B tools/workbench.py</pre><p class="sub">复制终端地址到浏览器。试用换型示例，预期退出 1，清单不符。<a href="docs/workbench.md">操作指南</a></p></article>
+<div class="collection">
+<section id="cases" aria-label="11 个离线案例">
+<div class="subline"><h2>示例报告 <span class="count" id="total" aria-live="polite">11</span></h2>
+<div class="filters" role="group" aria-label="按检查方式筛选" hidden><button aria-pressed="true">全部</button><button aria-pressed="false">两版比较</button><button aria-pressed="false">图板核对</button><button aria-pressed="false">单板检查</button></div></div>
+<a class="scene" href="docs/BoardProof.html#case-1" data-mode="两版比较"><span class="id">01</span><span class="ref">U2</span><span>传感器换型，清单只批准了换脚</span></a>
+<a class="scene" href="docs/BoardProof.html#case-2" data-mode="图板核对"><span class="id">02</span><span class="ref">J1.5</span><span>报警线接到 +3V3，另有一脚空网</span></a>
+<a class="scene" href="docs/BoardProof.html#case-3" data-mode="两版比较"><span class="id">03</span><span class="ref">J1.3</span><span>网名没变，SDA 从 U2.1 改接 U2.2</span></a>
+<a class="scene" href="docs/BoardProof.html#case-4" data-mode="单板检查"><span class="id">04</span><span class="ref">J1.4</span><span>清单要求留空，板上接了电源</span></a>
+<a class="scene" href="docs/BoardProof.html#case-5" data-mode="两版比较"><span class="id">05</span><span class="ref">U2</span><span>两版文件相同，清单上的换脚没做</span></a>
+<a class="scene" href="docs/BoardProof.html#case-6" data-mode="两版比较"><span class="id">06</span><span class="ref">R11</span><span>8 个网名、1 个位号改了，连接没变</span></a>
+<a class="scene" href="docs/BoardProof.html#case-7" data-mode="单板检查"><span class="id">07</span><span class="ref">J1.4</span><span>预留脚仍然留空，器件 ID 一致</span></a>
+<a class="scene" href="docs/BoardProof.html#case-8" data-mode="图板核对"><span class="id">08</span><span class="ref">J1.5</span><span>37 脚一致，抽查 ALERT</span></a>
+<a class="scene" href="docs/BoardProof.html#case-9" data-mode="两版比较"><span class="id">09</span><span class="ref">J1</span><span>接口移位 2.54 mm，旋转并翻面</span></a>
+<a class="scene" href="docs/BoardProof.html#case-10" data-mode="图板核对"><span class="id">10</span><span class="ref">SDA</span><span>37 项差异，先查缺件和接线变化</span></a>
+<a class="scene" href="docs/BoardProof.html#case-11" data-mode="两版比较"><span class="id">11</span><span class="ref">U2</span><span>只批准了供应商编号，厂家料号也变了</span></a>
+</section>
+<section id="video" class="movie">
+<div class="subline"><h2>操作实录</h2><a class="small" href="docs/BoardProof.mp4">单独播放 ↗</a></div>
+<a href="docs/BoardProof.mp4" class="cover" aria-label="播放操作实录，2 分 48 秒"><img src="docs/cover.jpg" alt="" width="960" height="540"><svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="22" fill="currentColor"/><path d="M18 13v20l16-10z" fill="#204fe2"/></svg></a>
+<dialog aria-labelledby="movieTitle">
+<div class="subline"><h2 id="movieTitle">BoardProof 操作实录</h2><button id="close">关闭 ×</button></div>
+<video controls playsinline preload="none" poster="docs/cover.jpg" src="docs/BoardProof.mp4" aria-label="BoardProof 操作实录，中文画内字幕，静音，2 分 48 秒">请打开 docs/BoardProof.mp4。</video>
+</dialog>
+<div class="chapters" hidden>
+<button data-time="21"><time datetime="PT21S">00:21</time>对照变更单，查 U2 的型号</button>
+<button data-time="41"><time datetime="PT41S">00:41</time>沿着 SDA 找到换过的引脚</button>
+<button data-time="58"><time datetime="PT58S">00:58</time>保存复核单，检查回复里的引用</button>
+<button data-time="108"><time datetime="PT108S">01:48</time>对照 J1 在两版板上的位置</button>
+<button data-time="120"><time datetime="PT120S">02:00</time>用嘉立创 EDA 专业版复查</button>
 </div>
-<p class="sub">工具核对设计文件里的声明。实际导通、封装兼容性和可制造性仍需另行验证。报告含工程信息，分享前请核对范围。</p>
+<p class="small">中文画内字幕，静音。<a href="docs/demo.md">章节和复现步骤</a></p>
+</section>
+</div>
+<section id="run" class="run">
+<div class="subline"><h2>检查自己的 PCB</h2><p class="small">在解压目录打开终端。需要 Python 3.10 或更新版本，Windows 可用 <code>py -3 -X utf8</code> 代替 <code>python3</code>。</p></div>
+<div class="steps">
+<article><h3>启动本地工作台</h3><pre>python3 -B tools/workbench.py</pre><p class="small">打开终端给出的地址，选择两份 PCB 或工程 ZIP。文件只在本机处理。<a href="docs/workbench.md">操作说明</a></p></article>
+<article><h3>跑一遍验收用例</h3><pre>python3 -B tests/test_acceptance.py</pre><p class="small">预期输出 16 行 PASS，退出码为 0。<a href="README.md#目标验收表">目标验收表</a></p></article>
+</div>
 </section>
 </main>
-<footer><span>#嘉立创EDA AI生态热身赛</span><a href="docs/brief.md">如何发起 AI 复核</a><a href="docs/editor.md">桌面交叉验证</a><a href="docs/session.cast">终端记录</a></footer>
+<footer><span>#嘉立创EDA AI生态热身赛</span><a href="docs/brief.md">给同事或 AI 发复核单</a><a href="docs/editor.md">桌面版实测</a><a href="docs/session.cast">终端记录</a></footer>
+<script>
+const filters=document.querySelector(".filters"), scenes=document.querySelectorAll(".scene");
+filters.hidden=false;
+for(const button of filters.children) button.onclick=()=>{
+  let count=0;
+  for(const choice of filters.children) choice.setAttribute("aria-pressed",String(choice===button));
+  for(const row of scenes){
+    row.hidden=button!==filters.firstElementChild && row.dataset.mode!==button.textContent;
+    if(!row.hidden) count++;
+  }
+  document.getElementById("total").textContent=count;
+};
+const movie=document.querySelector("video"), player=document.querySelector("dialog");
+document.getElementById("close").onclick=()=>player.close();
+player.onclose=()=>movie.pause();
+player.onclick=event=>{
+  const rect=player.getBoundingClientRect();
+  if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom) player.close();
+};
+document.querySelector(".chapters").hidden=false;
+function playAt(seconds){
+  if(!player.showModal){location.href=movie.src+(seconds===null?"":"#t="+seconds);return;}
+  player.showModal();
+  if(seconds!==null) movie.currentTime=seconds;
+  movie.play().catch(()=>movie.focus({preventScroll:true}));
+}
+for(const button of document.querySelectorAll("[data-time]")) button.onclick=()=>playAt(Number(button.dataset.time));
+for(const link of document.querySelectorAll(".play,.cover")) link.onclick=event=>{
+  if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey) return;
+  event.preventDefault();
+  playAt(null);
+};
+</script>
 </body></html>

@@ -106,7 +106,7 @@ class ReleaseTests(unittest.TestCase):
                               ("docs/extra.md",b"/" + b"Users" + b"/example/project/file")]:
             with self.subTest(name=name), self.assertRaises(ValueError):
                 release.pack(COMMIT, {**self.files,name:content})
-        for name in ("docs/demo.md", "docs/cover.jpg", "docs/walkthrough.jpg", "docs/checklist.png"):
+        for name in ("docs/demo.md", "docs/cover.jpg", "docs/walkthrough.jpg", "docs/checklist.png", "docs/sensor.png"):
             files = self.files.copy()
             files.pop(name)
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, "缺少交付文件"):
