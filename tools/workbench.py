@@ -28,12 +28,14 @@ SAMPLES = {
 }
 SHIFT_SAMPLE = {"left": "base/pcb/Main.epcb2", "right": "shift/pcb/Main.epcb2"}
 RENAME_SAMPLE = {"left": "schematic.net", "right": "rename/pcb/Main.epcb2"}
+ORDER_SAMPLE = {"left": "order-a.epcb2", "right": "order-b.epcb2", "plan": "order-plan.csv"}
 
 
 def page(secret):
     """These public examples are compiled into the UI, never taken from a request."""
     samples = {}
-    for mode, files in (SAMPLES | {"shift": SHIFT_SAMPLE, "rename": RENAME_SAMPLE}).items():
+    choices = SAMPLES | {"shift": SHIFT_SAMPLE, "rename": RENAME_SAMPLE, "order": ORDER_SAMPLE}
+    for mode, files in choices.items():
         samples[mode] = {}
         for role, name in files.items():
             data = (ROOT / "examples" / name).read_bytes()

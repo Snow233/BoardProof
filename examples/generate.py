@@ -29,6 +29,7 @@ ALIASES = {
     "RESET": "SYS_RST", "ALERT": "TEMP_IRQ", "TX": "UART_TX", "RX": "UART_RX",
 }
 VARIANTS = ("base", "rename", "swap", "broken", "shift")
+ORDER_BOARDS = ("order-a", "order-b")
 
 
 def encode(data):
@@ -94,15 +95,21 @@ def pcb(name, *, uid_board=PCB, title="Main"):
         for num, net in enumerate(pins, start=1):
             pad = encode(["PAD_NET", uid, str(num), f"e{num}"])
             emit("PAD_NET", pad, {"padNet": aliases.get(net, net), "padLen": None})
+        attrs = {"Unique ID": f"sensor-{key}", "DeviceName": encode({"name": device}),
+                 "Devices": "[]", "Footprints": "[]"}
+        labels = [("Designator", ref), ("Footprint", package), ("Value", value)]
+        if name in ORDER_BOARDS and ref == "U2":
+            # Keep DeviceName, footprint, value and every pad assignment unchanged.
+            attrs.update({"Manufacturer": "Example Fab", "Supplier": "Example Supply", "Add into BOM": "yes"})
+            revision = ORDER_BOARDS.index(name) + 1
+            labels.extend([("Manufacturer Part", f"TS-06A-R{revision}"),
+                           ("Supplier Part", f"ORD-{revision:03d}")])
         emit("COMPONENT", uid, {
             "layerId": layer, "x": x, "y": y, "angle": angle,
             "groupId": 0, "locked": False, "zIndex": -1, "footprintPrimitives": True,
-            "attrs": {"Unique ID": f"sensor-{key}", "DeviceName": encode({"name": device}),
-                      "Devices": "[]", "Footprints": "[]"},
+            "attrs": attrs,
         })
-        for i, (label, text) in enumerate((
-            ("Designator", ref), ("Footprint", package), ("Value", value),
-        ), start=20):
+        for i, (label, text) in enumerate(labels, start=20):
             visible = label == "Designator"
             emit("ATTR", f"{uid}e{i}", {
                 "parentId": uid, "layerId": 3, "key": label, "value": text,
@@ -155,16 +162,19 @@ def main():
         print("Generated", path)
         return
     check = args.check
+    outputs = {HERE / (name+".epcb2"): pcb(name) for name in ORDER_BOARDS}
     for name in VARIANTS:
-        for relative, text in ((f"{name}.eprj3", index(name)), ("pcb/Main.epcb2", pcb(name))):
-            target = HERE / name / relative
-            if check:
-                if not target.is_file() or target.read_bytes() != text.encode("utf-8"):
-                    raise SystemExit(f"Fixture differs or is missing: {target.relative_to(HERE)}")
-            else:
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(text.encode("utf-8"))
-    print("Verified" if check else "Generated", len(VARIANTS), "projects")
+        outputs[HERE / name / (name+".eprj3")] = index(name)
+        outputs[HERE / name / "pcb/Main.epcb2"] = pcb(name)
+    for target, text in outputs.items():
+        data = text.encode("utf-8")
+        if target.is_file() and target.read_bytes() == data:
+            continue
+        if check:
+            raise SystemExit(f"Fixture differs or is missing: {target.relative_to(HERE)}")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    print("Verified" if check else "Generated", len(VARIANTS), "projects and", len(ORDER_BOARDS), "order PCBs")
 
 
 if __name__ == "__main__":

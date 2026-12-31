@@ -27,7 +27,8 @@ section{margin:32px 0 36px}h2{font-size:23px;letter-spacing:-.4px}h3{font-size:1
 .scene{display:flex;flex-direction:column;gap:5px;color:var(--ink);position:relative}
 .scene:hover{border-color:#479b87;background:#fbfffd}.scene:after{content:"↗";position:absolute;right:18px;top:12px;color:#227769;font-size:18px}
 .scene small{color:var(--green);font:bold 12px/1.7 ui-monospace,monospace;letter-spacing:.7px}.scene b{font-size:16px}
-@media(min-width:921px){.scene:last-child{grid-column:1/-1;flex-direction:row;align-items:center;gap:24px;background:#e9f6f0}.scene:last-child:hover{background:#ddf1e7}}
+@media(min-width:921px){.scenes{grid-template-columns:repeat(6,minmax(0,1fr))}.scene{grid-column:span 2}.scene:nth-last-child(-n+2){grid-column:span 3;background:#e9f6f0}.scene:nth-last-child(-n+2):hover{background:#ddf1e7}}
+@media(min-width:501px) and (max-width:920px){.scene:last-child{grid-column:1/-1}}
 .scene span{font-size:13px;color:var(--dim)}.steps{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
 pre{user-select:all;overflow-wrap:anywhere;white-space:pre-wrap;font:14px/1.65 ui-monospace,monospace;background:#ecf4f0;color:var(--green);padding:11px 14px;border-radius:7px;margin:10px 0}
 footer{border-top:1px solid var(--edge);padding:20px 0 30px}footer a{overflow-wrap:anywhere}
@@ -54,7 +55,7 @@ footer{border-top:1px solid var(--edge);padding:20px 0 30px}footer a{overflow-wr
 </figure>
 </div>
 <section id="cases" aria-labelledby="casesTitle">
-<div class="row"><h2 id="casesTitle">挑一个问题，直接查到证据</h2><span class="sub">十个离线案例 · 无需安装 · 可查看复现命令</span></div>
+<div class="row"><h2 id="casesTitle">挑一个问题，直接查到证据</h2><span class="sub">11 个离线案例 · 无需安装 · 可查看复现命令</span></div>
 <div class="scenes">
 <a class="scene" href="docs/BoardProof.html#case-1"><small>01 / U2</small><b>换脚以外还改了什么？</b><span>审批表与两版型号逐项对照</span></a>
 <a class="scene" href="docs/BoardProof.html#case-2"><small>02 / J1.5</small><b>PCB 漏掉了图纸更新吗？</b><span>查出一处空网和一处误接电源</span></a>
@@ -66,6 +67,7 @@ footer{border-top:1px solid var(--edge);padding:20px 0 30px}footer a{overflow-wr
 <a class="scene" href="docs/BoardProof.html#case-8"><small>08 / ALERT</small><b>图板一致后如何抽查？</b><span>从 37 个一致引脚中定位告警线</span></a>
 <a class="scene" href="docs/BoardProof.html#case-9"><small>09 / J1</small><b>接口没换线，开孔还对得上吗？</b><span>核查 2.54 mm 的移位、旋转和翻面</span></a>
 <a class="scene" href="docs/BoardProof.html#case-10"><small>10 / SDA</small><b>37 项图板差异，先看哪里？</b><span>先查缺件和同网端点变化，再分组核对其余 23 脚的网名</span></a>
+<a class="scene" href="docs/BoardProof.html#case-11"><small>11 / U2</small><b>显示型号没变，为什么还要查料号？</b><span>供应商编号变更获批，厂家料号却也跟着变了</span></a>
 </div>
 </section>
 <section id="run" aria-labelledby="runTitle">

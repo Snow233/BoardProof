@@ -21,7 +21,7 @@ PUBLIC = re.compile(
     r"|(?:src|tools|tests)/[a-z0-9_]+\.(?:py|html|js)"
     r"|docs/(?:[a-z][a-z0-9-]*\.md|BoardProof\.(?:html|mp4)|(?:cover|walkthrough)\.jpg|checklist\.png|session\.cast)"
     r"|examples/(?:README\.md|generate\.py|schematic\.net|spare(?:-wired)?\.json|spare-nc\.csv|swap-intent\.json"
-    r"|swap-plan\.csv|(?:base|swap|broken|rename|shift)/(?:[a-z]+\.eprj3|pcb/Main\.epcb2)))"
+    r"|swap-plan\.csv|order-plan\.csv|order-[ab]\.epcb2|(?:base|swap|broken|rename|shift)/(?:[a-z]+\.eprj3|pcb/Main\.epcb2)))"
 )
 REQUIRED = {
     "README.md", "index.html", "boardproof.py", "tools/workbench.py", "tools/package_release.py",

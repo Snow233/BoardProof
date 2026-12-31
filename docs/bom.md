@@ -14,6 +14,24 @@
 
 值按去掉首尾空白后的文本比较，保留大小写和字符串中的前导零。BOM 标记如为布尔值，转成 `true` 或 `false`，不把 `yes`、`1` 和 `true` 自动视为相同。料号请使用字符串。没有独立显示名称时，型号也可能来自厂家料号，这两个字段可同时列为待核，物料汇总只计一件。
 
+## 显示型号相同也能发现选料变化
+
+双击根目录 `index.html`，选[第 11 例](BoardProof.html#case-11)。也可在工作台的「两版比较」里点「试用料号示例」再生成报告。命令行复现如下。
+
+```sh
+python3 -B boardproof.py examples/order-a.epcb2 examples/order-b.epcb2 \
+  --intent examples/order-plan.csv --bom --details --html build/order.html
+```
+
+预期退出 1，显示「清单不符」。显示型号均为 TS-06A，封装、参数和 37 个引脚声明未变。这张[审批表](../examples/order-plan.csv#L2)只允许修改供应商料号。
+
+| 核对项 | [旧版 PCB](../examples/order-a.epcb2#L39) | [新版 PCB](../examples/order-b.epcb2#L39) | 结论 |
+| --- | --- | --- | --- |
+| 厂家料号，第 43 行 | TS-06A-R1 | TS-06A-R2 | 计划外，需要核实实际订货后缀和替代料审批 |
+| 供应商料号，第 44 行 | ORD-001 | ORD-002 | 符合清单第 2 行 |
+
+点「BOM 影响」，两项变化都属于 U2，汇总仅计一件。选改版后，在「全板查找」中搜 `ORD-002`，可以定位 U2。示例厂商和料号均为虚构。
+
 ## 阅读汇总
 
 加上 `--bom` 后，JSON 报告中的 `bom` 包含以下记录。

@@ -204,7 +204,7 @@ function setup(value, sample=false, previous={}) {
   el("plan").replaceChildren();
   if (m.plan) el("plan").append(slot("plan",m.plan,mode==="lint"?".csv":".csv,.json"));
   el("watchLabel").hidden = el("impactLabel").hidden = mode==="lint";
-  el("placementLabel").hidden = el("shift").hidden = mode!=="compare";
+  el("placementLabel").hidden = el("shift").hidden = el("order").hidden = mode!=="compare";
   el("rename").hidden = mode!=="sync";
   el("bomLabel").hidden = mode!=="compare";
   el("strictLabel").hidden = mode==="sync";
@@ -360,6 +360,7 @@ el("run").onclick = run;
 el("reset").onclick = ()=>setup(mode);
 el("sample").onclick = ()=>setup(mode,mode);
 el("shift").onclick = ()=>setup("compare","shift",{placement:"J1, J2",watch:"J1"});
+el("order").onclick = ()=>setup("compare","order");
 el("rename").onclick = ()=>setup("sync","rename");
 function adjustInputs() {
   clearResult();

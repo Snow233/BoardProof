@@ -81,6 +81,23 @@ class Workbench(unittest.TestCase):
                                      ("right", EXAMPLES / "swap/pcb/Main.epcb2")])
         self.assertEqual(other["summary"], "图板差异 4 项")
 
+    def test_supplier_approval_does_not_cover_a_manufacturer_part_change(self):
+        files = [(role, EXAMPLES / name) for role, name in workbench.ORDER_SAMPLE.items()]
+        output = self.review("compare", files, strict=False)
+        self.assertEqual((output["status"], output["summary"]), (1, "清单不符"))
+        r = json.loads(output["json"])
+        self.assertEqual((r["changed_pins"], r["review"], r["intent"]["matched"]), (0,2,1))
+        self.assertEqual([i["kind"] for i in r["intent"]["unexpected"]], ["manufacturer_part"])
+        mpn, sku = r["issues"]
+        self.assertEqual((mpn["before"],mpn["after"]), ("TS-06A-R1","TS-06A-R2"))
+        self.assertEqual(sku["plan_source"], {"file":"order-plan.csv","lines":[2]})
+        for side in ("before_source","after_source"):
+            self.assertEqual(mpn[side]["lines"], [43])
+            self.assertEqual(sku[side]["lines"], [44])
+        item, = r["bom"]["changes"]
+        self.assertEqual(item["before"]["device"], item["after"]["device"])
+        self.assertEqual(item["changed"], ["manufacturer_part","supplier_part"])
+
     def test_placement_is_an_independent_gate_and_records_anchors(self):
         files = [(role, EXAMPLES / name) for role, name in workbench.SHIFT_SAMPLE.items()]
         self.assertEqual(self.review("compare", files)["status"], 0)

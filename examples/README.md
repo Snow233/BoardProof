@@ -31,7 +31,7 @@ U1 为记录控制器，U2 为温度传感器。外部总线接口 J1 与这两�
 
 如需验证多板选取，可用 `python3 -B examples/generate.py --multiboard build/two-boards.zip` 生成一份独立的[双板 ZIP 示例](../docs/zip.md)。原型板与试制板沿用 `base` 和 `swap` 的引脚声明，各有独立的板名与 UUID。
 
-在项目根目录用 Python 3.10 或更新版本运行。第一条命令只核对文件，第二条会重新写入五组夹具。
+在项目根目录用 Python 3.10 或更新版本运行。第一条命令只核对文件，第二条会写入五组工程与两份料号示例 PCB 中缺失或不一致的文件。
 
 ```sh
 python3 examples/generate.py --check
@@ -39,6 +39,10 @@ python3 examples/generate.py
 ```
 
 每组文件夹有一份 `.eprj3` 索引和一份 `pcb/Main.epcb2`。生成器使用[嘉立创 EDA 公开的文件夹工程格式](https://github.com/easyeda/easyeda-eprj3-format)，保留改版分析需要的元件锚点坐标（mil）、角度、板面、位号、型号、封装标记、值和焊盘网络指派。生成的器件型号、标识及连接均为原创测试数据。文件省略封装库、板框、真实铜线和原理图，未验证编辑器导入，不可直接制板。空网仅表示该焊盘没有网络指派。
+
+## 独立案例 · 名称相同的订货料号
+
+[旧版](order-a.epcb2#L43) 和 [新版](order-b.epcb2#L43) 沿用原版的 37 脚与显示型号。两版都为 U2 补充了相同的虚构厂商信息。只有第 43、44 行的厂家料号和供应商料号发生变化。[审批表](order-plan.csv)仅批准后者。见[复现命令](../docs/bom.md#显示型号相同也能发现选料变化)。
 
 ## 独立案例 · 探头备用脚
 

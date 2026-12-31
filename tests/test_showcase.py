@@ -19,7 +19,8 @@ class Showcase(unittest.TestCase):
         self.assertIn("python3 -B tests/test_acceptance.py", page)
         self.assertIn("python3 -B tools/workbench.py", page)
         scene_links = re.findall(r'class="scene" href="docs/BoardProof.html#case-(\d+)"', page)
-        self.assertEqual(scene_links, [str(n) for n in range(1, 11)])
+        self.assertEqual(scene_links, [str(n) for n in range(1, 12)])
+        self.assertIn(f"{len(scene_links)} 个离线案例", page)
         for link in re.findall(r'(?:href|src|poster)="([^"]+)"', page):
             path, _, anchor = link.partition("#")
             if path:
@@ -42,7 +43,7 @@ class Showcase(unittest.TestCase):
         html = DESTINATION.read_text(encoding="utf-8")
         rows = re.search(r'<script type="application/json" id="cases">(.*?)</script>',html,re.S)
         cases = json.loads(rows[1])
-        self.assertEqual(len(cases), 10)
+        self.assertEqual(len(cases), 11)
         self.assertEqual(len({c["title"] for c in cases}), len(cases))
         for case in cases:
             guide = case["guide"]

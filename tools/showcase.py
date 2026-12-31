@@ -35,6 +35,9 @@ SCENES = [
      "切换改版前后，查看第 17 行。J1 锚点移动了 2.54 mm，转至 90° 并翻面。J2 未动，装配须另查。"),
     ("37 项图板差异，先看哪几项？", "--sync examples/schematic.net examples/rename", 1,
      "点「优先核对」查 R1、R11 和 J1.3 的对端变化。再点「端点相同」选 GND 那组，核实 8 脚的网名差异。"),
+    ("显示型号没变，订货料号也没变吗？",
+     "examples/order-a.epcb2 examples/order-b.epcb2 --intent examples/order-plan.csv --bom", 1,
+     "第 44 行供应商料号符合清单。再看第 43 行的厂家料号。展开 BOM 影响，两项属性变化都来自 U2。"),
 ]
 
 
