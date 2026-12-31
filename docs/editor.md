@@ -58,12 +58,12 @@ python3 -B tools/check_editor.py "/path/to/original" build/editor.json --pcb Mai
 ## 文件格式与连接语义分别验收
 
 ```sh
-for version in base swap broken rename
+for version in base swap broken rename shift
 do
   "$EDA" format validate --file "examples/$version/pcb/Main.epcb2"
 done
 ```
 
-看返回体的 `value.ok` 与 `value.summary`，外层 `ok` 仅表明命令成功执行。四份自建示例在该版本默认严格校验下，各 92 条记录，0 错误、0 警告。每份均有 38 条 REF_UNVERIFIABLE 提示，涉及板索引和封装内焊盘引用。示例没有完整封装库，不用于生产或桌面画布验收。特意错接的版本同样通过格式校验，仍会被 BoardProof 标为待核。
+看返回体的 `value.ok` 与 `value.summary`，外层 `ok` 仅表明命令成功执行。五份自建示例在该版本默认严格校验下，各 92 条记录，0 错误、0 警告。每份均有 38 条 REF_UNVERIFIABLE 提示，涉及板索引和封装内焊盘引用。示例没有完整封装库，不用于生产或桌面画布验收。特意错接的版本同样通过格式校验，仍会被 BoardProof 标为待核。
 
 官方旧示例原件在同一格式校验器下有 12 条模式错误。交叉对照保留了该版本原貌，编辑器实际可读出 24 个逻辑引脚。这个结果只覆盖已列出的输入、版本和 API。

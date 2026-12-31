@@ -14,6 +14,7 @@ _REFS = ("before_ref", "after_ref")
 _SIZES = ("anchors", "size_before", "size_after")
 _EXTRA = {
     "net_candidate": _SIZES,
+    "placement": _REFS,
     "part_added": ("after_ref",),
     "part_removed": ("before_ref",),
     **{k: _REFS for k in ("identity", "device", "value", "footprint")},
@@ -62,6 +63,8 @@ def _change(item, where, *, planned):
     kind = item.get("kind") if isinstance(item, dict) else None
     if not isinstance(kind, str) or kind not in _EXTRA:
         raise ValueError(f"{where} 变更类型无效")
+    if planned and kind == "placement":
+        raise ValueError("关键件位置须独立复核，不能在改版清单中预先批准")
     fields = _COMMON + _EXTRA[kind]
     if not item.keys() >= set(fields) or (planned and len(item) != len(fields)):
         raise ValueError(f"{where} {kind} 应且仅应包含 {', '.join(fields)}")
@@ -84,6 +87,9 @@ def _change(item, where, *, planned):
     if kind == "net_candidate":
         if item["anchors"] > min(item["size_before"], item["size_after"]):
             raise ValueError(f"{where} 锚点数大于网络端点数")
+    elif kind == "placement":
+        if not item["before_ref"] or ref != (item["after_ref"] or item["before_ref"]):
+            raise ValueError(f"{where} 关键件位号不一致")
     elif ref != item.get("after_ref", item.get("before_ref")) or not item.get("before_ref", ref):
         raise ValueError(f"{where} 位号与变更前后位号不一致")
     if kind in PIN_KINDS and (bool(item["mate"]) != (kind == "swap") or item["mate"] == pin):
@@ -116,6 +122,8 @@ def _index(items, *, planned):
         kind = change["kind"]
         if kind == "net_candidate":
             location = kind, change["before"]
+        elif kind == "placement":
+            location = kind, change["before_ref"]
         else:
             location = ("pin" if kind in PIN_KINDS else kind, change["ref"], change["pin"])
         if location in locations:

@@ -29,7 +29,7 @@ python3 -B tests/test_acceptance.py
 python3 -B tools/workbench.py
 ```
 
-验收脚本打印 15 行 `PASS` 后退出 0。工作台会打印本机地址。复制到浏览器，点「试用换型示例」再点「生成审查报告」。预期显示「退出 1 · 清单不符」。可保存 HTML、JSON、Markdown 和 SARIF。用完在终端按 Ctrl+C 关闭。详见[工作台操作与异常恢复](docs/workbench.md)。
+验收脚本打印 16 行 `PASS` 后退出 0。工作台会打印本机地址。复制到浏览器，点「试用换型示例」再点「生成审查报告」。预期显示「退出 1 · 清单不符」。可保存 HTML、JSON、Markdown 和 SARIF。用完在终端按 Ctrl+C 关闭。详见[工作台操作与异常恢复](docs/workbench.md)。
 
 ### 用自己的文件
 
@@ -49,10 +49,10 @@ python3 -B boardproof.py old/project.eprj3 new/project.eprj3 --before-pcb Main -
 
 ## 目标验收表
 
-以下 15 项在仓库根目录独立运行。按编号可在[验收脚本](tests/test_acceptance.py)中找到对应断言。脚本在临时目录调用真实命令行，额外生成四种报告，核对每个成功生成的 HTML 与 JSON 是否给出相同结果。第 06 项必须报错且不生成任何报告。[原始引脚和预期变化](examples/README.md)可逐项复算。
+以下 16 项在仓库根目录独立运行。按编号可在[验收脚本](tests/test_acceptance.py)中找到对应断言。脚本在临时目录调用真实命令行，额外生成四种报告，核对每个成功生成的 HTML 与 JSON 是否给出相同结果。第 06 项必须报错且不生成任何报告。[原始引脚和预期变化](examples/README.md)可逐项复算。
 
 - **退出 0** 表示本次选项未触发拦截。未开启严格检查时，仍可能有待核项。
-- **退出 1** 表示清单不符、图板有差异，或严格检查触发。报告可继续查看。清单是否符合以 `intent.ok` 为准。
+- **退出 1** 表示清单不符、关键件位置待核、图板有差异，或严格检查触发。报告可继续查看。清单是否符合以 `intent.ok` 为准。
 - **退出 2** 表示输入、配置或输出错误。先修正再运行，不能沿用旧报告。可从第 06 项接着做第 15 项。
 
 | 编号与目标 | 可执行命令 | 预期结果 |
@@ -72,6 +72,7 @@ python3 -B boardproof.py old/project.eprj3 new/project.eprj3 --before-pcb Main -
 | 13 计划遗漏 | `python3 -B boardproof.py examples/base examples/base --intent examples/swap-plan.csv --details` | 退出 1，两版无差异，清单第 2、3 行的换脚均未执行 |
 | 14 物料影响 | `python3 -B boardproof.py examples/base examples/swap --bom --strict --details` | 退出 1，U2 替换 1 件，TS-06A 减 1，TS-06B 加 1 |
 | 15 选板恢复 | `python3 -B boardproof.py examples/base examples/swap --after-pcb Main --intent examples/swap-plan.csv --details` | 退出 1，Main 有 2 项换脚匹配，计划外 U2 换型在两版第 39 行 |
+| 16 关键件位置 | `python3 -B boardproof.py examples/base examples/shift --watch J1 --placement J1 --placement J2 --details` | 退出 1，37 脚声明未变，J1 锚点移动 2.54 mm、转至 90° 并翻到底面，证据在第 17 行，J2 未动 |
 
 ### 补充验证
 
@@ -79,7 +80,7 @@ python3 -B boardproof.py old/project.eprj3 new/project.eprj3 --before-pcb Main -
 | --- | --- | --- |
 | 多板选取、反向追踪 | [生成双板 ZIP、列出候选板并比较](docs/zip.md#先列出板名再选板) | 标题区分两块板。交换两侧后换脚、换型和证据方向相反 |
 | 单元与集成测试 | `python3 -B -m unittest discover -s tests -v` | 必测全部通过。缺少外部工程、桌面导出或 Node.js 时，相关可选测试会标明跳过 |
-| 示例工程可复现 | `python3 -B examples/generate.py --check` | 四份文件夹工程与生成器一致 |
+| 示例工程可复现 | `python3 -B examples/generate.py --check` | 五份文件夹工程与生成器一致 |
 | 离线演示可复现 | `python3 -B tools/showcase.py --check` | 八例报告与仓库文件逐字节相同 |
 | 万件板基准 | `python3 -B tools/benchmark.py` | 2 万脚中 100 脚改接，同网引脚对减少 990000、新增 800，反向对称 |
 | 官方工程独立对照 | [桌面命令与实测记录](docs/editor.md) | 文件读取器 50 例通过，编辑器同版差异 0、交叉差异 2 |
@@ -89,6 +90,7 @@ python3 -B boardproof.py old/project.eprj3 new/project.eprj3 --before-pcb Main -
 
 - **核对计划**。`--intent` 支持[绑定解析摘要的 JSON](docs/intent.md)和[五列 CSV 审批表](docs/csv.md)。计划外改动和未执行计划分别列出。第 13 项展示计划值与实际值的区别。
 - **追一条线**。在[全板查找](docs/explorer.md)里搜 `J1.3`，查看两侧的同网端点。用 [`--watch J1`](docs/watch.md) 跟踪旧版接口，用 [`--impact`](docs/impact.md) 检查网络拆分、合并与影响范围。
+- **检查结构关键件**。在两版比较时加 [`--placement J1`](docs/placement.md)。按旧版位号指定需要保持位置的连接器、按键或其他带脚元件。报告标出两侧的锚点坐标、角度、板面与毫米位移。
 - **核对物料**。[`--bom`](docs/bom.md) 汇总型号、封装和参数变化，区分替换与整件增删。
 - **发起复核**。点「加入复核单」，附上问题，预览[只含所选证据与整体计数的 Markdown](docs/brief.md)。贴回同事或 AI 的答复，可以检查漏项、重复和引文是否与本次证据一致。建议的正确性仍需人工判断。工具不会主动把设计交给模型，分享前请检查保密范围，HTML 内嵌完整的已解析板数据。
 - **继续上次的审查**。在同版报告中[恢复已保存的复核单或回复](docs/brief.md#隔天继续复核)。导入时会从当前报告重新匹配证据，点击「定位 E01」可回到原始变更。
@@ -101,4 +103,4 @@ python3 -B boardproof.py old/project.eprj3 new/project.eprj3 --before-pcb Main -
 
 有 n 个端点的非空网络含 n(n−1)/2 个同网引脚对。对两版网络的交集做相同计数，可得到保留关系数，再从两侧总数中扣除。这样无需展开大地网上的千万对组合。随机测试还用逐对枚举双向核实。
 
-[输入和解析范围](docs/formats.md)限定在声明的网络和已解析的器件属性。板图按中心坐标定位，虚线仅示意同网关系。器件摆放变化不单独报警。实际布线、导通、电气安全、封装兼容性、DRC 与可制造性仍需独立核验。
+[输入和解析范围](docs/formats.md)限定在声明的网络和已解析的器件属性。板图按器件锚点定位，虚线仅示意同网关系。仅对 `--placement` 指定的器件检查位置。实际布线、导通、电气安全、封装兼容性、DRC 与可制造性仍需独立核验。

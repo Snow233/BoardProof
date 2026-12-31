@@ -29,6 +29,7 @@ function citation(summary, row) {
       "实测 "+short(row.observed.before)+" → "+short(row.observed.after));
   } else if ("before" in row || "after" in row) {
     words.push(short(row.before)+" → "+short(row.after));
+    if (row.placement) words.push(row.placement.summary);
     if (row.kind === "watch") words.push("移除 "+JSON.stringify(row.removed)+"，新增 "+JSON.stringify(row.added));
   } else if ("board" in row) words.push(short(row.board));
   else if ("net" in row) words.push(short(row.net));

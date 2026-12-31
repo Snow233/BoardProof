@@ -97,6 +97,10 @@ def _watch_rows(tracked, sync=False):
 
 
 def _transition(issue: dict[str, Any]) -> str:
+    if "placement" in issue:
+        return (f"{_code(issue['before_ref'])} {_code(issue['before'])} → "
+                f"{_code(issue['after_ref']) if issue['after_ref'] else ''} {_code(issue['after'])}"
+                f" · {_cell(issue['placement']['summary'])}")
     if "unmatched_pins" in issue:
         return f"{len(issue['unmatched_pins'])} 个单侧引脚"
     before = issue.get("before", "")
@@ -241,6 +245,11 @@ def render(cases: list[dict[str, Any]]) -> str:
         issues = result.get("issues", [])
         lint = result.get("lint")
         lint_findings = lint.get("findings", []) if isinstance(lint, dict) else []
+        if "placement" in result:
+            checked = result["placement"]
+            unchanged = "、".join(map(_code, checked["unchanged"])) or "无"
+            lines.extend([f"关键件位置核对 {len(checked['checked'])} 件，未变化 {unchanged}。"
+                          "仅核对锚点、角度和板面，需另查装配与开孔。", ""])
         if "watch" in result:
             lines.extend(_watch_rows(result["watch"], "sync" in result))
         if "intent" in result:

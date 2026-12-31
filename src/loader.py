@@ -272,7 +272,7 @@ def _pcb(path, *, board_id="", title="", fmt="epcb2"):
     orphan = pins.keys() - components.keys()
     if orphan:
         raise ValueError(f"PAD_NET 引用不存在的元件 {min(orphan)}")
-    parts, field_lines = [], {}
+    parts, field_lines, orientation = [], {}, {}
     for uid, body in components.items():
         props = dict(_object(body.get("attrs", {}), f"{uid}.attrs"))
         sources = {key: [component_lines[uid]] for key in props}
@@ -284,12 +284,19 @@ def _pcb(path, *, board_id="", title="", fmt="epcb2"):
         part = _part(props.get("Designator"), uid, dev, fp, value, pins.get(uid, {}),
                      body.get("x"), body.get("y"))
         parts.append(part)
+        # Orientation is optional for the normal electrical review. Do not
+        # default missing data to top/zero, or change the v1 intent digest.
+        layer, angle = body.get("layerId"), body.get("angle")
+        if (type(layer) is int and layer in (1, 2) and
+                (type(angle) is int or type(angle) is float and math.isfinite(angle))):
+            orientation[part["ref"]] = {"layer_id": layer, "angle_deg": angle % 360}
         fields = field_lines[part["ref"]] = {"uid": [component_lines[uid]]}
         for field, keys in origins.items():
             lines = {n for key in keys for n in sources.get(key, library_lines.get(key, []))}
             if lines:
                 fields[field] = sorted(lines)
     board = _board(title or path.stem, fmt, parts)
+    board["orientation"] = orientation
     board["trace"] = {
         "file": path.name,
         "lines": {p["ref"]: pad_lines[p["uid"]] for p in board["parts"]},

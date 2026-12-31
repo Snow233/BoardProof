@@ -43,6 +43,7 @@ const advice = {
   footprint:"请对照封装图检查引脚编号、焊盘尺寸及装配方向。",
   value:"请复核参数与单位，并确认采购清单同步更新。",
   identity:"同一位号对应不同的持久 ID。请核对是否更换器件或重新导出，再解释引脚差异。",
+  placement:"请先核实两版坐标基准与封装锚点，再对照外壳开孔、板边和装配方向。",
   net_candidate:"缺少足够的共同端点来确认纯改名。请核实完整网表和外部端口。",
   net_rename:"板内成员完全相同。请核查依赖网络名称的外部端口、测试或设计规则。",
   ref_rename:"持久 ID 一致。请同步更新装配图、测试点说明和物料清单。",
@@ -163,6 +164,11 @@ const selectCase = index => {
       byId("context").append($("br"),$("span","桌面交叉核对 · 原理图 " + s.editor.pages +
         " 页，PCB 焊盘与文件一致 " + s.editor.verified_pins + " 脚，已验证 " + s.editor.verified_files + " 个输入文件未变"));
     }
+  }
+  if (report.placement) {
+    const p = report.placement;
+    byId("context").append($("br"),$("span","关键件位置核对 " + p.checked.length + " 件 · 待核 " +
+      (p.checked.length-p.unchanged.length) + " 件 · 未变化 " + (p.unchanged.join("、") || "无")));
   }
   const plan = report.intent, block = byId("intent");
   block.hidden = !plan;
@@ -288,7 +294,7 @@ function choose(i) {
   selected = i;
   clearExplorer();
   side = lint ? "board" : i?.planned ? "after" : i?.kind === "part_removed" || i?.kind === "pin_removed" ||
-    (i?.kind === "watch" && i.after === null) ? "before" : "after";
+    (i?.kind === "watch" && i.after === null) || (i?.placement && !i.after_ref) ? "before" : "after";
   byId("watch").querySelector('[aria-pressed=true]')?.setAttribute("aria-pressed","false");
   drawRows();
   drawBoard();
@@ -380,7 +386,7 @@ function drawBoard() {
   const cx = (Math.min(...xs)+Math.max(...xs))/2, cy = (Math.min(...ys)+Math.max(...ys))/2;
   const scale = Math.min(620/Math.max(1, Math.max(...xs)-Math.min(...xs)), 236/Math.max(1, Math.max(...ys)-Math.min(...ys)));
   const pos = p => [360 + (p.x-cx)*scale, 160 - (p.y-cy)*scale];
-  const board = svg("svg",{viewBox:"0 0 720 320",role:"group","aria-label":"器件中心位置和同网关系"});
+  const board = svg("svg",{viewBox:"0 0 720 320",role:"group","aria-label":"器件锚点位置和同网关系"});
   map.append(board);
   let edges = 0;
   const dense = located.length > 60;
@@ -499,7 +505,7 @@ function drawEvidence() {
     const cell = $("div",null,old ? "side" : "side new");
     const line = $("div",null,"flex spread wrap");
     let versionLabel = sideTitle(version);
-    if ((i.kind === "watch" || i.planned) && i[version+"_ref"]) versionLabel += " · " + endpoint(i[version+"_ref"], i.pin);
+    if ((i.kind === "watch" || i.planned || i.placement) && i[version+"_ref"]) versionLabel += " · " + endpoint(i[version+"_ref"], i.pin);
     line.append($("span",versionLabel,"tiny"),$("b",valueOf(i,version)));
     cell.append(line);
     if (group) {
@@ -523,6 +529,7 @@ function drawEvidence() {
     columns.append(cell);
   }
   const note = $("p",advice[i.kind],"advice");
+  if (i.placement) note.prepend($("b",i.placement.summary + "。"),$("br"));
   if (report.sync) {
     note.textContent = i.pin
       ? "请对照两侧的脚号和网名，在 EDA 内核实是否漏更新。仅网名有差异时也请核实网络标签和外部引用。"

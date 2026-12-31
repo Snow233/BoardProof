@@ -15,6 +15,7 @@ LABELS = {
     "pin_added": "新增引脚", "pin_removed": "移除引脚", "device": "型号变化",
     "value": "参数变化", "footprint": "封装变化", "net_rename": "网络改名",
     "ref_rename": "位号改名", "identity": "身份待核对", "net_candidate": "疑似改名",
+    "placement": "关键件位置待核",
 }
 PIN_KINDS = {"reroute", "detach", "attach", "swap", "pin_added", "pin_removed"}
 INFO = {"net_rename", "ref_rename"}
@@ -107,7 +108,7 @@ def _pin_sources(left, right, p, q, pin):
 
 def _field_sources(left, right, kind, refs):
     """Attach only the lines responsible for the resolved property on each side."""
-    fields = {"identity": ("uid",), "ref_rename": ("ref",),
+    fields = {"identity": ("uid",), "placement": ("uid",), "ref_rename": ("ref",),
               "part_added": ("uid", "ref", "device"), "part_removed": ("uid", "ref", "device")}
     sources = {}
     for side, board in (("before", left), ("after", right)):
@@ -120,12 +121,18 @@ def _field_sources(left, right, kind, refs):
     return sources
 
 
-def compare(left, right, *, sync=False):
+def compare(left, right, *, sync=False, placement=()):
     """Compare revisions, or check exact schematic-to-PCB pin declarations."""
     if sync and (left["format"] not in ("jlceda", "json")
                  or right["format"] not in ("eprj3", "epcb2", "json")):
         raise ValueError("--sync 左侧须为原理图或规范化网表，右侧须为 PCB 工程、.epcb2 或规范化网表")
     old, new, match, via_id = _align(left, right, by_ref=sync)
+    if placement:
+        from src.placement import check
+
+        if sync:
+            raise ValueError("关键件位置只支持两版 PCB 比较")
+        checks = check(left, right, placement, old, new, match)
     old_idx = {r: i for i, r in enumerate(sorted(old))}
     new_idx = {b: old_idx[a] for a, b in match.items()}
     for r in sorted(new.keys() - new_idx.keys()):
@@ -213,6 +220,10 @@ def compare(left, right, *, sync=False):
                    new=_witness(y, (idx, pin), bn, new_parts, bw), **refs,
                    **_pin_sources(left, right, p, q, pin))
 
+    if placement:
+        for row in checks:
+            if row["placement"]["flags"]:
+                record("placement", row["after_ref"] or row["before_ref"], **row)
     issues.sort(key=lambda v: (("change", "review", "info").index(v["severity"]),
                                v["ref"], v["pin"], v["kind"], v["before"] or ""))
     counts = Counter(v["severity"] for v in issues)
@@ -224,6 +235,10 @@ def compare(left, right, *, sync=False):
                    else "renamed" if counts["info"] else "unchanged",
         "issues": issues,
     }
+    if placement:
+        checked = [row["before_ref"] for row in checks]
+        unchanged = [row["before_ref"] for row in checks if not row["placement"]["flags"]]
+        result["placement"] = {"ok": checked == unchanged, "checked": checked, "unchanged": unchanged}
     if sync:
         same = sum(net == b.get(k) for k, net in a.items())
         both = sum(k in b for k in a)

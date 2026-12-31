@@ -9,7 +9,7 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 BOARD = "ba01000000000001"
 PCB = "ba01000000000002"
-# Keep geometric centres in mil. Model and library identifiers are fictional.
+# Keep component anchors in mil. Model and library identifiers are fictional.
 # Stable key, designator, device, package, value, x, y, nets in pin-number order.
 PARTS = (
     (1, "J1", "BUS-5", "HDR-5", "BUS", 100, 380, "+3V3 GND SDA SCL ALERT"),
@@ -28,7 +28,7 @@ ALIASES = {
     "+3V3": "VDD_3V3", "GND": "GND_SYS", "SDA": "I2C0_SDA", "SCL": "I2C0_SCL",
     "RESET": "SYS_RST", "ALERT": "TEMP_IRQ", "TX": "UART_TX", "RX": "UART_RX",
 }
-VARIANTS = ("base", "rename", "swap", "broken")
+VARIANTS = ("base", "rename", "swap", "broken", "shift")
 
 
 def encode(data):
@@ -76,6 +76,9 @@ def pcb(name, *, uid_board=PCB, title="Main"):
     for key, ref, device, package, value, x, y, raw in PARTS:
         uid = f"bc{key:014x}"
         pins = raw.split()
+        angle, layer = 0, 1
+        if name == "shift" and ref == "J1":
+            x, angle, layer = x + 100, 90, 2
         if name in ("rename", "swap") and ref == "R1":
             ref = "R11"
         if name == "swap" and ref == "U2":
@@ -92,7 +95,7 @@ def pcb(name, *, uid_board=PCB, title="Main"):
             pad = encode(["PAD_NET", uid, str(num), f"e{num}"])
             emit("PAD_NET", pad, {"padNet": aliases.get(net, net), "padLen": None})
         emit("COMPONENT", uid, {
-            "layerId": 1, "x": x, "y": y, "angle": 0,
+            "layerId": layer, "x": x, "y": y, "angle": angle,
             "groupId": 0, "locked": False, "zIndex": -1, "footprintPrimitives": True,
             "attrs": {"Unique ID": f"sensor-{key}", "DeviceName": encode({"name": device}),
                       "Devices": "[]", "Footprints": "[]"},

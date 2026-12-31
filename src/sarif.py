@@ -135,6 +135,11 @@ def render(cases: list[dict[str, Any]]) -> str:
                 },
             }
             _locate(result, issue, "sync" in report)
+            if "placement" in issue:
+                result["properties"]["placement"] = issue["placement"]
+                result["properties"]["before_ref"] = issue["before_ref"]
+                result["properties"]["after_ref"] = issue["after_ref"]
+                result["message"]["text"] += " · " + issue["placement"]["summary"]
             if "approval" in issue:
                 matched = issue["approval"] == "matched"
                 result["properties"]["approval"] = issue["approval"]

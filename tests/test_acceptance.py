@@ -28,6 +28,7 @@ CASES = [
     (1, "examples/base examples/base --intent examples/swap-plan.csv --details"),
     (1, "examples/base examples/swap --bom --strict --details"),
     (1, "examples/base examples/swap --after-pcb Main --intent examples/swap-plan.csv --details"),
+    (1, "examples/base examples/shift --watch J1 --placement J1 --placement J2 --details"),
 ]
 
 
@@ -225,6 +226,27 @@ class Acceptance(unittest.TestCase):
         for field in ("before_source", "after_source"):
             self.assertEqual(device[field], {"file": "Main.epcb2", "lines": [39]})
         self.assertIn("Main.epcb2#39", self.stdout)
+
+    def test_16_placement(self):
+        """16  关键件位置  J1 位移 2.54 mm、旋转 90° 并翻面，37 脚声明未变"""
+        r = self.report(16, "review", 0, 0)
+        self.assertEqual((r["changed_pins"], r["review"], r["watch"]["rows"]), (0, 1, []))
+        self.assertEqual(r["placement"], {"ok":False,"checked":["J1","J2"],"unchanged":["J2"]})
+        item, = r["issues"]
+        self.assertEqual((item["kind"], item["ref"]), ("placement","J1"))
+        delta = item["placement"]
+        self.assertEqual(delta["flags"], ["moved","rotated","flipped"])
+        self.assertEqual((delta["distance_mm"], delta["dx_mm"], delta["dy_mm"]), (2.54, 2.54, 0))
+        self.assertEqual(delta["after"], dict(x_mil=200,y_mil=380,layer_id=2,angle_deg=90))
+        self.assertIn("锚点位移 2.54 mm", self.stdout)
+        self.assertIn("锚点位移 2.54 mm", self.markdown)
+        for key in ("before_source", "after_source"):
+            self.assertEqual(item[key], {"file":"Main.epcb2","lines":[17]})
+        issue, = self.scan
+        self.assertEqual(issue["properties"]["placement"], delta)
+        self.assertEqual((issue["level"],issue["ruleId"]), ("error","boardproof/placement"))
+        for key in ("locations", "relatedLocations"):
+            self.assertEqual(issue[key][0]["physicalLocation"]["region"]["startLine"], 17)
 
 
 if __name__ == "__main__":
