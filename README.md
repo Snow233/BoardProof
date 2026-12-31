@@ -19,7 +19,9 @@ BoardProof 在本机对比嘉立创 EDA 专业版的两份 PCB。附上变更单
 
 ## 先试一个案例
 
-在 GitHub 点 `Code → Download ZIP`，解压后双击 [index.html](index.html)。11 个案例都能离线看，无需安装 Python 或 EDA。只想试报告，也可以打开 [BoardProof.html 文件页](docs/BoardProof.html)，点右上角的 `Download raw file`，双击下载的文件。
+在 GitHub 点 `Code → Download ZIP`，解压后双击 [index.html](index.html)。11 个案例、视频和「中文说明」都能离线打开，无需安装 Python 或 EDA。说明页可按时间看实录，也可以展开验收表的任一项来复制命令。
+
+只想试报告，也可以打开 [BoardProof.html 文件页](docs/BoardProof.html)，点右上角的 `Download raw file`，双击下载的文件。
 
 1. 点「查看两版差异」。先看 U2 换型的两条原始记录。板图上用橙色标出 U2 的位置。
 2. 点「已匹配 2」。选 U2.1，对照 PCB 第 33 行和变更单第 2 行。点「下一项」看 U2.2。
@@ -95,7 +97,7 @@ python3 -B boardproof.py old/project.eprj3 new/project.eprj3 --before-pcb Main -
 | 多板选取、反向追踪 | [生成双板 ZIP、列出候选板并比较](docs/zip.md#先列出板名再选板) | 标题区分两块板。交换两侧后换脚、换型和证据方向相反 |
 | 单元与集成测试 | `python3 -B -m unittest discover -s tests -v` | 必测全部通过。缺少外部工程、桌面导出或 Node.js 时，相关可选测试会标明跳过 |
 | 示例工程可复现 | `python3 -B examples/generate.py --check` | 五份文件夹工程和两份独立 PCB 与生成器一致 |
-| 离线演示可复现 | `python3 -B tools/showcase.py --check` | 11 例报告与仓库文件逐字节相同 |
+| 离线演示可复现 | `python3 -B tools/showcase.py --check` | 11 例报告和离线说明与仓库文件逐字节相同 |
 | 万件板基准 | `python3 -B tools/benchmark.py` | 2 万脚中 100 脚改接，同网引脚对减少 990000、新增 800，反向对称 |
 | 官方工程独立对照 | [桌面命令与实测记录](docs/editor.md) | 50 个基础案例与 15 个选料案例通过，编辑器同版差异 0、交叉差异 2 |
 | 模型解释与事实核对 | [Codex Skill 的两次独立试验及三次补充复核](docs/agent.md) | 从问题追溯到位号、脚号、端点、UID 和源文件 |

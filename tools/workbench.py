@@ -36,6 +36,7 @@ ORDER_SAMPLE = {"left": "order-a.epcb2", "right": "order-b.epcb2", "plan": "orde
 PUBLIC_FILES = {
     "index.html": "text/html; charset=utf-8",
     "docs/BoardProof.html": "text/html; charset=utf-8",
+    "docs/guide.html": "text/html; charset=utf-8",
     "docs/sensor.png": "image/png",
     "docs/cover.jpg": "image/jpeg",
     "docs/BoardProof.mp4": "video/mp4",
@@ -294,7 +295,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("Referrer-Policy", "no-referrer")
-        media = "img-src 'self'; media-src 'self'" if self.path == "/index.html" else "img-src data:"
+        media = "img-src data:"
+        if self.path == "/index.html":
+            media = "img-src 'self'; media-src 'self'"
+        elif content == "video/mp4":
+            # The browser's standalone media document reloads its own URL as a video.
+            media = "media-src 'self'"
         self.send_header("Content-Security-Policy", f"default-src 'none'; {media}; script-src 'unsafe-inline'; "
                          "style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self'; "
                          "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")

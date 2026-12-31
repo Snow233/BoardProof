@@ -11,8 +11,10 @@ python3 -B tools/showcase.py --check
 ```
 
 - 第一条只适用于含 `PACKAGE-MANIFEST.txt` 的 BoardProof 交付包，应打印 `PASS`、文件数和完整 Git 提交号。目录校验检查清单中的每个文件，不扫描后来生成的报告。
-- 第二条运行[验收表](../README.md#目标验收表)中的全部公开案例。预期每项打印 `PASS`，脚本退出 0。第三条从样例重建交互报告并逐字节比较。
+- 第二条运行[验收表](../README.md#目标验收表)中的全部公开案例。预期每项打印 `PASS`，脚本退出 0。第三条重建交互报告与离线说明，逐字节比较。
 - GitHub 的源码 ZIP 不含交付清单，可直接执行后两条。完整测试命令为 `python3 -B -m unittest discover -s tests -v`。官方工程、独立编辑器导出和 Node.js 相关测试在缺少输入或运行环境时会跳过。
+
+打开首页的「中文说明」，可以查到 U2 的三条改动、视频时间点和 16 项验收命令。说明页在 `docs/guide.html`。三条改动来自第一例的报告，时间点取自 `docs/demo.md`，命令和预期结果取自 README。维护这些材料时，请改原文或 `src/guide.html`、`src/guide.js`，再运行 `python3 -B tools/showcase.py` 更新两份离线页面。
 
 ## 独立校验 ZIP
 

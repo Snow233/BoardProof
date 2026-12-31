@@ -68,14 +68,14 @@ footer{border-top:1px solid var(--line);padding:23px 0 35px;gap:18px;flex-wrap:w
 footer a,.small a{color:#254ba0}
 @media(max-width:1060px){nav{gap:22px}.filters{gap:14px}.scene{grid-template-columns:25px 50px 1fr 15px}.collection{gap:30px}.story{padding-block:16px}.hero{grid-template-columns:47% 53%}.actions{gap:18px}.diagram{width:105%;margin-left:0}.diagram .legend{bottom:2%}.go{gap:12px}.lead{font-size:15px}}
 @media(max-width:860px){.collection{grid-template-columns:1fr}.brand small{display:none}.diagram .legend{display:none}.hero{grid-template-columns:48% 52%}.actions{gap:12px}.go{font-size:14px;padding:10px 12px}.play time{display:none}.steps{gap:18px}}
-@media(max-width:710px){header{height:61px}.brand{font-size:19px;gap:6px}.mark{width:27px;height:27px}nav{gap:16px;font-size:13px}nav a:last-child{display:none}.hero,.steps{grid-template-columns:100%}.hero{padding:10px 0 0}.story{padding:20px 0 5px}.lead{margin-top:12px;max-width:100%}.actions{margin-top:18px;gap:22px}.play time{display:block}.kicker{margin-bottom:10px;font-size:13px}.diagram{width:min(100%,510px);justify-self:center}.diagram text{font-size:26px}.collection{padding-top:22px}.subline{margin-bottom:12px}.scene{grid-template-columns:21px 43px minmax(0,1fr) 15px;gap:5px;min-height:47px}.scene span:nth-child(3){font-size:13px}.id{font-size:11px}.ref{font-size:12px}.small,footer{font-size:12px}.steps{margin-top:14px;gap:23px}.run .subline{gap:6px}.run{padding:23px 0}.run h2{width:100%}.filters{gap:16px}.chapters button{padding:9px 0}h2{font-size:19px}footer{justify-content:flex-start}}
-@media(max-width:490px){.subline .filters{width:100%;justify-content:space-between}nav{gap:13px}nav a:nth-child(2){display:none}.brand{font-size:18px}.scene{grid-template-columns:45px 1fr 14px}.scene .id{display:none}.collection .scene .ref{display:block}.diagram text{font-size:28px}.actions{gap:16px}.play{gap:6px}}
+@media(max-width:710px){header{height:61px}.brand{font-size:19px;gap:6px}.mark{width:27px;height:27px}nav{gap:16px;font-size:13px}nav a:nth-child(2){display:none}.hero,.steps{grid-template-columns:100%}.hero{padding:10px 0 0}.story{padding:20px 0 5px}.lead{margin-top:12px;max-width:100%}.actions{margin-top:18px;gap:22px}.play time{display:block}.kicker{margin-bottom:10px;font-size:13px}.diagram{width:min(100%,510px);justify-self:center}.diagram text{font-size:26px}.collection{padding-top:22px}.subline{margin-bottom:12px}.scene{grid-template-columns:21px 43px minmax(0,1fr) 15px;gap:5px;min-height:47px}.scene span:nth-child(3){font-size:13px}.id{font-size:11px}.ref{font-size:12px}.small,footer{font-size:12px}.steps{margin-top:14px;gap:23px}.run .subline{gap:6px}.run{padding:23px 0}.run h2{width:100%}.filters{gap:16px}.chapters button{padding:9px 0}h2{font-size:19px}footer{justify-content:flex-start}}
+@media(max-width:490px){.subline .filters{width:100%;justify-content:space-between}nav{gap:13px}nav a:first-child{display:none}.brand{font-size:18px}.scene{grid-template-columns:45px 1fr 14px}.scene .id{display:none}.collection .scene .ref{display:block}.diagram text{font-size:28px}.actions{gap:16px}.play{gap:6px}}
 @media(max-width:350px){.filters{font-size:12px;gap:7px}.play time{display:none}nav{font-size:12px;gap:10px}}
 </style></head>
 <body>
 <header>
 <div class="brand"><svg class="mark" viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><path d="M1 23.7 18 33l17-9.3v4L18 37 1 27.7z" fill="#102d96" transform="translate(0 -1.8)"/><path d="M1 15.4 18 24.7l17-9.3v4l-17 9.3-17-9.3z" fill="#487aff"/><path d="m1 10 17-9.3L35 10l-17 9.3z" fill="#2255ef"/><path d="m9.5 10 6-3.3 9 4.9" stroke="#fff" fill="none" stroke-width="2.3" stroke-linecap="round"/><ellipse cx="24.5" cy="11.6" rx="2.55" ry="1.55" fill="#fff"/></svg>BoardProof<small>嘉立创 EDA · PCB 改版审查</small></div>
-<nav aria-label="演示导航"><a href="#cases">示例报告</a><a href="#video">操作实录</a><a href="#run">本机运行</a><a href="README.md">中文说明 ↗</a></nav>
+<nav aria-label="演示导航"><a href="#cases">示例报告</a><a href="#video">操作实录</a><a href="#run">本机运行</a><a href="docs/guide.html">中文说明 ↗</a></nav>
 </header>
 <main>
 <section class="hero">
@@ -120,18 +120,18 @@ footer a,.small a{color:#254ba0}
 <button data-time="120"><time datetime="PT120S">02:00</time>用嘉立创 EDA 专业版复查</button>
 <button data-time="144"><time datetime="PT144S">02:24</time>看第 10、11 例和公开验收</button>
 </div>
-<p class="small">中文画内字幕，静音。<a href="docs/demo.md">章节和复现步骤</a></p>
+<p class="small">中文画内字幕，静音。<a href="docs/guide.html#video">章节和复现步骤</a></p>
 </section>
 </div>
 <section id="run" class="run">
 <div class="subline"><h2>检查自己的 PCB</h2><p class="small">在解压目录打开终端。需要 Python 3.10 或更新版本，Windows 可用 <code>py -3 -X utf8</code> 代替 <code>python3</code>。</p></div>
 <div class="steps">
-<article><h3>启动本地工作台</h3><pre>python3 -B tools/workbench.py</pre><p class="small">打开终端给出的地址，选择两份 PCB 或工程 ZIP。文件只在本机处理。<a href="docs/workbench.md">操作说明</a></p></article>
-<article><h3>跑一遍验收用例</h3><pre>python3 -B tests/test_acceptance.py</pre><p class="small">预期输出 16 行 PASS，退出码为 0。<a href="README.md#目标验收表">目标验收表</a></p></article>
+<article><h3>启动本地工作台</h3><pre>python3 -B tools/workbench.py</pre><p class="small">打开终端给出的地址，选择两份 PCB 或工程 ZIP。文件只在本机处理。<a href="docs/guide.html#files">操作说明</a></p></article>
+<article><h3>跑一遍验收用例</h3><pre>python3 -B tests/test_acceptance.py</pre><p class="small">预期输出 16 行 PASS，退出码为 0。<a href="docs/guide.html#checks">目标验收表</a></p></article>
 </div>
 </section>
 </main>
-<footer><span>#嘉立创EDA AI生态热身赛</span><a href="docs/brief.md">给同事或 AI 发复核单</a><a href="docs/editor.md">桌面版实测</a><a href="docs/session.cast">终端记录</a></footer>
+<footer><span>#嘉立创EDA AI生态热身赛</span><a href="docs/guide.html#review">给同事或 AI 发复核单</a><a href="docs/guide.html#editor">桌面版实测</a><a href="docs/session.cast">终端记录</a></footer>
 <script>
 const filters=document.querySelector(".filters"), scenes=document.querySelectorAll(".scene");
 filters.hidden=false;

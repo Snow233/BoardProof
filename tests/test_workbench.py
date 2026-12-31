@@ -63,6 +63,11 @@ class Workbench(unittest.TestCase):
                 self.assertEqual(workbench.public_file("/" + name), ROOT / name)
         self.assertEqual(self.get_public("/examples"), self.get_public("/docs/BoardProof.html"))
         self.assertNotIn("media-src", self.get_public("/examples")[0])
+        guide_header, guide = self.get_public("/docs/guide.html")
+        self.assertIn("text/html; charset=utf-8", guide_header)
+        self.assertNotIn("media-src", guide_header)
+        self.assertNotIn(b"sample-key", guide)
+        self.assertEqual(guide, (ROOT / "docs/guide.html").read_bytes())
         for name in ("/.private/test", "/docs/../README.md", "/docs/%2e%2e/README.md",
                      "/build/review.html", "//README.md", "/tools/workbench.py", "/index.html?file=a"):
             self.assertIn("404", self.get_public(name)[0].splitlines()[0])
@@ -80,12 +85,14 @@ class Workbench(unittest.TestCase):
         header, body = self.get_public(route, method="HEAD")
         self.assertIn(f"Content-Length: {size}", header)
         self.assertIn("Accept-Ranges: bytes", header)
+        self.assertIn("default-src 'none'; media-src 'self';", header)
         self.assertEqual(body, b"")
         for request, start, stop in (("0-15", 0, 16), ("100-100", 100, 101),
                                      ("-37", size-37, size), (f"{size-70}-", size-70, size),
                                      (f"{size-8}-{size+50}", size-8, size)):
             header, body = self.get_public(route, "bytes=" + request)
             self.assertIn("206", header.splitlines()[0])
+            self.assertIn("media-src 'self'", header)
             self.assertIn(f"Content-Range: bytes {start}-{stop-1}/{size}", header)
             with sample.open("rb") as f:
                 f.seek(start)

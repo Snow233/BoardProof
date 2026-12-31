@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>BoardProof · 使用说明</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#171e2e;--body:#3f4d63;--blue:#204fe2;--quiet:#5c6880;--rule:#dce3ec;--faint:#f3f6fb;--mono:"SFMono-Regular",Menlo,Consolas,monospace;--ui:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color-scheme:light}
+body{margin:0;color:var(--body);background:#fff;font:16px/1.8 var(--ui);overflow-wrap:anywhere}
+a{color:var(--blue);text-decoration-thickness:1px;text-underline-offset:4px;text-decoration-color:#9fafda}
+:is(header,nav,aside,footer,.chapters) a,.entry{text-decoration:none}
+a:hover{color:#102b92;text-decoration:underline}
+button,summary{cursor:pointer;font:inherit;color:inherit}
+:focus-visible{outline:3px solid #4167e8;outline-offset:3px}
+a:focus-visible,button:focus-visible{border-radius:2px}
+:is(h1,h2,h3,b,strong){color:var(--ink);font-weight:640}
+h1,h2,h3,p,ul,ol,pre,figure,blockquote{margin:0}
+h1,h2{font-size:clamp(24px,3vw,34px);letter-spacing:-.03em;line-height:1.35;margin-bottom:15px}
+h1{font-size:clamp(27px,3.1vw,39px)}
+h3{font-size:18px;margin:1.5em 0 .4em}
+li+li{margin-top:8px}
+ol{padding-left:1.65em}li::marker{font:600 14px var(--mono);color:var(--blue)}
+code,time,.number,.label{font:500 .91em/1.65 var(--mono)}
+code{color:#233a61}
+header{border-bottom:1px solid var(--rule)}
+.head,main,footer{width:min(91%,1110px);margin:auto}
+.head,.brand,.links,footer,.caption,.entry,.eyeline{display:flex;align-items:center}
+.head,footer,.caption,.eyeline{justify-content:space-between}
+.head{min-height:70px;gap:12px}
+.brand{color:var(--ink);font:700 22px/1.2 "Avenir Next","Helvetica Neue",system-ui,sans-serif;letter-spacing:-.8px;gap:9px}
+.links{gap:25px;font-size:14px;font-weight:530}.links a{color:var(--body)}
+.head small{font:520 14px var(--ui);margin-left:6px;padding-left:15px;border-left:1px solid #c8d0dc;letter-spacing:0;color:var(--quiet)}
+main{display:grid;grid-template-columns:210px minmax(0,795px);justify-content:space-between;gap:6.4%;align-items:start}
+aside{position:sticky;top:0;padding:49px 0 30px;max-height:100vh;overflow:auto}
+aside p,.eyeline{font:560 13px/1.6 var(--ui);color:var(--quiet)}
+aside p{margin-bottom:14px;padding-left:16px}
+nav{display:grid;gap:3px}
+nav a{color:#404e64;display:flex;align-items:center;gap:16px;padding:10px 14px 10px 15px;border-left:2px solid var(--rule);font-size:14px;font-weight:520}
+nav .number{color:#63718a;font-size:12px}
+nav a:hover{background:var(--faint);text-decoration:none}
+nav a[aria-current]{color:var(--blue);border-color:var(--blue);background:#eef3ff;font-weight:650}
+nav a[aria-current] .number{color:inherit}
+aside .return{display:inline-block;margin:26px 0 0 16px;font-size:13px;color:var(--quiet)}
+article{min-width:0}
+section{padding:48px 0 56px;border-bottom:1px solid var(--rule)}
+section:last-child{border-bottom:0}
+.eyeline{gap:10px;margin-bottom:14px;color:var(--blue)}
+.eyeline span{display:flex;align-items:center;gap:12px}
+.eyeline span:before{content:"";display:block;width:28px;border-top:2px solid}
+.eyeline a{display:none}
+section>p+p,section>p+ol,ol+p{margin-top:14px}
+.lead{font-size:17px;line-height:1.85}
+.note,footer,.eyeline a{font-size:14px;color:var(--quiet)}
+.evidence{border-radius:9px;overflow:hidden;margin:25px 0 20px;border:1px solid #d3dbe7}
+.caption{background:#11213e;color:#fff;padding:15px 22px;gap:18px;position:relative;isolation:isolate}
+.caption:before{content:"";position:absolute;inset:0;background:radial-gradient(#5373ab 1px,transparent 1px) center/15px 15px;mask-image:linear-gradient(95deg,transparent 40%,#000 100%);z-index:-1;opacity:.63}
+.caption code{display:block;color:#b8cdf5;font-size:13px}
+.caption span{font-size:16px;line-height:1.5;font-weight:600}
+.chip{width:96px;flex:none}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:14px}
+th,td{padding:11px 10px;font-weight:500;white-space:nowrap}
+thead{color:var(--quiet);font-size:13px}
+thead th{padding-top:9px;padding-bottom:9px}
+tr+tr,tbody{border-top:1px solid var(--rule)}
+th:first-child,td:first-child{padding-left:22px}
+th:last-child,td:last-child{text-align:right;padding-right:22px}
+tbody{color:var(--ink)}
+tbody :is(td,th):not(:last-child){font-family:var(--mono)}
+tbody th{font-weight:600}
+tbody td:first-child{color:var(--quiet)}
+tbody td:nth-child(4){color:#2041a7;font-weight:600}
+.matched td:last-child{color:#057363}
+.unexpected{background:#fff5e3}
+.unexpected :is(td,th){color:#8c3e00!important;font-weight:630}
+.entry{width:fit-content;font-weight:590;gap:16px;line-height:1.5;margin-top:12px}
+.entry:after{content:"→";font-size:20px;font-weight:400}
+pre{display:flex;align-items:flex-start;gap:12px;padding:13px 16px;background:var(--faint);border-radius:6px;white-space:pre-wrap;line-height:1.6;margin:16px 0}
+pre code{font-size:14px;overflow-wrap:anywhere;min-width:0;flex-grow:1;user-select:all}
+.copy{background:transparent;flex:none;padding:1px 0;color:var(--blue);border:none;font:540 13px/1.65 var(--ui)}
+.copy:hover{text-decoration:underline}
+.modes{display:grid;grid-template-columns:max-content 1fr;gap:12px 21px;font-size:15px;padding:20px 0;border-block:1px solid var(--rule);margin:22px 0}
+.modes dt{color:var(--ink);font-weight:600}.modes dd{margin:0}
+blockquote{padding:16px 22px;border-left:3px solid var(--blue);background:#f3f6ff;font-size:18px;font-weight:540;color:#102c73;margin:20px 0}
+.chapters,.checks{margin-top:22px;border-top:1px solid var(--rule)}.checks+.note{margin-top:20px}
+.chapters a,summary{display:grid;align-items:baseline;column-gap:18px;padding:14px 8px;font-size:15px;line-height:1.65}
+.chapters a{grid-template-columns:51px 1fr 18px;border-bottom:1px solid var(--rule);color:var(--body)}
+.chapters a:after{content:"↗";color:#5d7197}
+.chapters time{font-size:13px;color:var(--blue)}
+.chapters a:hover,summary:hover{background:var(--faint);text-decoration:none;color:var(--blue)}
+summary{grid-template-columns:24px 90px 1fr 61px 14px;gap:9px 14px;list-style:none;font-size:14px}
+summary::-webkit-details-marker{display:none}
+summary .number{color:var(--quiet)}
+summary:after{content:"";display:block;width:7px;height:7px;transform:rotate(45deg);border:solid currentColor;border-width:0 1.5px 1.5px 0;align-self:center;margin-bottom:4px;color:#415571}
+details{border-bottom:1px solid var(--rule);break-inside:avoid}
+details[open] summary:after{transform:rotate(225deg);margin:4px 0 0}
+details[open] b{color:var(--blue)}
+details pre{margin:0 0 14px}
+.status{font:550 13px/1.7 var(--ui);justify-self:end;white-space:nowrap}
+.s0{color:#07675b}.s1{color:#904403}.s2{color:#a03028}
+footer{border-top:1px solid var(--rule);padding:22px 0 35px;gap:12px;flex-wrap:wrap;font-size:13px}
+@media(max-width:1050px){
+main{grid-template-columns:185px minmax(0,1fr);gap:4.5%}
+nav a{gap:10px;padding:10px 7px 10px 12px}
+}
+@media(max-width:810px){
+main{display:block}
+aside{position:static;padding:20px 0 0;max-height:none;overflow:visible}
+aside p,aside .return{display:none}nav{grid-template-columns:repeat(3,1fr);gap:3px}
+nav a{border-left:0;padding:8px 3px}nav a[aria-current]{background:transparent}
+section{padding:35px 0 42px}.eyeline a{display:block;font-weight:460}
+}
+@media(max-width:590px){
+body{font-size:15px}.head{min-height:59px}.brand{font-size:18px;gap:6px}.mark{width:27px;height:27px}
+.links{gap:12px;font-size:13px}.links a:first-child,.head small{display:none}
+.lead{font-size:16px}
+nav{grid-template-columns:1fr 1fr;gap:1px 16px}nav a{font-size:13px;gap:8px;border-bottom:1px solid var(--rule)}
+nav .number{font-size:11px}
+.eyeline{margin-bottom:10px}section{padding:28px 0 36px}
+.eyeline,.eyeline a{font-size:12px}
+.caption{padding:13px}.caption span{font-size:14px}.caption code{font-size:12px}.chip{width:66px}
+table,thead{font-size:clamp(11px,3.35vw,14px)}
+th,td{padding:11px 3px}th:first-child,td:first-child{padding-left:10px}th:last-child,td:last-child{padding-right:10px}
+pre{display:block;padding:12px}pre code{font-size:13px;display:block}.copy{display:block;margin:9px 0 0}
+.modes{gap:10px 15px;font-size:14px}blockquote{font-size:16px;padding:12px 15px}
+.chapters a{grid-template-columns:44px 1fr 14px;gap:10px;font-size:14px;padding:12px 2px}
+summary{grid-template-columns:22px 1fr 56px 12px;gap:6px 8px;padding:12px 3px}
+summary .expected{grid-area:2/2/3/5;font-size:13px}.status{grid-area:1/3}summary:after{grid-area:1/4}
+}
+@media print{
+aside,header,.copy,.eyeline a,footer{display:none}main{display:block;width:100%}
+section{padding:24px 0}.evidence{break-inside:avoid}.caption,.caption code{color:#182a44}
+}
+</style>
+</head>
+<body id="top">
+<header>
+<div class="head">
+<a class="brand" href="../index.html"><svg class="mark" viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><path d="M1 23.7 18 33l17-9.3v4L18 37 1 27.7z" fill="#102d96" transform="translate(0 -1.8)"/><path d="M1 15.4 18 24.7l17-9.3v4l-17 9.3-17-9.3z" fill="#487aff"/><path d="m1 10 17-9.3L35 10l-17 9.3z" fill="#2255ef"/><path d="m9.5 10 6-3.3 9 4.9" stroke="#fff" fill="none" stroke-width="2.3" stroke-linecap="round"/><ellipse cx="24.5" cy="11.6" rx="2.55" ry="1.55" fill="#fff"/></svg>BoardProof<small>使用说明</small></a>
+<div class="links"><a href="../index.html">示例首页</a><a href="BoardProof.html">交互报告</a><a href="../index.html#video">操作实录</a></div>
+</div>
+</header>
+<main>
+<aside>
+<p>使用说明</p>
+<nav aria-label="说明目录">
+<a href="#sensor"><span class="number">01</span>核对 U2</a>
+<a href="#files"><span class="number">02</span>用自己的文件</a>
+<a href="#review"><span class="number">03</span>请同事复核</a>
+<a href="#video"><span class="number">04</span>实录与复现</a>
+<a href="#editor"><span class="number">05</span>专业版实测</a>
+<a href="#checks"><span class="number">06</span>目标验收表</a>
+</nav>
+<a class="return" href="../index.html">← 返回示例首页</a>
+</aside>
+<article>
+<section id="sensor">
+<div class="eyeline"><span>温度记录板</span><a href="#top">回目录 ↑</a></div>
+<h1>核对 U2 的三条记录</h1>
+<p class="lead">变更单只要求对调 1 脚和 2 脚。两版 PCB 里，U2 还有一处改动。</p>
+<figure class="evidence">
+<figcaption class="caption">
+<span>U2 · 温度传感器<code>Main.epcb2</code></span>
+<svg class="chip" viewBox="0 0 120 64" fill="none" aria-hidden="true">
+<g stroke="#74aaff" stroke-width="1.7"><path d="M43 14H27L17 4H6M43 32H3M43 50H25L15 60H8M77 14H94L104 4H115M77 32H117M77 50H95L105 60H112"/>
+<circle cx="4" cy="4" r="2"/><circle cx="116" cy="4" r="2"/><circle cx="6" cy="60" r="2"/><circle cx="114" cy="60" r="2"/></g>
+<path stroke="#ffbf62" stroke-width="8" d="M33 14h14m-14 18h14m-14 18h14m26-36h14M73 32h14M73 50h14"/>
+<rect x="42" y="6" width="36" height="52" rx="3" fill="#172c4d" stroke="#bfd9ff" stroke-width="1.7"/>
+<circle cx="49" cy="13" r="2.4" fill="#ffbf62"/><text x="60" y="37" text-anchor="middle" fill="white" font-size="14" font-family="monospace">U2</text>
+</svg>
+</figcaption>
+<table aria-label="两版 PCB 的 U2 记录和变更单行号">
+<thead><tr><th scope="col">PCB 行</th><th scope="col">记录</th><th scope="col">改版前</th><th scope="col">改版后</th><th scope="col">变更单</th></tr></thead>
+<tbody>
+<tr class="matched"><td>33</td><th scope="row">U2.1</th><td>SDA</td><td>SCL</td><td>第 2 行</td></tr>
+<tr class="matched"><td>34</td><th scope="row">U2.2</th><td>SCL</td><td>SDA</td><td>第 3 行</td></tr>
+<tr class="unexpected"><td>39</td><th scope="row">U2 型号</th><td>TS-06A</td><td>TS-06B</td><td>未列出</td></tr>
+</tbody></table>
+</figure>
+<p>两处接线都改对了，<strong>传感器也从 TS-06A 换成了 TS-06B。</strong>打样前还得翻两份手册，对照脚序、供电范围和封装。这两个型号仅用于演示。</p>
+<a class="entry" href="BoardProof.html#case-1">在报告里查看 U2</a>
+</section>
+<section id="files">
+<div class="eyeline"><span>本地工作台</span><a href="#top">回目录 ↑</a></div>
+<h2>用自己的文件</h2>
+<p>用 Python 3.10 或更新版本。在含 <code>boardproof.py</code> 的目录里打开终端，运行下面的命令。Windows 可把 <code>python3</code> 换成 <code>py -3 -X utf8</code>。</p>
+<pre><code>python3 -B tools/workbench.py</code></pre>
+<p>在浏览器打开终端打印的第一个地址。按手头的资料选一种检查方式。</p>
+<dl class="modes">
+<dt>两版比较</dt><dd>旧版放左边，新版放右边。每边选一份 <code>.epcb2</code> 或工程 ZIP。有变更单就一并选上。</dd>
+<dt>图板核对</dt><dd>左边放从原理图导出的 JLCEDA 网表，右边放 PCB。先看缺件和错接，再核对改名的网络。</dd>
+<dt>单板检查</dt><dd>只选一块板。有引脚必须留空时，附上预留脚清单。<a href="BoardProof.html#case-4">看 J1.4 接上电源的例子</a>。</dd>
+</dl>
+<p>点「生成审查报告」。如果 ZIP 里有多块板，从列表里选对板再试，不必重新传文件。打包工程要保留 <code>.eprj3</code> 索引和 <code>pcb</code> 目录。</p>
+<p>先试报错也行。在「两版比较」点「传感器换型」，把追踪位号改为 <code>Missing</code>。工具找不到它，会保留输入。改回 <code>J1</code> 再生成，就能看报告。</p>
+<p class="note">文件仅在本机处理，合计不超过 128 MiB。关掉页面前先保存报告，回到终端按 Ctrl+C 停止工作台。</p>
+</section>
+<section id="review">
+<div class="eyeline"><span>复核单</span><a href="#top">回目录 ↑</a></div>
+<h2>只把 U2 的问题交给同事</h2>
+<p>打开<a href="BoardProof.html#case-1">换型报告</a>，选 U2 的「型号变化」，点「加入复核单」。打开「查看复核单」，在 E01 里写下要核对的问题。</p>
+<blockquote>换成 TS-06B 后，1 脚和 2 脚分别该接哪条线？</blockquote>
+<p>看过预览，再点「保存 Markdown」。这份文件含所选证据、问题、计数和检查范围摘要。完整 HTML 里有整块板的数据，留在本机就好。</p>
+<h3>把新旧型号写反，试试能不能查出来</h3>
+<ol>
+<li>展开「核对同事或 AI 的回复」，点「填入空白模板」。第三列填「核对手册」，第四列填「对照两份手册的引脚表，再核对 SDA 和 SCL」。</li>
+<li>故意把第二列里的两个型号对调，点「核对回复」。看到 E01 引用不符后，改回原文再核对，点「保存核对记录」。</li>
+<li>重开同一份报告，展开「复核单」，点「恢复复核文件」。导入刚才保存的记录，点「定位 E01」跳回 U2。</li>
+</ol>
+<p class="note">演示用的是手写回复。工具检查编号、引文和漏项，没有替你查手册。要交给 AI 时，请先确认文件里的内容可以分享。</p>
+</section>
+<section id="video">
+<div class="eyeline"><span>操作实录 · 02:48</span><a href="#top">回目录 ↑</a></div>
+<h2>跟着实录做一遍</h2>
+<p>在解压目录运行这条命令，生成片中的双板 ZIP。打开<a href="#files">本地工作台</a>，两侧都选 <code>build/two-boards.zip</code>，再选变更单 <code>examples/swap-plan.csv</code>。追踪位号填 <code>J1</code>。</p>
+<pre><code>python3 -B examples/generate.py --multiboard build/two-boards.zip</code></pre>
+<p class="note">点下面的时间看对应片段。若播放器从头开始播放，可以回到<a href="../index.html#video">首页播放器</a>选章节。视频有中文字幕，静音。</p>
+<div class="chapters">
+<a href="BoardProof.mp4#t=0"><time datetime="PT0S">00:00</time><span>一个 ZIP 里有两块板。漏选时不用重传，左边选原型板，右边选试制板。</span></a>
+<a href="BoardProof.mp4#t=21"><time datetime="PT21S">00:21</time><span>两处换脚都和变更单一致。再看第 39 行，U2 的型号变了。</span></a>
+<a href="BoardProof.mp4#t=32"><time datetime="PT32S">00:32</time><span>找不到位号 Missing，退出 2。改回 J1，拿到一份清单不符的报告，退出 1。</span></a>
+<a href="BoardProof.mp4#t=41"><time datetime="PT41S">00:41</time><span>J1.3 上的网名还是 SDA。沿着它查，另一端从 U2.1 换到了 U2.2。</span></a>
+<a href="BoardProof.mp4#t=58"><time datetime="PT58S">00:58</time><span>回复把两个型号写反了。改正后保存，再从核对记录回到 U2。</span></a>
+<a href="BoardProof.mp4#t=87"><time datetime="PT87S">01:27</time><span>查出一处空网、一处错接。再看预留脚 J1.4，哪块板给它接了电？</span></a>
+<a href="BoardProof.mp4#t=108"><time datetime="PT108S">01:48</time><span>37 个引脚的网络都没变，J1 却挪了 2.54 mm，还转了 90°、翻到了底面。</span></a>
+<a href="BoardProof.mp4#t=120"><time datetime="PT120S">02:00</time><span>在专业版里另开官方样例。原版 24 脚一致，故障副本有两处差异。</span></a>
+<a href="BoardProof.mp4#t=144"><time datetime="PT144S">02:24</time><span>第 10 例有 37 项差异。先查 14 项，其余 23 脚按端点分成 6 组。</span></a>
+<a href="BoardProof.mp4#t=148"><time datetime="PT148S">02:28</time><span>第 11 例中，U2 的型号没变，厂家料号换了。点「复现命令」查看用法。</span></a>
+<a href="BoardProof.mp4#t=152"><time datetime="PT152S">02:32</time><span>在终端跑 16 项公开验收，逐项看结果。</span></a>
+<a href="BoardProof.mp4#t=159"><time datetime="PT159S">02:39</time><span>在自己的电脑上打开案例、启动工作台。哪些还得靠实物和图纸确认？</span></a>
+</div>
+</section>
+<section id="editor">
+<div class="eyeline"><span>嘉立创 EDA 专业版</span><a href="#top">回目录 ↑</a></div>
+<h2>用编辑器复查空网和错接</h2>
+<p>这次换一份官方样例，三页原理图，共 24 个逻辑引脚。先从磁盘读 PCB，再让专业版导出网表和焊盘。原版 24 脚一致。只改临时副本，故意留下两个错误。</p>
+<dl class="modes">
+<dt><code>C1.1</code></dt><dd>第 358 行，去掉 GND，留下一个空网。</dd>
+<dt><code>R2.2</code></dt><dd>第 399 行，从 VCC 改接 GND。</dd>
+</dl>
+<p>拿副本和原版交叉核对，正好查出这两处。原工程的 7 个输入文件都没变。<a href="BoardProof.mp4#t=120">从 02:00 看实测</a>。</p>
+<h3>在专业版里复现</h3>
+<p>这一步另需支持 CLI 的嘉立创 EDA 专业版。实测用的是 Mac 版 4.1.148.7025a4ca。按 <code>docs/editor.md</code> 准备指定版本的可信官方样例，把下列两行改成本机路径，在同一终端依次运行。</p>
+<pre><code>SAMPLE="/path/to/easyeda-eprj3-format/example/eprj3-example"
+EDA="/Applications/嘉立创EDA(专业版).app/Contents/MacOS/LCEDA-Pro"</code></pre>
+<pre><code>python3 -B tools/verify_reference_editor.py "$SAMPLE" --eda "$EDA" --with-schematic --with-placement</code></pre>
+<p class="note">脚本会建立临时副本并检查原件。预期退出 0。这里核对的是文件中的连接声明和指定器件的位置。实际导通、装配间隙、设计规则和可制造性需要另外检查。</p>
+<a class="entry" href="editor.md">查看样例来源和实测记录（Markdown）</a>
+</section>
+<section id="checks">
+<div class="eyeline"><span>公开测试</span><a href="#top">回目录 ↑</a></div>
+<h2>目标验收表</h2>
+<p>在含 <code>boardproof.py</code> 的目录运行下面的命令。用 Python 3.10 或更新版本即可。预期打印 <strong>16 行 PASS</strong>，验收脚本退出 0。</p>
+<pre><code>python3 -B tests/test_acceptance.py</code></pre>
+<p>点一行查看单独运行的命令和预期退出码。第 06 项故意选错板，工具必须报错、退出 2、不生成报告，这一项才算通过。</p>
+<div class="checks">
+<details id="test-01"><summary><span class="number">01</span><b>原版对照</b><span class="expected">11 个器件匹配，无差异</span><span class="status s0">退出 0</span></summary><pre><code>python3 -B boardproof.py examples/base examples/base --strict</code></pre></details>
+<details id="test-02"><summary><span class="number">02</span><b>只改名称</b><span class="expected">8 个网络、1 个位号改名，同网引脚对增减均为 0</span><span class="status s0">退出 0</span></summary><pre><code>python3 -B boardproof.py examples/base examples/rename --strict --details</code></pre></details>
+<details id="test-03"><summary><span class="number">03</span><b>换脚换型</b><span class="expected">U2.1 与 U2.2 互换，另有型号和位号变化</span><span class="status s1">退出 1</span></summary><pre><code>python3 -B boardproof.py examples/base examples/swap --strict --details</code></pre></details>
+<details id="test-04"><summary><span class="number">04</span><b>计划外物料</b><span class="expected">2 项匹配，U2 换型未获批准，0 项遗漏</span><span class="status s1">退出 1</span></summary><pre><code>python3 -B boardproof.py examples/base examples/swap --intent examples/swap-intent.json --details</code></pre></details>
+<details id="test-05"><summary><span class="number">05</span><b>空网误接</b><span class="expected">C1.1 失去 +3V3，J1.5 从 ALERT 改接 +3V3</span><span class="status s1">退出 1</span></summary><pre><code>python3 -B boardproof.py examples/base examples/broken --strict --details</code></pre></details>
+<details id="test-06"><summary><span class="number">06</span><b>选错板</b><span class="expected">提示可选 Main，停止判定</span><span class="status s2">退出 2</span></summary><pre><code>python3 -B boardproof.py examples/base examples/swap --after-pcb Wrong</code></pre></details>
+<details id="test-07"><summary><span class="number">07</span><b>接口追踪</b><span class="expected">J1.3 的对端从 U2.1 变成 U2.2，J1.4 相反</span><span class="status s1">退出 1</span></summary><pre><code>python3 -B boardproof.py examples/base examples/swap --watch J1 --strict --details</code></pre></details>
+<details id="test-08"><summary><span class="number">08</span><b>图板一致</b><span class="expected">匹配 11 个位号，37 脚一致</span><span class="status s0">退出 0</span></summary><pre><code>python3 -B boardproof.py --sync examples/schematic.net examples/base</code></pre></details>
+<details id="test-09"><summary><span class="number">09</span><b>图板差异</b><span class="expected">35 脚一致，第 75 行空网、第 16 行改接电源</span><span class="status s1">退出 1</span></summary><pre><code>python3 -B boardproof.py --sync examples/schematic.net examples/broken --details</code></pre></details>
+<details id="test-10"><summary><span class="number">10</span><b>预留有效</b><span class="expected">J1.4 与清单第 2 行的 UID 及留空要求一致</span><span class="status s0">退出 0</span></summary><pre><code>python3 -B boardproof.py examples/spare.json --lint --nc examples/spare-nc.csv --lint-strict --details</code></pre></details>
+<details id="test-11"><summary><span class="number">11</span><b>预留失效</b><span class="expected">清单第 2 行失效，J1.4 已接入 +3V3</span><span class="status s1">退出 1</span></summary><pre><code>python3 -B boardproof.py examples/spare-wired.json --lint --nc examples/spare-nc.csv --lint-strict --details</code></pre></details>
+<details id="test-12"><summary><span class="number">12</span><b>全板影响</b><span class="expected">1 个区域改接 2 脚，同网引脚对减少、新增各 6</span><span class="status s1">退出 1</span></summary><pre><code>python3 -B boardproof.py examples/base examples/swap --impact --strict --details</code></pre></details>
+<details id="test-13"><summary><span class="number">13</span><b>计划遗漏</b><span class="expected">两版无差异，清单第 2、3 行的换脚均未执行</span><span class="status s1">退出 1</span></summary><pre><code>python3 -B boardproof.py examples/base examples/base --intent examples/swap-plan.csv --details</code></pre></details>
+<details id="test-14"><summary><span class="number">14</span><b>物料影响</b><span class="expected">U2 替换 1 件，TS-06A 减 1，TS-06B 加 1</span><span class="status s1">退出 1</span></summary><pre><code>python3 -B boardproof.py examples/base examples/swap --bom --strict --details</code></pre></details>
+<details id="test-15"><summary><span class="number">15</span><b>选板恢复</b><span class="expected">Main 有 2 项换脚匹配，计划外 U2 换型在两版第 39 行</span><span class="status s1">退出 1</span></summary><pre><code>python3 -B boardproof.py examples/base examples/swap --after-pcb Main --intent examples/swap-plan.csv --details</code></pre></details>
+<details id="test-16"><summary><span class="number">16</span><b>关键件位置</b><span class="expected">37 脚声明未变，J1 锚点移动 2.54 mm、转至 90° 并翻到底面，证据在第 17 行，J2 未动</span><span class="status s1">退出 1</span></summary><pre><code>python3 -B boardproof.py examples/base examples/shift --watch J1 --placement J1 --placement J2 --details</code></pre></details>
+</div>
+<p class="note">退出 0 表示这次检查没有触发拦截。退出 1 仍有报告可看，先查清单和待核项。退出 2 时先更正输入再跑。第 06 项选错板后，可以用第 15 项改回 Main。</p>
+</section>
+</article>
+</main>
+<footer><span>#嘉立创EDA AI生态热身赛</span><a href="#top">返回目录 ↑</a><a href="../index.html">示例首页</a></footer>
+<script>
+// Every destination and command remains available with scripts disabled.
+const contents = Array.from(document.querySelectorAll("nav a"), link => ({
+  link, section: document.getElementById(link.hash.slice(1))
+}));
+function highlightSection() {
+  let active = contents[0];
+  for (const row of contents) {
+    if (row.section.getBoundingClientRect().top <= 48) active = row;
+  }
+  for (const row of contents) {
+    if (row === active) row.link.setAttribute("aria-current", "location");
+    else row.link.removeAttribute("aria-current");
+  }
+}
+highlightSection();
+window.addEventListener("scroll", highlightSection, {passive: true});
+window.addEventListener("resize", highlightSection);
+
+function selectCommand(code) {
+  const selection = window.getSelection();
+  const range = document.createRange();
+  range.selectNodeContents(code);
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+for (const code of document.querySelectorAll("pre code")) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "copy";
+  button.textContent = "复制命令";
+  button.setAttribute("aria-live", "polite");
+  let reset;
+  button.addEventListener("click", async () => {
+    clearTimeout(reset);
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      button.textContent = "已复制";
+    } catch {
+      selectCommand(code);
+      button.textContent = "已选中，请手动复制";
+    }
+    reset = setTimeout(() => { button.textContent = "复制命令"; }, 2800);
+  });
+  code.after(button);
+}
+
+</script>
+</body>
+</html>
+<!-- Generated by BoardProof showcase from src/guide.html -->

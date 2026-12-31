@@ -3,5 +3,6 @@ examples/**/*.eprj3 text eol=lf
 examples/**/*.epcb2 text eol=lf
 examples/order-*.epcb2 text eol=lf
 docs/BoardProof.html text eol=lf linguist-generated=true
+docs/guide.html text eol=lf linguist-generated=true
 docs/session.cast text eol=lf
 docs/BoardProof.mp4 binary
