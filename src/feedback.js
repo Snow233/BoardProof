@@ -18,7 +18,7 @@ function reviewMarker(summary, row) {
   for (let i=0;i<text.length;i++) value = Math.imul(value ^ text.charCodeAt(i),16777619);
   return (value >>> 0).toString(16).padStart(8,"0");
 }
-function citation(summary, row) {
+function citation(summary, row, previous=false) {
   function short(value) {
     if (value === null) return "无此脚";
     if (value === undefined) return "无记录";
@@ -26,18 +26,29 @@ function citation(summary, row) {
     if (typeof value !== "object") return JSON.stringify(value);
     if (value.missing_part || value.state === "part_missing") return "无此器件";
     if (value.state === "pin_missing") return "无此脚";
+    if (!previous && value.state === "network") return short(value.value)+" · "+value.count+" 个端点";
     if (value.state) return short(value.value);
+    if (!previous && value.endpoints !== undefined) {
+      return value.endpoints ? short(value.net)+" · "+value.endpoints+" 个端点" : "无同名网络";
+    }
     if (value.net !== undefined) return short(value.net);
     return JSON.stringify([value.device,value.value,value.footprint]);
+  }
+  function transition(change) {
+    if (previous) return short(change.before)+" → "+short(change.after);
+    const from = row.kind==="part_added" ? "无此器件" : short(change.before);
+    const to = row.kind==="part_removed" ? "无此器件" : short(change.after);
+    return from+" → "+to;
   }
   const words = [row.type];
   if (row.ref) words.unshift(endpoint(row.ref,row.pin));
   else if (row.pin) words.unshift(endpoint(row.before?.ref || row.after?.ref || row.board?.ref || "",row.pin));
   if (row.observed) {
-    words.push("计划 "+short(row.expected.before)+" → "+short(row.expected.after),
+    words.push("计划 "+transition(row.expected),
       "实测 "+short(row.observed.before)+" → "+short(row.observed.after));
   } else if ("before" in row || "after" in row) {
-    words.push(short(row.before)+" → "+short(row.after));
+    words.push(transition(row));
+    if (!previous && row.unmatched_pins) words.push(row.unmatched_pins+" 个单侧引脚");
     if (row.placement) words.push(row.placement.summary);
     if (row.sync_hint) {
       const h = row.sync_hint;
@@ -46,10 +57,12 @@ function citation(summary, row) {
     }
     if (row.kind === "watch") words.push("移除 "+JSON.stringify(row.removed)+"，新增 "+JSON.stringify(row.added));
   } else if ("board" in row) words.push(short(row.board));
-  else if ("net" in row) words.push(short(row.net));
+  else if ("net" in row) words.push(row.missing_part ? "无此器件" : short(row.net));
   else if (row.scope) words.push(summary.mode);
+  const sync = !previous && summary.sync;
   const sources = [
-    ["前",row.before_source || row.before?.source],["后",row.after_source || row.after?.source],
+    [sync ? "原理图" : "前",row.before_source || row.before?.source],
+    [sync ? "PCB" : "后",row.after_source || row.after?.source],
     ["板",row.source || row.board?.source],["清单",row.plan_source]
   ];
   for (const [side,src] of sources) {

@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import tempfile
 import unittest
 
 import boardproof
@@ -238,6 +239,71 @@ class CatalogTests(unittest.TestCase):
             assert.deepEqual(fact.after.source.lines,[16]);
             assert(!JSON.stringify(fact).includes("C1"));
             assert.equal(briefSummary(fixture.result).sync.different,2);
+        """)
+
+    def test_quotes_distinguish_absent_part_blank_model_and_missing_network(self):
+        self.check_js(self.case("--sync", "@schematic.net", "@rename"), """
+            const r = fixture.result;
+            const rows = [r.issues[0], r.issues[1], probeFor(c,"before",{net:"SDA"}),
+              probeFor(c,"after",{net:"GND_SYS"})].map(i=>selectionFor(i,c));
+            const packet = reviewPacket(r,rows);
+            const quotes = packet.reply_template.map(([,quote])=>quote);
+            assert(quotes[0].includes('→ 无此器件'),quotes[0]);
+            assert(quotes[1].includes('无此器件 → "PU-472"'),quotes[1]);
+            assert(quotes[1].includes("PCB Main.epcb2#53,54"),quotes[1]);
+            assert(quotes[2].includes('"SDA" · 4 个端点 → 无同名网络'),quotes[2]);
+            assert(quotes[3].includes('无同名网络 → "GND_SYS" · 8 个端点'),quotes[3]);
+            const blank = {...r.issues[1], after:"", unmatched_pins:undefined};
+            assert(reviewPacket(r,[selectionFor(blank,c)]).reply_template[0][1].includes("无此器件 → 未填写"));
+            assert.equal(restoreReview(briefText(r,rows),r,c,r.issues).rows.size,4);
+            const previous = priorQuestions(packet);
+            assert(previous.reply_template[1][1].includes('未填写 → "PU-472"'));
+            assert(previous.reply_template[2][1].includes('"SDA" → "SDA"'));
+            const old = data=>"```json\\n"+briefJSON(data)+"\\n```";
+            const migrated = restoreReview(old(previous),r,c,r.issues);
+            assert(migrated.updated);
+            assert.equal(briefText(r,migrated.rows.values()),briefText(r,rows));
+            const priorReplies = previous.reply_template.map(([id,quote])=>
+              ({id,quote,task:"回查图纸",step:"复核位号与引脚"}));
+            const feedback = old({summary:packet.summary,evidence:packet.evidence,replies:priorReplies});
+            assert.throws(()=>restoreReview(feedback,r,c,r.issues),/原始 HTML/);
+            previous.reply_template[0] = packet.reply_template[0];
+            assert.throws(()=>restoreReview(old(previous),r,c,r.issues),/Markdown/);
+            previous.reply_template[1][1] += "修改";
+            assert.throws(()=>restoreReview(old(previous),r,c,r.issues),/Markdown/);
+            const reply = packet.reply_template.map(([id,q])=>[id,q,"回查图纸","核对位号"]);
+            assert(checkReply(packet,JSON.stringify(reply)).ok);
+            reply[1][1] = reply[1][1].replace("无此器件","未填写");
+            assert(!checkReply(packet,JSON.stringify(reply)).ok);
+        """)
+
+    def test_nc_handoff_distinguishes_missing_parts_pins_and_unassigned_pins(self):
+        with tempfile.TemporaryDirectory() as directory:
+            nc = Path(directory) / "pins.csv"
+            nc.write_text("ref,pin,uid,reason\nJ1,4,connector-1,未接线\n"
+                          "J1,5,connector-1,不存在的引脚\nJ2,4,connector-2,不存在的器件\n", encoding="utf-8")
+            case = self.case("@spare.json","--lint","--nc",str(nc))
+        self.check_js(case, """
+            const r = fixture.result, nc = r.lint.nc;
+            const items = r.lint.findings.filter(i=>i.rule.endsWith("/stale-nc")).map(i=>({
+              ...i,kind:"stale-nc",label:"NC 清单失效",record:nc.stale.find(a=>a.ref===i.ref),board:i.net
+            }));
+            items.push({...nc.accepted[0],kind:"approved",record:nc.accepted[0],label:"已确认 NC",board:""});
+            const rows = items.map(i=>selectionFor(i,c)), packet = reviewPacket(r,rows);
+            const quote = ref=>packet.reply_template.find(([,q])=>q.includes(ref))[1];
+            assert(quote("J1.4").includes("空网"));
+            assert(quote("J1.5").includes("无此脚"),quote("J1.5"));
+            assert(quote("J2.4").includes("无此器件"),quote("J2.4"));
+            assert(!quote("J1.5").includes("空网"));
+            assert(!quote("J2.4").includes("空网"));
+            assert.equal(restoreReview(briefText(r,rows),r,c,items).rows.size,3);
+            const previous = priorQuestions(packet);
+            assert(previous.evidence.every(row=>row.net==="" && !row.missing_part));
+            const old = "```json\\n"+briefJSON(previous)+"\\n```";
+            const migrated = restoreReview(old,r,c,items);
+            assert(migrated.updated);
+            assert.equal(briefText(r,migrated.rows.values()),briefText(r,rows));
+            for (const [key,selection] of migrated.rows) assert.equal(key,JSON.stringify(selection.fact));
         """)
 
     def test_checked_feedback_requires_exact_id_quote_action_and_step(self):

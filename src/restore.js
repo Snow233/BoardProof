@@ -58,6 +58,20 @@ function verifyReviewScope(previous,current) {
     throw Error("检查范围不同。请核实追踪位号、关键件、清单内容和桌面核验范围。");
   }
 }
+// Rebuild the previous question-only format from *current* verified facts.
+// Its NC cards used an empty display string even for a missing part/pin.
+// Do not use these legacy quotes to validate, rewrite or approve replies.
+function priorFact(fact) {
+  if (fact.kind!=="stale-nc" || fact.net!==null) return fact;
+  const {missing_part,...rest} = fact;
+  return {...rest,net:""};
+}
+function priorQuestions(packet) {
+  const {summary} = packet;
+  const evidence = packet.evidence.map(priorFact);
+  const reply_template = evidence.map(row=>[row.id,citation(summary,row,true),"",""]);
+  return {summary,evidence,reply_template};
+}
 function restoreReview(text,result,index,issues) {
   const match = /(?:^|\n)```json\n([\s\S]*?)\n```\s*$/.exec(text.replace(/\r\n/g,"\n"));
   const invalid = "请使用本版本直接保存的复核单或核对记录 Markdown，保留原始 JSON 区块。";
@@ -89,6 +103,10 @@ function restoreReview(text,result,index,issues) {
     const selection = selectionFor(item,index);
     const key = JSON.stringify(selection.fact);
     if (wanted.has(key)) fresh.set(key,selection);
+    else if (selection.fact.kind==="stale-nc" && data.replies===undefined) {
+      const prior = JSON.stringify(priorFact(selection.fact));
+      if (wanted.has(prior)) fresh.set(prior,selection);
+    }
   }
   consider(null);
   for (const item of issues) {
@@ -103,8 +121,8 @@ function restoreReview(text,result,index,issues) {
       if (probe) consider(probe);
     }
     const selection = fresh.get(key);
-    if (!selection) throw Error(id+" 与本次证据不符。请核对原始文件名、行号、追踪位号和审批表。");
-    rows.set(key,{...selection,note:question});
+    if (!selection) throw Error(id+" 与本次证据不符。请核对原始文件名、行号、追踪位号和审批表。旧记录请用原始 HTML 核实。");
+    rows.set(JSON.stringify(selection.fact),{...selection,note:question});
   }
   const packet = reviewPacket(result,rows.values());
   if (data.replies !== undefined) {
@@ -113,10 +131,13 @@ function restoreReview(text,result,index,issues) {
     const reply = editableReply(array);
     const checked = checkReply(packet,reply);
     if (!checked.ok || briefJSON({summary:packet.summary,evidence:packet.evidence,replies:checked.items})!==match[1]) {
-      throw Error("回复与当前选中证据不符，请核实问题和回复版本。");
+      throw Error("回复与当前选中证据不符，请核实问题和回复版本。旧版引文请用原始 HTML 核实。");
     }
     return {rows,reply};
   }
-  if (briefJSON(packet)!==match[1]) throw Error(invalid);
+  if (briefJSON(packet)!==match[1]) {
+    if (briefJSON(priorQuestions(packet))!==match[1]) throw Error(invalid);
+    return {rows,reply:"",updated:true};
+  }
   return {rows,reply:""};
 }
