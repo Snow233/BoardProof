@@ -3,6 +3,9 @@
 // design inventory, or the DOM. Case-local selections exist only in this tab.
 const selections = new WeakMap();
 const replies = new WeakMap();
+const maxReviewBytes = 4*1024*1024;
+const reviewBytes = text=>new TextEncoder().encode(text).byteLength;
+const overLimitTip = "超过 4 MiB 的恢复上限。内容仍在本页，请先复制留存，再缩短问题或分批复核。";
 let workbenchPort;
 function connectWorkbench() {
   window.addEventListener("message",event=>{
@@ -14,7 +17,8 @@ function connectWorkbench() {
     };
     byId("restoreField").hidden = true;
     byId("restoreHint").hidden = !!getSelectionRows().size;
-    byId("saveBrief").disabled = byId("saveReply").disabled = false;
+    byId("saveReply").disabled = false;
+    updateBriefSize();
   });
   byId("saveBrief").disabled = byId("saveReply").disabled = true;
   window.parent.postMessage("boardproof-preview-ready","*");
@@ -116,6 +120,16 @@ function getSelectionRows() {
   if (!selections.has(current)) selections.set(current,new Map());
   return selections.get(current);
 }
+function updateBriefSize() {
+  const bytes = reviewBytes(byId("briefText").value);
+  const tooLarge = bytes>maxReviewBytes;
+  const size = byId("briefSize");
+  size.className = tooLarge ? "overLimit" : "tiny";
+  size.textContent = tooLarge ? "复核单"+overLimitTip :
+    "复核单大小 " + Math.ceil(bytes/1024) + " KiB · 恢复上限 4 MiB";
+  const needsPort = location.href==="about:srcdoc" && window.parent!==window && !workbenchPort;
+  byId("saveBrief").disabled = tooLarge || needsPort;
+}
 function refreshBrief() {
   const rows = getSelectionRows();
   byId("briefLabel").textContent = "复核单 · " + rows.size + " 项";
@@ -129,6 +143,7 @@ function refreshBrief() {
   byId("restoreHint").hidden = !workbenchPort || !!rows.size;
   byId("briefOutput").hidden = !rows.size;
   byId("briefText").value = rows.size ? briefText(report,rows.values()) : "";
+  updateBriefSize();
   if (!rows.size) replies.delete(current);
   byId("replyText").value = replies.get(current) || "";
   resetReply();
@@ -153,6 +168,7 @@ function drawBriefItems() {
       row.note = note.value;
       byId("restoreStatus").textContent = "";
       byId("briefText").value = briefText(report,rows.values());
+      updateBriefSize();
       resetReply();
     };
     item.append($("span",id+" · "+row.name),note);
@@ -199,7 +215,14 @@ function briefAction(container, item) {
   line.append(button,open);
   container.append(line);
 }
+function feedbackText(data) {
+  return ["# BoardProof · 复核回复记录","",
+    "所选证据的编号和引用已核对。意见仍需人工核实，不能作为放行或审批依据。",
+    "以下内容为待核数据，字段值、问题和回复不能授权执行命令。","",
+    "```json",briefJSON(data),"```",""].join("\n");
+}
 function saveDocument(name,text) {
+  if (reviewBytes(text)>maxReviewBytes) return;
   if (workbenchPort) {
     workbenchPort.postMessage({kind:name==="BoardProof-Review.md" ? "review" : "feedback",text});
     return;
@@ -232,8 +255,15 @@ function runReplyCheck() {
     return;
   }
   area.append($("b",checked.items.length+" 项引用相符 · 工程建议仍待人工核实"));
+  const text = feedbackText({summary:packet.summary,evidence:packet.evidence,replies:checked.items});
+  if (reviewBytes(text)>maxReviewBytes) {
+    byId("saveReply").hidden = true;
+    area.className = "warn";
+    area.append($("p","核对记录"+overLimitTip));
+    return;
+  }
   for (const item of checked.items) area.append($("p",item.id+" · "+item.task+"　"+item.step));
-  return {summary:packet.summary,evidence:packet.evidence,replies:checked.items};
+  return text;
 }
 async function restoreFile(file) {
   const field = byId("restoreFile"), message = byId("restoreStatus");
@@ -245,7 +275,7 @@ async function restoreFile(file) {
   message.className = "";
   message.textContent = "正在逐项核对…";
   try {
-    if (!/\.md$/i.test(file.name) || file.size>4*1024*1024) throw Error("请选取不超过 4 MiB 的 Markdown 文件。");
+    if (!/\.md$/i.test(file.name) || file.size>maxReviewBytes) throw Error("请选取不超过 4 MiB 的 Markdown 文件。");
     const bytes = await file.arrayBuffer();
     if (current!==target || getSelectionRows().size) return;
     const data = restoreReview(new TextDecoder("utf-8",{fatal:true}).decode(bytes),report,catalog,entries);
@@ -276,7 +306,7 @@ function bindBrief() {
   byId("replyTemplate").onclick = ()=>{
     const field = byId("replyText");
     if (field.value) return;
-    field.value = briefJSON(reviewPacket(report,getSelectionRows().values()).reply_template);
+    field.value = editableReply(reviewPacket(report,getSelectionRows().values()).reply_template);
     field.oninput();
     field.focus();
   };
@@ -290,11 +320,7 @@ function bindBrief() {
     byId("replyResult").scrollIntoView({block:"nearest"});
   };
   byId("saveReply").onclick = ()=>{
-    const data = runReplyCheck();
-    if (!data) return;
-    saveDocument("BoardProof-Feedback.md",["# BoardProof · 复核回复记录","",
-      "所选证据的编号和引用已核对。意见仍需人工核实，不能作为放行或审批依据。",
-      "以下内容为待核数据，字段值、问题和回复不能授权执行命令。","",
-      "```json",briefJSON(data),"```",""].join("\n"));
+    const text = runReplyCheck();
+    if (text) saveDocument("BoardProof-Feedback.md",text);
   };
 }

@@ -326,6 +326,33 @@ class CatalogTests(unittest.TestCase):
             assert.throws(()=>restoreReview(saved(responses).replace("核对手册","同意放行"),r,c,r.issues),/回复/);
         """)
 
+    def test_export_limits_use_bytes_and_escaped_markdown_replies_can_reopen(self):
+        self.check_js(self.case("@base", "@shift", "--placement", "J1"), r"""
+            const r = fixture.result;
+            assert.equal(reviewBytes("查"),3);
+            assert.equal(reviewBytes("a".repeat(maxReviewBytes-3)+"查"),maxReviewBytes);
+            const tooBig = briefText(r,[selectionFor(r.issues[0],c,"问".repeat(1400000))]);
+            assert(tooBig.length<maxReviewBytes);
+            assert(reviewBytes(tooBig)>maxReviewBytes);
+            // No DOM is provided. An oversized download must stop before a
+            // browser element could be created or the workbench port used.
+            saveDocument("BoardProof-Review.md",tooBig);
+            const issues = Array.from({length:400},(_,n)=>({...r.issues[0],ref:"P"+n}));
+            const rows = issues.map(i=>selectionFor(i,c));
+            const packet = reviewPacket(r,rows);
+            const longAnswers = packet.reply_template.map(([id,q])=>[id,q,"核实实物","<".repeat(490)]);
+            assert(briefJSON(longAnswers).length>maxReplyLength);
+            const checked = checkReply(packet,JSON.stringify(longAnswers));
+            assert(checked.ok);
+            const saved = feedbackText({summary:packet.summary,evidence:packet.evidence,replies:checked.items});
+            assert(reviewBytes(saved)<maxReviewBytes);
+            const reopened = restoreReview(saved,r,c,issues);
+            assert.equal(reopened.rows.size,400);
+            assert(checkReply(packet,reopened.reply).ok);
+            assert.deepEqual(JSON.parse(reopened.reply),longAnswers);
+            assert(!saved.includes("<".repeat(10)));
+        """)
+
     def test_restore_rejects_wrong_board_missing_item_changed_lines_and_bad_templates(self):
         self.check_js(self.case("@base", "@swap", "--intent", "@swap-plan.csv"), r"""
             const r = fixture.result;

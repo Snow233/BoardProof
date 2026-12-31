@@ -3,6 +3,15 @@
 // catches stale replies after renumbering or editing a question. It is NOT an
 // authentication mechanism. The readable quote itself is checked verbatim.
 const reviewTasks = ["核对手册","回查图纸","核实实物","补充审批","检查工程"];
+const maxReplyLength = 1024*1024;
+
+// The Markdown code fence escapes characters such as angle brackets. Editing
+// happens in a textarea, so use compact JSON if the escaped version would
+// hit the paste limit when reopening an otherwise valid answer.
+function editableReply(array) {
+  const formatted = briefJSON(array);
+  return formatted.length<=maxReplyLength ? formatted : JSON.stringify(array);
+}
 function reviewMarker(summary, row) {
   const text = JSON.stringify([summary,row]);
   let value = 2166136261;
@@ -63,7 +72,7 @@ function checkReply(packet,raw) {
   const expected = new Map(packet.reply_template.map(([id,quote])=>[id,quote]));
   const invalid = message=>({ok:false,errors:[message],items:[]});
   if (!expected.size) return invalid("请先选取证据。");
-  if (raw.length > 1024*1024) return invalid("回复超过 1,048,576 个字符，请分批复核。");
+  if (raw.length > maxReplyLength) return invalid("回复超过 1,048,576 个字符，请分批复核。");
   let data;
   try {
     const text = raw.trim();

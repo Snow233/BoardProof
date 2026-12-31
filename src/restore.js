@@ -91,7 +91,10 @@ function restoreReview(text,result,index,issues) {
     if (wanted.has(key)) fresh.set(key,selection);
   }
   consider(null);
-  for (const item of issues) consider(item);
+  for (const item of issues) {
+    if (fresh.size===wanted.size) break;
+    consider(item);
+  }
   if (result.watch) for (const row of result.watch.rows) consider(watchIssue(result.watch,row));
   const rows = new Map();
   for (const {id,key,fact,question} of ordered) {
@@ -107,7 +110,7 @@ function restoreReview(text,result,index,issues) {
   if (data.replies !== undefined) {
     if (!Array.isArray(data.replies)) throw Error(invalid);
     const array = data.replies.map(item=>[item?.id,item?.quote,item?.task,item?.step]);
-    const reply = briefJSON(array);
+    const reply = editableReply(array);
     const checked = checkReply(packet,reply);
     if (!checked.ok || briefJSON({summary:packet.summary,evidence:packet.evidence,replies:checked.items})!==match[1]) {
       throw Error("回复与当前选中证据不符，请核实问题和回复版本。");

@@ -93,6 +93,7 @@ h2{font-size:15px;font-weight:680}.tools input{width:100%;margin:13px 0 10px;pad
 #brief{padding:10px 14px;margin-bottom:12px;font-size:13px;overflow-wrap:anywhere}
 #brief summary{cursor:pointer;font-weight:600;color:var(--green)}#brief summary .tiny{font-weight:400;margin-left:12px}
 #brief p{margin:8px 0}#brief button,.briefAction button{font-size:12px;padding:5px 10px}
+#brief .overLimit{color:#894019;font-weight:600}
 #brief textarea{display:block;width:100%;border:1px solid var(--line);background:#f8faf9;border-radius:7px;resize:vertical;font:12px/1.55 var(--mono);color:var(--ink);padding:10px;margin:8px 0}
 #reviewTools #replyBox{border:0;border-top:1px solid var(--line);border-radius:0;margin-top:12px;padding:10px 0 0}
 #replyBox summary{font-size:14px}#replyResult{margin-top:10px;padding:10px 14px;border-radius:7px;background:#f0f7f6}
@@ -163,6 +164,7 @@ footer{padding:13px 0 20px}footer summary{cursor:pointer}footer p{max-width:890p
 <div id="briefItems"></div>
 <div id="briefOutput" hidden>
 <textarea id="briefText" readonly rows="8" aria-label="复核单全文"></textarea>
+<p id="briefSize" class="tiny" role="status"></p>
 <div class="flex wrap spread"><span class="tiny">包含所选证据、计数和范围摘要。复核单不修改检查结果，也不代表批准改动。</span>
 <div class="flex"><button id="selectBrief">选中全文</button><button id="saveBrief">保存 Markdown</button></div></div>
 <details id="replyBox">

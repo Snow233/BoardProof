@@ -17,6 +17,8 @@ python3 -B boardproof.py --sync "$NETLIST" "$BOARD" --details --json "$OUT.json"
 
 按位号和脚号匹配，不依赖两侧的元件 ID。原理图在左，PCB 在右。分别说明 `sync.same`、`different`、`only_schematic` 和 `only_pcb`，按实际网名回查 `issues`。不能把换料、布线或电气安全列作已核验。多板时加 `--after-pcb`。
 
+差异较多时，先按 `sync_review.priority` 查缺件、缺脚、空网、同网端点变化、网名复用和单端网。引用 `issues[].sync_hint` 的端点增减数及示例。`sync_review.groups` 中两侧位号与脚号集合相同，但网络名称不同，仍须核查标签与外部引用。分组不豁免任何差异，不能把单侧器件推定为已改名。
+
 已获准使用受信任的桌面专业版及受信任本地文件夹工程时，可改用 `python3 -B boardproof.py --sync "$PROJECT" --eda "$EDA" --details --json "$OUT.json" --html "$OUT.html"`。需要时用 `--after-pcb` 和 `--schematic` 确认同板组的图纸。核实 `sync.editor` 的图页、焊盘和原件检查数。没有可用客户端时请采用导出的网表，不能声称已做桌面核验。见[图板说明](../../../docs/sync.md)。
 
 ## 一块板或预留脚清单
