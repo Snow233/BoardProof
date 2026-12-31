@@ -18,7 +18,7 @@ NODE = shutil.which("node")
 class CatalogTests(unittest.TestCase):
     def check_js(self, case, checks):
         program = "\n".join((ROOT / "src" / js).read_text(encoding="utf-8")
-                            for js in ("catalog.js", "feedback.js", "restore.js", "brief.js"))
+                            for js in ("catalog.js", "navigation.js", "feedback.js", "restore.js", "brief.js"))
         # Pass board data in a quoted JSON string. Test scripts below are fixed.
         program += '\nconst assert = require("node:assert/strict");\n'
         program += 'const fixture = JSON.parse(' + json.dumps(json.dumps(case)) + ');\n'
@@ -26,6 +26,53 @@ class CatalogTests(unittest.TestCase):
         proc = subprocess.run([NODE, "-"], input=program + checks, capture_output=True,
                               encoding="utf-8", timeout=15)
         self.assertEqual(proc.returncode, 0, proc.stderr[-1400:])
+
+    def test_filtered_navigation_caps_the_list_and_can_reach_every_entry(self):
+        self.check_js({"board": {"parts": []}}, """
+            assert.deepEqual(reviewPage(0,0),{start:0,end:0,previous:null,next:null});
+            for (const n of [1,99,100,101,118,200,201,10045]) {
+              const found = [];
+              for(let at=0; at!==null;) {
+                const page = reviewPage(n,at);
+                assert.equal(page.start,at);
+                assert(page.end-page.start<=100 && page.end>page.start);
+                for(let k=page.start;k<page.end;k++) {
+                  found.push(k);
+                  assert.deepEqual(reviewPage(n,k),page);
+                }
+                if (page.previous!==null) assert.equal(reviewPage(n,page.previous).next,at);
+                at=page.next;
+              }
+              assert.deepEqual(found,Array.from({length:n},(_,k)=>k));
+              assert.equal(reviewPage(n,n+1).end,n);
+              assert.equal(reviewPage(n,-1).start,0);
+            }
+        """)
+
+    def test_review_direction_prefers_the_selected_side_only_when_comparable(self):
+        self.check_js({"board": {"parts": []}}, """
+            for (const previous of ["before","after"]) {
+              assert.equal(chooseSide({kind:"swap"},false,previous),previous);
+              assert.equal(chooseSide({kind:"approved"},true,previous),"board");
+              assert.equal(chooseSide({kind:"part_added"},false,previous),"after");
+              assert.equal(chooseSide({kind:"pin_added"},false,previous),"after");
+              assert.equal(chooseSide({kind:"pin_removed"},false,previous),"before");
+              assert.equal(chooseSide({kind:"part_removed"},false,previous),"before");
+              assert.equal(chooseSide({kind:"watch",after:null},false,previous),"before");
+              assert.equal(chooseSide({placement:{},after_ref:""},false,previous),"before");
+              assert.equal(chooseSide({planned:{}},false,previous),"after");
+            }
+            assert.equal(chooseSide(null,false),"after");
+        """)
+
+    def test_short_screen_reveals_both_switch_and_source_when_they_fit(self):
+        self.check_js({"board": {"parts": []}}, """
+            assert.equal(fitEvidence(40,610,720),0);
+            assert.equal(fitEvidence(332,902,720),192);
+            assert.equal(fitEvidence(-110,540,720),-120);
+            assert.equal(fitEvidence(10,710,720),0);
+            assert.equal(fitEvidence(0,710,720),null);
+        """)
 
     def test_lookup_renamed_part_and_pin_record_in_both_directions(self):
         case = {"before": load(ROOT / "examples/base"), "after": load(ROOT / "examples/swap"),

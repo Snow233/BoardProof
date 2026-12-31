@@ -130,7 +130,8 @@ function drawProbe(detail) {
   const cols = $("div",null,"cols" + (lint ? " singleCol" : ""));
   for (const version of lint ? ["board"] : ["before","after"]) {
     const ref = i[version+"_ref"], part = catalog[version].parts.get(ref);
-    const box = $("section",null,"side" + (side === version ? " new" : ""));
+    const box = $("section",null,"side");
+    if (!lint) box.dataset.side = version;
     const head = $("div",null,"flex spread wrap");
     head.append($("span",sideTitle(version) + (ref ? " · " + endpoint(ref,i.pin) : ""),"tiny"));
     const net = i[version];

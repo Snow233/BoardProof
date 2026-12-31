@@ -45,6 +45,14 @@ h2{font-size:15px;font-weight:680}.tools input{width:100%;margin:13px 0 10px;pad
 .bar{padding:12px 18px;position:relative;z-index:1}.bar .tiny{color:#9bccc2}.toggle{border-radius:7px;display:flex;padding:3px;background:#092726}
 .toggle button{padding:4px 12px;font-size:12px;color:#bdd6d1;border:none;background:transparent}
 .toggle button[aria-pressed=true]{background:#b5f3dc;color:#0c433b;font-weight:650}
+.bar{flex-wrap:wrap}.bar>div,.bar h2{min-width:0}.bar h2{white-space:nowrap;font-size:14px}
+#foldMap{padding:4px 9px;border-color:#54827b;color:#defbf1;background:transparent;font-size:12px}
+#foldMap:hover{background:#174a42}#map[hidden]+.legend{display:none}
+#detail .side[aria-current=true]{background:#edf8f4;box-shadow:inset 3px 0 #14816b}
+.turns{display:flex;gap:7px;align-items:center;font-size:12px}.turns button{padding:3px 9px}
+.turns button:disabled{color:#70857f;cursor:default;background:#f4f6f5}
+#rowPages{flex-wrap:wrap;justify-content:space-between;border-top:1px solid var(--line);padding:8px 12px}
+@media(max-width:460px){.bar>div{gap:5px}.bar h2{font-size:13px}.bar button{white-space:nowrap}.toggle button{padding:4px 7px}}
 #map{background:radial-gradient(#80c2b72b .8px,transparent .9px) 0 0/14px 14px}
 #map svg{display:block;width:100%;height:clamp(248px,35vh,405px);user-select:none}
 #map g[role=button]{cursor:pointer}#map g[role=button]:hover .outline,#map g[role=button]:focus-visible .outline{stroke:white;stroke-width:2.5}
@@ -171,7 +179,7 @@ footer{padding:13px 0 20px}footer summary{cursor:pointer}footer p{max-width:890p
 <div class="tools"><div class="flex spread"><h2><span class="comparison">变更清单</span><span class="single">引脚复核</span></h2><span id="count" class="tiny"></span></div>
 <input id="query" type="search" aria-label="搜索变更" placeholder="搜索位号、网络或型号">
 <div id="filters" aria-label="类型筛选"></div></div>
-<div id="rows"></div>
+<div id="rows"></div><div id="rowPages" class="turns" hidden></div>
 </aside>
 <div class="stage">
 <section class="panel" id="finder">
@@ -187,7 +195,8 @@ footer{padding:13px 0 20px}footer summary{cursor:pointer}footer p{max-width:890p
 </section>
 <section class="visual">
 <div class="bar flex spread"><div class="flex"><h2 id="mapTitle">器件位置</h2><span id="coord" class="tiny mono"></span></div>
-<div class="toggle"><button id="before">改版前</button><button id="after">改版后</button></div></div>
+<div class="flex"><button id="foldMap" aria-controls="map" aria-expanded="true">收起板图</button>
+<div class="toggle"><button id="before">改版前</button><button id="after">改版后</button></div></div></div>
 <div id="map"></div>
 <div class="flex spread wrap legend"><div class="flex wrap"><span><i class="key"></i>当前器件</span><span><i class="key peer"></i>同网器件</span><span><i class="key edit"></i><span class="comparison">其他变更</span><span class="single">其他待核</span></span></div><span id="caption"></span></div>
 </section>

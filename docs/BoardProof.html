@@ -45,6 +45,14 @@ h2{font-size:15px;font-weight:680}.tools input{width:100%;margin:13px 0 10px;pad
 .bar{padding:12px 18px;position:relative;z-index:1}.bar .tiny{color:#9bccc2}.toggle{border-radius:7px;display:flex;padding:3px;background:#092726}
 .toggle button{padding:4px 12px;font-size:12px;color:#bdd6d1;border:none;background:transparent}
 .toggle button[aria-pressed=true]{background:#b5f3dc;color:#0c433b;font-weight:650}
+.bar{flex-wrap:wrap}.bar>div,.bar h2{min-width:0}.bar h2{white-space:nowrap;font-size:14px}
+#foldMap{padding:4px 9px;border-color:#54827b;color:#defbf1;background:transparent;font-size:12px}
+#foldMap:hover{background:#174a42}#map[hidden]+.legend{display:none}
+#detail .side[aria-current=true]{background:#edf8f4;box-shadow:inset 3px 0 #14816b}
+.turns{display:flex;gap:7px;align-items:center;font-size:12px}.turns button{padding:3px 9px}
+.turns button:disabled{color:#70857f;cursor:default;background:#f4f6f5}
+#rowPages{flex-wrap:wrap;justify-content:space-between;border-top:1px solid var(--line);padding:8px 12px}
+@media(max-width:460px){.bar>div{gap:5px}.bar h2{font-size:13px}.bar button{white-space:nowrap}.toggle button{padding:4px 7px}}
 #map{background:radial-gradient(#80c2b72b .8px,transparent .9px) 0 0/14px 14px}
 #map svg{display:block;width:100%;height:clamp(248px,35vh,405px);user-select:none}
 #map g[role=button]{cursor:pointer}#map g[role=button]:hover .outline,#map g[role=button]:focus-visible .outline{stroke:white;stroke-width:2.5}
@@ -171,7 +179,7 @@ footer{padding:13px 0 20px}footer summary{cursor:pointer}footer p{max-width:890p
 <div class="tools"><div class="flex spread"><h2><span class="comparison">变更清单</span><span class="single">引脚复核</span></h2><span id="count" class="tiny"></span></div>
 <input id="query" type="search" aria-label="搜索变更" placeholder="搜索位号、网络或型号">
 <div id="filters" aria-label="类型筛选"></div></div>
-<div id="rows"></div>
+<div id="rows"></div><div id="rowPages" class="turns" hidden></div>
 </aside>
 <div class="stage">
 <section class="panel" id="finder">
@@ -187,7 +195,8 @@ footer{padding:13px 0 20px}footer summary{cursor:pointer}footer p{max-width:890p
 </section>
 <section class="visual">
 <div class="bar flex spread"><div class="flex"><h2 id="mapTitle">器件位置</h2><span id="coord" class="tiny mono"></span></div>
-<div class="toggle"><button id="before">改版前</button><button id="after">改版后</button></div></div>
+<div class="flex"><button id="foldMap" aria-controls="map" aria-expanded="true">收起板图</button>
+<div class="toggle"><button id="before">改版前</button><button id="after">改版后</button></div></div></div>
 <div id="map"></div>
 <div class="flex spread wrap legend"><div class="flex wrap"><span><i class="key"></i>当前器件</span><span><i class="key peer"></i>同网器件</span><span><i class="key edit"></i><span class="comparison">其他变更</span><span class="single">其他待核</span></span></div><span id="caption"></span></div>
 </section>
@@ -282,6 +291,94 @@ function pinLines(index, ref, pin) {
   const trace = index.trace;
   if (!trace || !Object.hasOwn(trace.lines,ref) || !Object.hasOwn(trace.lines[ref],pin)) return null;
   return {file:trace.file, lines:trace.lines[ref][pin]};
+}
+
+"use strict";
+// A direct jump to a late finding should never create thousands of buttons.
+const reviewPageSize = 100;
+function reviewPage(count, at) {
+  const position = Math.min(count-1,Math.max(0,at));
+  const start = count ? Math.floor(position/reviewPageSize)*reviewPageSize : 0;
+  const end = Math.min(start+reviewPageSize,count);
+  return {start,end,previous:start ? start-reviewPageSize : null,next:end<count ? end : null};
+}
+function chooseSide(item, single, previous) {
+  if (single) return "board";
+  if (item?.planned) return "after";
+  if (item?.kind === "part_removed" || item?.kind === "pin_removed" ||
+      (item?.kind === "watch" && item.after === null) || (item?.placement && !item.after_ref)) return "before";
+  if (item?.kind === "part_added" || item?.kind === "pin_added") return "after";
+  return previous === "before" ? "before" : "after";
+}
+function fitEvidence(top,bottom,height) {
+  if (bottom-top > height-20) return null;
+  if (bottom > height-10) return bottom-height+10;
+  if (top < 10) return top-10;
+  return 0;
+}
+function drawPageLinks(page) {
+  const bar = byId("rowPages");
+  bar.hidden = visible.length <= reviewPageSize;
+  bar.replaceChildren();
+  if (bar.hidden) return;
+  const go = at => {
+    if (at === null) return;
+    jump(visible[at],side);
+    byId("rows").querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+  };
+  const prev = control("上一组",()=>go(page.previous)), next = control("下一组",()=>go(page.next));
+  prev.disabled = page.previous===null;
+  next.disabled = page.next===null;
+  bar.append(prev,$("span",(page.start+1)+"–"+page.end+" / "+visible.length,"mono"),next);
+}
+function revealEvidence(keepSwitch=false) {
+  // When the viewport is short, reveal both the map switch and the evidence
+  // if they fit. Never auto-scroll on the initial render or while typing.
+  const detail = byId("detail");
+  const top = byId("mapTitle").closest(".visual").getBoundingClientRect().top;
+  const bottom = detail.getBoundingClientRect().bottom;
+  const height = window.innerHeight;
+  const delta = fitEvidence(top,bottom,height);
+  if (delta !== null) {
+    if (delta) window.scrollBy(0,delta);
+  } else if (!keepSwitch) {
+    const area = detail.getBoundingClientRect();
+    if (area.top < 0 || area.bottom > height) {
+      detail.scrollIntoView({block:area.height > height-20 ? "start" : "nearest"});
+    }
+  }
+}
+function setFolded(folded) {
+  byId("map").hidden = folded;
+  byId("foldMap").setAttribute("aria-expanded",String(!folded));
+  byId("foldMap").textContent = folded ? "展开板图" : "收起板图";
+}
+function markSide() {
+  for (const panel of byId("detail").querySelectorAll("[data-side]")) {
+    panel.setAttribute("aria-current",String(panel.dataset.side === side));
+  }
+}
+function reviewTurns(detail) {
+  if (probe || !selected || visible.length < 2) return;
+  const at = visible.indexOf(selected);
+  if (at === -1) return; // Watch-only rows do not belong to the filtered list.
+  const heading = detail.querySelector("h2")?.parentElement;
+  if (!heading) return;
+  const nav = $("div",null,"turns");
+  const move = direction=>{
+    if (!visible[at+direction]) return;
+    jump(visible[at+direction],side);
+    const buttons = detail.querySelectorAll(".turns button");
+    const next = buttons[direction===1 ? 1 : 0];
+    (next?.disabled ? buttons[direction===1 ? 0 : 1] : next)?.focus({preventScroll:true});
+  };
+  const prev = control("上一项",()=>move(-1)), next = control("下一项",()=>move(1));
+  prev.disabled = at===0;
+  next.disabled = at===visible.length-1;
+  const progress = $("span",(at+1)+" / "+visible.length,"mono");
+  progress.title = "当前筛选中的位置";
+  nav.append(prev,progress,next);
+  heading.append(nav);
 }
 
 "use strict";
@@ -416,7 +513,8 @@ function drawProbe(detail) {
   const cols = $("div",null,"cols" + (lint ? " singleCol" : ""));
   for (const version of lint ? ["board"] : ["before","after"]) {
     const ref = i[version+"_ref"], part = catalog[version].parts.get(ref);
-    const box = $("section",null,"side" + (side === version ? " new" : ""));
+    const box = $("section",null,"side");
+    if (!lint) box.dataset.side = version;
     const head = $("div",null,"flex spread wrap");
     head.append($("span",sideTitle(version) + (ref ? " · " + endpoint(ref,i.pin) : ""),"tiny"));
     const net = i[version];
@@ -1011,7 +1109,7 @@ const advice = {
   part_removed:"请确认删件意图，并核对原先依赖该器件的网络。",
   part_added:"请核对新增器件的引脚归属、物料清单及封装。"
 };
-let current, report, lint, entries, selected, side, filter, visible, shown;
+let current, report, lint, entries, selected, side, filter, visible, pageStart;
 const sideTitle = version => version === "board" ? "当前板" : report.sync
   ? version === "before" ? "原理图" : "PCB"
   : version === "before" ? "改版前" : "改版后";
@@ -1061,6 +1159,7 @@ function initLint() {
 }
 const selectCase = index => {
   current = cases[index];
+  setFolded(false);
   catalog = makeCatalog(current);
   report = current.result;
   byId("brief").open = false;
@@ -1165,7 +1264,7 @@ const selectCase = index => {
       const line = control("", () => {
         choose(issue);
         line.setAttribute("aria-pressed","true");
-        byId("mapTitle").scrollIntoView({block:"nearest"});
+        revealEvidence();
       },false);
       line.append($("b",keyOf(issue)), $("span",diff(row.before) + " → " + diff(row.after)),
         $("span","减少 " + row.lost + "，新增 " + row.gained,"tiny"));
@@ -1239,22 +1338,22 @@ function reset(group="all", keep=false) {
     (!query || [keyOf(i),i.before_ref,i.after_ref,i.label,i.before,i.after,i.board,i.rule,i.message,
       i.planned?.before,i.planned?.after,approvalText[i.approval],i.record?.reason,i.record?.uid,i.uid].some(matches) ||
       i.endpoints?.some(p => matches(endpoint(p.ref,p.pin)))));
-  shown = 100;
+  pageStart = 0;
   byId("rows").scrollTop = 0;
   byId("rows").scrollLeft = 0;
   choose(visible[0]);
 }
-function jump(i) {
+function jump(i, previous) {
   if (!visible.includes(i)) reset();
-  shown = Math.max(shown, visible.indexOf(i)+1);
-  choose(i);
+  pageStart = reviewPage(visible.length,visible.indexOf(i)).start;
+  choose(i,previous);
   byId("rows").querySelector('[aria-pressed=true]')?.scrollIntoView({block:"nearest",inline:"nearest"});
+  revealEvidence();
 }
-function choose(i) {
+function choose(i, previous) {
   selected = i;
   clearExplorer();
-  side = lint ? "board" : i?.planned ? "after" : i?.kind === "part_removed" || i?.kind === "pin_removed" ||
-    (i?.kind === "watch" && i.after === null) || (i?.placement && !i.after_ref) ? "before" : "after";
+  side = chooseSide(i,lint,previous);
   byId("watch").querySelector('[aria-pressed=true]')?.setAttribute("aria-pressed","false");
   drawRows();
   drawBoard();
@@ -1272,8 +1371,9 @@ function drawRows() {
   byId("filters").replaceChildren(...buttons);
   byId("count").textContent = visible.length + " / " + entries.length + " 项";
   const list = byId("rows"), frag = document.createDocumentFragment();
-  for (const i of visible.slice(0,shown)) {
-    const button = control("", () => choose(i), i === selected && !probe);
+  const page = reviewPage(visible.length,pageStart);
+  for (const i of visible.slice(page.start,page.end)) {
+    const button = control("", () => {choose(i); revealEvidence();}, i === selected && !probe);
     button.className = "row";
     const head = $("div",null,"flex spread");
     const status = i.approval ? approvalText[i.approval] + " · " : "";
@@ -1295,13 +1395,13 @@ function drawRows() {
         : report.sync ? "引脚网络一致" : "这两版未检出差异");
     frag.append($("p", message, "empty"));
   }
-  if (visible.length > shown) frag.append(control("再显示 100 项", () => {shown += 100; drawRows();}));
   list.replaceChildren(frag);
+  drawPageLinks(page);
 }
 function inspect(ref) {
   openProbe(side,{ref});
 }
-function drawBoard() {
+function drawBoard(keepPins=false) {
   const i = probe || selected, parts = current[side].parts;
   byId("scopeLabel").textContent = sideTitle(side);
   if (!byId("matches").hidden) findOnBoard();
@@ -1325,7 +1425,7 @@ function drawBoard() {
     ? inspected.ref + "  (" + inspected.x + ", " + inspected.y + ") mil" : current[side].name;
   const inventory = byId("inventory");
   inventory.hidden = !inspected || !!(probe && !probe.pin);
-  inventory.open = false;
+  inventory.open = keepPins && !inventory.hidden && inventory.open;
   if (!inventory.hidden) {
     inventory.querySelector("summary").textContent = [inspected.ref,inspected.device,inspected.value,
       inspected.footprint,(lint ? "" : sideTitle(side)) + "全部引脚"].filter(Boolean).join(" · ");
@@ -1475,6 +1575,8 @@ function drawLintDetail(detail, i) {
 }
 function drawDetail() {
   drawEvidence();
+  markSide();
+  reviewTurns(byId("detail"));
   briefAction(byId("detail"),probe || selected);
 }
 function drawEvidence() {
@@ -1494,7 +1596,8 @@ function drawEvidence() {
   const columns = $("div",null,"cols");
   for (const version of ["before","after"]) {
     const old = version === "before", group = old ? i.old : i.new;
-    const cell = $("div",null,old ? "side" : "side new");
+    const cell = $("div",null,"side");
+    cell.dataset.side = version;
     const line = $("div",null,"flex spread wrap");
     let versionLabel = sideTitle(version);
     if ((i.kind === "watch" || i.planned || i.placement) && i[version+"_ref"]) versionLabel += " · " + endpoint(i[version+"_ref"], i.pin);
@@ -1564,10 +1667,19 @@ chooser.onchange = () => navigateToCase(Number(chooser.value));
 byId("query").oninput = () => reset(filter,true);
 bindExplorer();
 bindBrief();
+byId("foldMap").onclick = () => {
+  setFolded(!byId("map").hidden);
+  revealEvidence(true);
+};
 for (const s of ["before","after"]) byId(s).onclick = () => {
-  side = s;
-  drawBoard();
-  if (probe) drawDetail();
+  if (s !== side) {
+    side = s;
+    drawBoard(true);
+    // The evidence is already side by side. Replacing it here would discard
+    // expanded peer lists, network searches and the current page of a probe.
+    markSide();
+  }
+  revealEvidence(true);
 };
 function openLinkedCase() {
   const match = /^#case-([1-9]\d*)$/.exec(location.hash);
