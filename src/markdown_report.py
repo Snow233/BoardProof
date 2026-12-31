@@ -13,6 +13,7 @@ from typing import Any
 
 from .intent import observation_text
 from .review import endpoint_label
+from .sync import hint_text, summary as sync_summary
 
 
 def _stamp(body):
@@ -157,6 +158,8 @@ def _summary_rows(result: dict[str, Any]) -> list[tuple[str, Any]]:
             ("单侧引脚", f"仅原理图 {sync['only_schematic']} 脚，仅 PCB {sync['only_pcb']} 脚"),
             ("范围", "原理图 → PCB，仅核对位号、脚号和网名，未核对物料与实际布线"),
         ]
+        if not sync["ok"] and "sync_review" in result:
+            rows.append(("核对顺序", sync_summary(result["sync_review"])))
         if "editor" in sync:
             ed = sync["editor"]
             rows.append(("桌面交叉核对", f"原理图 {ed['pages']} 页，PCB 焊盘与文件一致 "
@@ -256,6 +259,14 @@ def render(cases: list[dict[str, Any]]) -> str:
             lines.extend(_intent_rows(result["intent"]))
         if "impact" in result:
             lines.extend(_impact_rows(result["impact"]))
+        groups = result.get("sync_review", {}).get("groups")
+        if groups:
+            lines.extend(["### 端点相同的异名网络", "",
+                          "仍须确认网络标签和外部引用。下方逐条发现保留了每个引脚。", "",
+                          "| 原理图 | PCB | 端点数 |", "| --- | --- | --- |"])
+            for group in groups:
+                lines.append(f"| {_code(group['before'])} | {_code(group['after'])} | {group['pins']} |")
+            lines.append("")
         if lint and "nc" in lint:
             lines.extend(["### NC 核对记录", "", "| 状态 | 引脚 | 清单 UID | 留空理由 | 证据 |",
                           "| --- | --- | --- | --- | --- |"])
@@ -287,12 +298,18 @@ def render(cases: list[dict[str, Any]]) -> str:
             ref = issue.get("ref", "")
             pin = issue.get("pin", "")
             endpoint = endpoint_label(ref, pin) if ref and pin else ref
+            evidence = _evidence(issue, "sync" in result)
+            if "sync_hint" in issue:
+                hint = issue["sync_hint"]
+                if hint["reason"] != "same_members":
+                    severity = "优先核对"
+                evidence = "<br>".join(filter(None, (_cell(hint_text(hint)), evidence)))
             lines.append("| " + " | ".join((
                 _cell(severity),
                 _cell(issue.get("label", issue.get("kind", ""))),
                 _code(endpoint),
                 _transition(issue),
-                _evidence(issue, "sync" in result),
+                evidence,
             )) + " |")
         if lint_findings:
             for finding in lint_findings:

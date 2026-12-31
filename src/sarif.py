@@ -7,6 +7,7 @@ from urllib.parse import quote
 
 from .intent import observation_text
 from .review import endpoint_label
+from .sync import hint_text
 
 _SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
 _URI = "https://github.com/Snow233/BoardProof"
@@ -150,6 +151,9 @@ def render(cases: list[dict[str, Any]]) -> str:
                     result["properties"]["plan_source"] = issue["plan_source"]
             if "sync" in report:
                 result["properties"]["mode"] = "schematic-to-pcb"
+            if "sync_hint" in issue:
+                result["properties"]["sync_hint"] = issue["sync_hint"]
+                result["message"]["text"] += " · " + hint_text(issue["sync_hint"])
             if "unmatched_pins" in issue:
                 result["properties"]["unmatched_pins"] = issue["unmatched_pins"]
             results.append(result)

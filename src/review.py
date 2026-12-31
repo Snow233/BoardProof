@@ -8,6 +8,9 @@ import hashlib
 import json
 from math import comb
 
+from src.peers import endpoint_label
+from src.sync import group_discrepancies
+
 
 LABELS = {
     "reroute": "改接网络", "detach": "失去网络", "attach": "新增连接",
@@ -60,12 +63,6 @@ def _aliases(old, new, shared):
         if exact or (count >= 2 and 2 * count > max(len(old[a]), len(new[b]))):
             result[a] = (b, count, exact)
     return result
-
-
-def endpoint_label(ref, pin):
-    if any(c in s for c in '.[]"\\' for s in (ref, pin)):
-        return json.dumps([ref, pin], ensure_ascii=False)
-    return f"{ref}.{pin}"
 
 
 def _witness(net, key, groups, parts, positions):
@@ -224,8 +221,9 @@ def compare(left, right, *, sync=False, placement=()):
         for row in checks:
             if row["placement"]["flags"]:
                 record("placement", row["after_ref"] or row["before_ref"], **row)
-    issues.sort(key=lambda v: (("change", "review", "info").index(v["severity"]),
-                               v["ref"], v["pin"], v["kind"], v["before"] or ""))
+    if not sync:
+        issues.sort(key=lambda v: (("change", "review", "info").index(v["severity"]),
+                                   v["ref"], v["pin"], v["kind"], v["before"] or ""))
     counts = Counter(v["severity"] for v in issues)
     result = {
         "version": 1, "before": _summary(left, a, an), "after": _summary(right, b, bn),
@@ -244,4 +242,5 @@ def compare(left, right, *, sync=False, placement=()):
         both = sum(k in b for k in a)
         result["sync"] = {"ok": not issues, "same": same, "different": both - same,
                           "only_schematic": len(a) - both, "only_pcb": len(b) - both}
+        result["sync_review"] = group_discrepancies(issues, old, new, match, an, bn)
     return result

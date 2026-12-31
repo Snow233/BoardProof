@@ -8,6 +8,7 @@ import unicodedata
 
 from src.loader import load
 from src.review import LABELS, PIN_KINDS, compare, endpoint_label
+from src.sync import hint_text, summary as sync_summary
 
 
 EXAMPLES = Path(__file__).resolve().parent / "examples"
@@ -223,7 +224,7 @@ def _prior_report(path, kind):
                                    for item in items)
     required = {"version", "before", "after", "matched", "matched_by_id", "lost", "gained",
                 "changed_pins", "review", "info", "verdict", "issues"}
-    allowed = required | {"watch", "impact", "bom", "intent", "sync", "placement"}
+    allowed = required | {"watch", "impact", "bom", "intent", "sync", "sync_review", "placement"}
     return bool(items) and all(isinstance(r, dict) and required <= r.keys() <= allowed
                                and r["version"] == 1 and isinstance(r["issues"], list)
                                for r in items)
@@ -339,6 +340,8 @@ def _details(result):
         if plan and item["severity"] != "info":
             prefix = "[计划外] " if item["approval"] == "unexpected" else "[已匹配] "
         print(f"  {prefix}{_describe(item)}{_trace_suffix(item, 'sync' in result)}")
+        if "sync_hint" in item:
+            print("    " + _display(hint_text(item["sync_hint"])))
         if "placement" in item:
             print(f"    {_display(item['before_ref'])} · {item['placement']['summary']}")
     if plan:
@@ -374,6 +377,8 @@ def _summary(case):
         print(f"{_display(case['title'])} · {verdict} · 按位号匹配 {r['matched']} 件，"
               f"一致 {sync['same']} 脚，网络不同 {sync['different']} 脚，"
               f"仅原理图 {sync['only_schematic']} 脚，仅 PCB {sync['only_pcb']} 脚")
+        if not sync["ok"] and "sync_review" in r:
+            print(sync_summary(r["sync_review"]))
         print("仅核对位号、脚号和网名，未核对物料与实际布线。")
     else:
         status = "清单不符" if "intent" in r and not r["intent"]["ok"] else VERDICTS[r["verdict"]]
