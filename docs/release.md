@@ -2,7 +2,7 @@
 
 ## 拿到 ZIP 后
 
-解压到新目录，双击根目录的 `index.html`。视频和九例交互报告均使用本地相对路径，打开时请保留 `docs` 子目录。也可直接用播放器打开 `docs/BoardProof.mp4`。第一次运行建议在仓库根目录执行下面三条命令，使用 Python 3.10 或更新版本。
+解压到新目录，双击根目录的 `index.html`。视频和十例交互报告均使用本地相对路径，打开时请保留 `docs` 子目录。也可直接用播放器打开 `docs/BoardProof.mp4`。第一次运行建议在仓库根目录执行下面三条命令，使用 Python 3.10 或更新版本。
 
 ```sh
 python3 -B tools/package_release.py --verify .

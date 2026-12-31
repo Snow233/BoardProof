@@ -1,6 +1,14 @@
 "use strict";
 // A direct jump to a late finding should never create thousands of buttons.
 const reviewPageSize = 100;
+function inReviewGroup(item,group,pair) {
+  if (group === "priority") return !!item.sync_hint && item.sync_hint.reason !== "same_members";
+  if (group === "same_members") {
+    return item.sync_hint?.reason === "same_members" &&
+      (!pair || (item.before === pair.before && item.after === pair.after));
+  }
+  return group === "all" || item.severity === group || item.approval === group;
+}
 function reviewPage(count, at) {
   const position = Math.min(count-1,Math.max(0,at));
   const start = count ? Math.floor(position/reviewPageSize)*reviewPageSize : 0;

@@ -33,6 +33,10 @@ function briefSummary(result) {
   };
   if (sync) context.sync = {same:sync.same,different:sync.different,only_schematic:sync.only_schematic,
     only_pcb:sync.only_pcb,editor_verified_pins:sync.editor?.verified_pins};
+  if (result.sync_review) {
+    const {priority,same_members,groups} = result.sync_review;
+    context.sync_review = {priority,same_members,groups:groups.length};
+  }
   if (result.placement) context.placement = {checked:result.placement.checked.length,
     unchanged:result.placement.unchanged.length};
   if (intent) context.intent = {ok:intent.ok,bound:intent.bound,matched:intent.matched,expected:intent.expected,
@@ -76,6 +80,7 @@ function briefRecord(i,index) {
     fact.before = i.before;
     fact.after = i.after;
     if (i.mate) fact.mate = i.mate;
+    if (i.sync_hint) fact.sync_hint = i.sync_hint;
     if (i.placement) fact.placement = i.placement;
     if (i.anchors) Object.assign(fact,{anchors:i.anchors,size_before:i.size_before,size_after:i.size_after});
     if (i.unmatched_pins) fact.unmatched_pins = Object.keys(i.unmatched_pins).length;

@@ -10,7 +10,7 @@ BoardProof 读取嘉立创 EDA 专业版文件夹工程、PCB 或网表，在本
 
 ## 先试一个案例
 
-下载仓库 ZIP 并解压，双击根目录的 [index.html](index.html) 看视频或挑选问题。也可直接打开 [docs/BoardProof.html](docs/BoardProof.html)，或[单独下载九例交互报告](https://raw.githubusercontent.com/Snow233/BoardProof/main/docs/BoardProof.html)，保存成 HTML 再打开。无需安装 Python、EDA 或模型。
+下载仓库 ZIP 并解压，双击根目录的 [index.html](index.html) 看视频或挑选问题。也可直接打开 [docs/BoardProof.html](docs/BoardProof.html)，或[单独下载十例交互报告](https://raw.githubusercontent.com/Snow233/BoardProof/main/docs/BoardProof.html)，保存成 HTML 再打开。无需安装 Python、EDA 或模型。
 
 1. 在「只批准了换脚」中查看 U2 的新旧型号，点 U2.1，核对清单第 2 行与 PCB 第 33 行。
 2. 切换改版前后，查看同网器件。点「加入复核单」，可为所选证据附上要查的问题。
@@ -81,7 +81,7 @@ python3 -B boardproof.py old/project.eprj3 new/project.eprj3 --before-pcb Main -
 | 多板选取、反向追踪 | [生成双板 ZIP、列出候选板并比较](docs/zip.md#先列出板名再选板) | 标题区分两块板。交换两侧后换脚、换型和证据方向相反 |
 | 单元与集成测试 | `python3 -B -m unittest discover -s tests -v` | 必测全部通过。缺少外部工程、桌面导出或 Node.js 时，相关可选测试会标明跳过 |
 | 示例工程可复现 | `python3 -B examples/generate.py --check` | 五份文件夹工程与生成器一致 |
-| 离线演示可复现 | `python3 -B tools/showcase.py --check` | 九例报告与仓库文件逐字节相同 |
+| 离线演示可复现 | `python3 -B tools/showcase.py --check` | 十例报告与仓库文件逐字节相同 |
 | 万件板基准 | `python3 -B tools/benchmark.py` | 2 万脚中 100 脚改接，同网引脚对减少 990000、新增 800，反向对称 |
 | 官方工程独立对照 | [桌面命令与实测记录](docs/editor.md) | 文件读取器 50 例通过，编辑器同版差异 0、交叉差异 2 |
 | 模型解释与事实核对 | [Codex Skill 的两次独立试验及三次补充复核](docs/agent.md) | 从问题追溯到位号、脚号、端点、UID 和源文件 |
@@ -89,6 +89,7 @@ python3 -B boardproof.py old/project.eprj3 new/project.eprj3 --before-pcb Main -
 ## 从报告到工程复核
 
 - **核对计划**。`--intent` 支持[绑定解析摘要的 JSON](docs/intent.md)和[五列 CSV 审批表](docs/csv.md)。计划外改动和未执行计划分别列出。第 13 项展示计划值与实际值的区别。
+- **从大批网名差异中找到接线线索**。图板核对会把缺件、空网、同网端点变化和网名复用排在前面。[第十例](docs/sync.md#大批网名不一致时先查哪里)从 37 条差异中先看 14 项，再核对 6 组端点相同的网络。每个差异仍会阻止通过。
 - **追一条线**。在[全板查找](docs/explorer.md)里搜 `J1.3`，查看两侧的同网端点。用 [`--watch J1`](docs/watch.md) 跟踪旧版接口，用 [`--impact`](docs/impact.md) 检查网络拆分、合并与影响范围。
 - **检查结构关键件**。在两版比较时加 [`--placement J1`](docs/placement.md)。按旧版位号指定需要保持位置的连接器、按键或其他带脚元件。报告标出两侧的锚点坐标、角度、板面与毫米位移。
 - **核对物料**。[`--bom`](docs/bom.md) 汇总型号、封装和参数变化，区分替换与整件增删。

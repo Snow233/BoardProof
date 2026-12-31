@@ -52,6 +52,14 @@ const advice = {
   part_removed:"请确认删件意图，并核对原先依赖该器件的网络。",
   part_added:"请核对新增器件的引脚归属、物料清单及封装。"
 };
+const syncAdvice = {
+  one_side:"请核实两侧的位号、封装脚号和转换到 PCB 的设置。单侧记录不能自动配对。",
+  empty:"请核实留空要求，回到图纸检查该脚的网络标签与 PCB 更新状态。",
+  members_changed:"请先对照减少和新增的同网引脚。位号改动也会影响端点集合，需回查原图和 PCB。",
+  reused:"两侧的同网端点相同，但网名在另一侧被复用。请检查是否互换了网络标签。",
+  singleton:"单端网没有其他引脚可供交叉确认，请查外部端口、测试点和网络标签。",
+  same_members:"这组网络的全部位号和脚号相同。仍须核实外部接口、规则和网名是否同步。"
+};
 let current, report, lint, entries, selected, side, filter, visible, pageStart;
 const sideTitle = version => version === "board" ? "当前板" : report.sync
   ? version === "before" ? "原理图" : "PCB"
@@ -112,6 +120,10 @@ const selectCase = index => {
   refreshBrief();
   lint = report.lint;
   entries = lint ? lintEntries() : reviewEntries();
+  const pair = byId("netPair");
+  pair.hidden = true;
+  pair.replaceChildren();
+  pair.onchange = ()=>reset("same_members",true);
   document.body.classList.toggle("lint", Boolean(lint));
   byId("title").textContent = current.title;
   byId("guide").hidden = !current.guide;
@@ -159,6 +171,11 @@ const selectCase = index => {
       " 脚 · 网络不同 " + s.different + " 脚 · 仅原理图 " + s.only_schematic +
       " 脚 · 仅 PCB " + s.only_pcb + " 脚 · 未核对物料与实际布线";
     byId("verdict").textContent = s.ok ? "引脚网络一致" : "引脚网络不一致";
+    const queue = report.sync_review;
+    if (queue?.groups.length) {
+      byId("context").append($("br"),$("span","优先核对 " + queue.priority +
+        " 项 · 网名不同但端点相同 " + queue.same_members + " 脚，分 " + queue.groups.length + " 组 · 均须确认"));
+    }
     if (s.editor) {
       byId("context").append($("br"),$("span","桌面交叉核对 · 原理图 " + s.editor.pages +
         " 页，PCB 焊盘与文件一致 " + s.editor.verified_pins + " 脚，已验证 " + s.editor.verified_files + " 个输入文件未变"));
@@ -275,11 +292,21 @@ const selectCase = index => {
 function reset(group="all", keep=false) {
   filter = group;
   if (!keep) byId("query").value = "";
+  const chooser = byId("netPair"), groups = report.sync_review?.groups;
+  chooser.hidden = group!=="same_members" || !groups?.length;
+  if (!chooser.hidden && !chooser.options.length) {
+    const options = document.createDocumentFragment();
+    options.append(new Option("全部 " + groups.length + " 组网络",""));
+    groups.forEach((row,n)=>options.append(new Option(row.before + " → " + row.after + " · " + row.pins + " 脚",n)));
+    chooser.append(options);
+  }
+  if (chooser.hidden) chooser.value = "";
+  const pair = chooser.value === "" ? null : groups[Number(chooser.value)];
   const query = byId("query").value.toLowerCase().trim();
   const matches = v => String(v ?? "").toLowerCase().includes(query);
-  visible = entries.filter(i => (filter === "all" || i.severity === filter || i.approval === filter) &&
+  visible = entries.filter(i => inReviewGroup(i,filter,pair) &&
     (!query || [keyOf(i),i.before_ref,i.after_ref,i.label,i.before,i.after,i.board,i.rule,i.message,
-      i.planned?.before,i.planned?.after,approvalText[i.approval],i.record?.reason,i.record?.uid,i.uid].some(matches) ||
+      i.planned?.before,i.planned?.after,approvalText[i.approval],i.record?.reason,i.record?.uid,i.uid,i.sync_hint?.label].some(matches) ||
       i.endpoints?.some(p => matches(endpoint(p.ref,p.pin)))));
   pageStart = 0;
   byId("rows").scrollTop = 0;
@@ -309,8 +336,14 @@ function drawRows() {
     ["review",report.sync ? "器件" : "待核",report.review],...(report.sync ? [] : [["info","改名",report.info]])];
   if (report.intent) groups.push(["unexpected","计划外",report.intent.unexpected.length],
     ["missing","未执行",report.intent.missing.length],["matched","已匹配",report.intent.matched]);
+  const queue = report.sync_review;
+  if (queue?.same_members) {
+    if (queue.priority) groups.push(["priority","优先核对",queue.priority]);
+    groups.push(["same_members","端点相同",queue.same_members]);
+  }
   const buttons = groups.map(([id,label,n]) => control(label + " " + n, () => reset(id,true), id === filter));
   if (report.intent) buttons.splice(4,0,$("span",null,"filterBreak"));
+  if (queue?.same_members) buttons.splice(3,0,$("span",null,"filterBreak"));
   byId("filters").replaceChildren(...buttons);
   byId("count").textContent = visible.length + " / " + entries.length + " 项";
   const list = byId("rows"), frag = document.createDocumentFragment();
@@ -325,6 +358,11 @@ function drawRows() {
       ? "预期 " + valueOf(i.planned,"after") + " · 实际 " + valueOf(i,"after")
       : valueOf(i,"before") + " → " + valueOf(i,"after");
     button.append(head, $("p",summary));
+    if (i.sync_hint && i.pin) {
+      const h = i.sync_hint;
+      const delta = h.lost || h.gained ? " · 减少 " + h.lost + "，新增 " + h.gained : "";
+      button.append($("p",h.label + delta,h.reason==="same_members" ? "syncNote same" : "syncNote"));
+    }
     const evidence = i.after_source || i.source || i.before_source || i.plan_source;
     if (evidence) {
       const source = i.after_source ? sideTitle("after") : i.before_source ? sideTitle("before") : "";
@@ -546,7 +584,9 @@ function drawEvidence() {
     if ((i.kind === "watch" || i.planned || i.placement) && i[version+"_ref"]) versionLabel += " · " + endpoint(i[version+"_ref"], i.pin);
     line.append($("span",versionLabel,"tiny"),$("b",valueOf(i,version)));
     cell.append(line);
-    if (group) {
+    if (i.sync_hint && (old ? i.sync_hint.lost : i.sync_hint.gained)) {
+      cell.append($("p","共 " + group.others + " 个其他同网端点","peers"));
+    } else if (group) {
       const suffix = group.others > group.peers.length ? " 等 " + group.others + " 脚" : "";
       let text = group.peers.length ? group.peers.join("  ·  ") + suffix : "无其他同网端点";
       if (i.kind === "watch") {
@@ -563,15 +603,20 @@ function drawEvidence() {
       const rest = source.lines.length > 6 ? " 等 " + source.lines.length + " 条" : "";
       cell.append($("p",source.file + " · 第 " + rows + " 行" + rest,"tiny"));
     }
-    if (i.pin || i.anchors) listPeers(cell,version,i[version],i[version+"_ref"],i.pin);
+    if (i.pin || i.anchors) listPeers(cell,version,i[version],i[version+"_ref"],i.pin,false,i);
+    if (i.unmatched_pins && i[version+"_ref"]) {
+      const pins = $("div");
+      listPins(pins,version,catalog[version].parts.get(i[version+"_ref"]));
+      cell.append(pins);
+    }
     columns.append(cell);
   }
   const note = $("p",advice[i.kind],"advice");
   if (i.placement) note.prepend($("b",i.placement.summary + "。"),$("br"));
   if (report.sync) {
-    note.textContent = i.pin
+    note.textContent = syncAdvice[i.sync_hint?.reason] || (i.pin
       ? "请对照两侧的脚号和网名，在 EDA 内核实是否漏更新。仅网名有差异时也请核实网络标签和外部引用。"
-      : "请核实位号、转换到 PCB 的设置和所选图纸。只在单侧出现的器件需要逐项确认。";
+      : "请核实位号、转换到 PCB 的设置和所选图纸。只在单侧出现的器件需要逐项确认。");
   }
   if (i.kind === "watch") {
     note.textContent = i.before === i.after
@@ -593,7 +638,7 @@ function drawEvidence() {
 const chooser = byId("chooser");
 chooser.hidden = cases.length < 2;
 byId("local").hidden = !chooser.hidden;
-cases.forEach((c,n) => chooser.add(new Option("0" + (n+1) + "  " + c.title, n)));
+cases.forEach((c,n) => chooser.add(new Option(String(n+1).padStart(2,"0") + "  " + c.title, n)));
 function navigateToCase(index) {
   if (cases[index].guide) {
     const target = "#case-"+(index+1);

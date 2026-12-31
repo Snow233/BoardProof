@@ -156,6 +156,45 @@ class CatalogTests(unittest.TestCase):
             assert.equal(payload.summary.intent.matched,2);
         """)
 
+    def test_sync_filters_peer_deltas_and_limited_handoff_are_consistent(self):
+        self.check_js(self.case("--sync", "@schematic.net", "@rename"), """
+            const r = fixture.result, q = r.sync_review;
+            const rows = (group,pair=null)=>r.issues.filter(i=>inReviewGroup(i,group,pair));
+            assert.equal(rows("all").length,37);
+            assert.equal(rows("priority").length,14);
+            assert.equal(rows("change").length,35);
+            assert.equal(rows("review").length,2);
+            assert.equal(rows("same_members").length,23);
+            assert.deepEqual(rows("priority").concat(rows("same_members")),r.issues);
+            for(const pair of q.groups) assert.equal(rows("same_members",pair).length,pair.pins);
+            assert.deepEqual(rows("same_members",{before:"GND",after:"GND"}),[]);
+            const j = rows("priority").find(i=>i.ref==="J1" && i.pin==="3");
+            const entry = selectionFor(j,c,"对端位号变了吗？");
+            const packet = reviewPacket(r,[entry]);
+            assert.deepEqual(packet.summary.sync_review,{priority:14,same_members:23,groups:6});
+            assert.deepEqual(packet.evidence[0].sync_hint.removed,["R1.1"]);
+            assert.deepEqual(packet.evidence[0].sync_hint.added,["R11.1"]);
+            assert(packet.reply_template[0][1].includes("同网减少 1，新增 1"));
+            assert(!JSON.stringify(packet).includes("GND_SYS"));
+            const text = briefText(r,[entry]);
+            assert.equal(restoreReview(text,r,c,r.issues).rows.size,1);
+            assert.throws(()=>restoreReview(text.replaceAll("R11.1","R12.1"),r,c,r.issues),/E01/);
+        """)
+
+    def test_shown_peer_changes_match_full_pin_memberships_in_both_directions(self):
+        for example in ("broken", "swap", "rename"):
+            self.check_js(self.case("--sync", "@schematic.net", "@"+example), """
+                for (const item of fixture.result.issues.filter(i=>i.pin)) {
+                  for (const [side,count,sample] of [["before","lost","removed"],["after","gained","added"]]) {
+                    const peers = (c[side].nets.get(item[side]) || [])
+                      .filter(p=>p.ref!==item.ref || p.pin!==item.pin);
+                    const changed = syncPeerChanges(c,item,side,peers).map(p=>endpoint(p.ref,p.pin));
+                    assert.equal(changed.length,item.sync_hint[count]);
+                    assert(item.sync_hint[sample].every(label=>changed.includes(label)));
+                  }
+                }
+            """)
+
     def test_placement_review_includes_delta_but_no_unselected_positions(self):
         case = self.case("@base", "@shift", "--placement", "J1", "--placement", "J2")
         self.check_js(case, """

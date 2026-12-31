@@ -33,6 +33,8 @@ SCENES = [
      "37 脚均一致。全板查找 J1.5，核对 ALERT 的两侧同网端点。实际导通还需回到 EDA 检查。"),
     ("接口没换线，开孔还对得上吗？", "examples/base examples/shift --watch J1 --placement J1 --placement J2", 1,
      "切换改版前后，查看第 17 行。J1 锚点移动了 2.54 mm，转至 90° 并翻面。J2 未动，装配须另查。"),
+    ("37 项图板差异，先看哪几项？", "--sync examples/schematic.net examples/rename", 1,
+     "点「优先核对」查 R1、R11 和 J1.3 的对端变化。再点「端点相同」选 GND 那组，核实 8 脚的网名差异。"),
 ]
 
 

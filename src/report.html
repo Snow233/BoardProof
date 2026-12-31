@@ -121,6 +121,9 @@ h2{font-size:15px;font-weight:680}.tools input{width:100%;margin:13px 0 10px;pad
 .recordRef{display:block;font:11px/1.4 var(--mono);color:var(--muted);margin-top:6px;overflow-wrap:anywhere}
 #filters .filterBreak{flex-basis:100%;height:0;border-top:1px solid #ecf0ef}
 #filters button{min-width:0}
+#netPair{margin-top:7px;width:100%;max-width:100%;font:12px var(--mono);text-overflow:ellipsis}
+.row .syncNote{font:12px/1.45 system-ui,"PingFang SC",sans-serif;color:#7d490d}
+.row .syncNote.same{color:#3c5d7d}
 #detail h2{line-height:1.4}
 @media(min-width:821px){aside{position:sticky;top:12px;max-height:calc(100vh - 24px)}.stage{gap:10px}}
 @media(min-width:821px) and (max-height:790px){#map svg{height:clamp(207px,30vh,238px)}.bar,.legend{padding:7px 14px}#finder{padding:6px 10px}#detail{padding:12px 16px}.cols{margin-top:8px}.side{padding:9px 12px}#guide{padding:7px 12px;margin-bottom:9px}#reviewTools{margin-bottom:9px}}
@@ -128,7 +131,7 @@ h2{font-size:15px;font-weight:680}.tools input{width:100%;margin:13px 0 10px;pad
 .lint #caption,.lint #coord{overflow-wrap:anywhere}.lint .row .flex b{min-width:0}
 #inventory{padding:10px 16px}#inventory summary{cursor:pointer;color:var(--muted);font-size:13px}#inventory p{font:13px/1.7 var(--mono);overflow-wrap:anywhere;padding:9px 0}
 footer{padding:13px 0 20px}footer summary{cursor:pointer}footer p{max-width:890px;margin-top:7px}
-@media(max-width:820px){.workspace{grid-template-columns:1fr;gap:12px}aside{min-height:0;max-height:310px}.tools{padding:10px 13px}.tools input{margin:7px 0;padding:5px 10px}#rows{display:flex;overflow:auto;gap:3px}.row{flex:0 0 233px;padding:9px}#headline{margin:13px 0}.brand small{display:none}header{flex-wrap:wrap}.bar,.legend{padding:10px 12px}#map svg{height:clamp(176px,43vw,290px)}}
+@media(max-width:820px){.workspace{grid-template-columns:1fr;gap:12px}aside{min-height:0;max-height:none}.tools{padding:10px 13px}.tools input{margin:7px 0;padding:5px 10px}#rows{display:flex;align-items:flex-start;max-height:195px;overflow:auto;gap:3px}.row{flex:0 0 233px;padding:9px}#headline{margin:13px 0}.brand small{display:none}header{flex-wrap:wrap}.bar,.legend{padding:10px 12px}#map svg{height:clamp(176px,43vw,290px)}}
 @media(max-width:550px){#chooser{width:100%}.cols{grid-template-columns:1fr;gap:6px}#detail{padding:12px}.bar .tiny{display:none}.legend{font-size:11px}#headline{gap:5px}#context{font-size:11px}.bar{gap:5px}}
 @media(max-width:620px){.finderRow{flex-wrap:wrap;gap:6px}.finderRow label{font-size:12px}.hits{grid-template-columns:1fr}#lookup{flex-basis:100%;order:3}.finderRow button{margin-left:auto}.bar .tiny{display:none}}
 @media print{body{background:white}*{print-color-adjust:exact}aside{max-height:none}#rows{overflow:visible}.workspace{display:block}.stage{margin-top:12px}.tools input,#filters,#finder{display:none}.visual,#detail{break-inside:avoid}}
@@ -178,7 +181,8 @@ footer{padding:13px 0 20px}footer summary{cursor:pointer}footer p{max-width:890p
 <aside class="panel">
 <div class="tools"><div class="flex spread"><h2><span class="comparison">变更清单</span><span class="single">引脚复核</span></h2><span id="count" class="tiny"></span></div>
 <input id="query" type="search" aria-label="搜索变更" placeholder="搜索位号、网络或型号">
-<div id="filters" aria-label="类型筛选"></div></div>
+<div id="filters" aria-label="类型筛选"></div>
+<select id="netPair" aria-label="筛选端点相同的异名网络" hidden></select></div>
 <div id="rows"></div><div id="rowPages" class="turns" hidden></div>
 </aside>
 <div class="stage">
@@ -207,7 +211,7 @@ footer{padding:13px 0 20px}footer summary{cursor:pointer}footer p{max-width:890p
 <footer><details><summary>如何读这份报告</summary>
 <p>全板查找覆盖当前一侧的全部器件、引脚和网络，包含无坐标与未改动项。切换版本后可以重新查找。选择某个引脚可查看同网端点和原始行号，点「返回审查」回到原先选择。离线打开即可使用。</p>
 <p id="revisionHelp" class="comparison">优先按元件 ID 匹配，其余按位号匹配。两个编号引脚同属一个非空网络就构成一对。减少与新增统计的是改版前后同网关系的差集，并非铜线根数。引脚变化只统计匹配器件上的引脚，整件增删单列。</p>
-<p id="syncHelp" hidden>按位号和脚号逐一核对原理图与 PCB。不同来源的 ID 不用于配对。即使同网关系保持不变，网名不一致也会列出。单侧脚数包含整件缺失的引脚，清单把整件增删各列为一项。仅核对声明，未检查型号、参数和封装，也不会改写工程。</p>
+<p id="syncHelp" hidden>按位号和脚号逐一核对原理图与 PCB。不同来源的 ID 不用于配对。端点相同组只收录成员完全一致、至少两个端点且两侧网名互不复用的异名网络。仍需确认所有网名差异。单侧脚数包含整件缺失的引脚，清单把整件增删各列为一项。仅核对声明，未检查型号、参数和封装，也不会改写工程。</p>
 <p class="single">待核包含警告和错误。提示与已确认的预留脚不阻断严格检查。已确认 NC 只表示清单中的位号、脚号、器件 UID 与当前空网匹配，换型后仍须核查引脚定义。点击器件可查看全部引脚。</p>
 <p>图标按器件锚点定位，大小、方向与引脚装饰仅为示意。虚线连接同网器件。位置只核对指定器件的文件记录。实际布线导通、供电安全、装配和封装兼容性需要另行核验。页面包含设计数据，分享前请检查保密要求。</p>
 </details></footer>

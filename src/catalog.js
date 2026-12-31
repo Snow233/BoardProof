@@ -47,6 +47,19 @@ function makeCatalog(c) {
   return {before,after,forward,reverse};
 }
 
+// Only for --sync, where identities are exact (designator, pin) pairs.
+// Resolve full changed-peer lists on demand, never from display labels or
+// truncated previews. Two unassigned pins do not form a shared network.
+function syncPeerChanges(index, issue, version, peers) {
+  const other = version === "before" ? "after" : "before";
+  const net = issue[other];
+  if (!net) return peers;
+  return peers.filter(({ref,pin})=>{
+    const pins = index[other].parts.get(ref)?.pins;
+    return !pins || !Object.hasOwn(pins,pin) || pins[pin]!==net;
+  });
+}
+
 function findRecords(index, query, scope="all") {
   const word = query.trim().toLowerCase();
   const exact = [], prefixes = [], others = [];

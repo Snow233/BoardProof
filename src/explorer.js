@@ -89,7 +89,7 @@ function listPins(container, version, part) {
   const rows = Object.keys(part.pins).sort(collator.compare).map(pin=>({ref:part.ref,pin,net:part.pins[pin]}));
   pinButtons(container,version,rows,true);
 }
-function listPeers(cell, version, net, ref, pin, expanded=false) {
+function listPeers(cell, version, net, ref, pin, expanded=false, issue=null) {
   if (!net) return;
   const members = catalog[version].nets.get(net) || [];
   const rows = members.filter(p=>!(p.ref === ref && p.pin === pin));
@@ -97,15 +97,24 @@ function listPeers(cell, version, net, ref, pin, expanded=false) {
     if (expanded) cell.append($("p","无其他同网端点","tiny advice"));
     return;
   }
-  const list = $("details",null,"peerlist");
+  if (issue?.sync_hint?.[version==="before" ? "lost" : "gained"]) {
+    const delta = syncPeerChanges(catalog,issue,version,rows);
+    const change = version==="before" ? "减少的同网引脚" : "新增的同网引脚";
+    peerList(cell,version,delta,change,true,change);
+    if (delta.length===rows.length) return;
+  }
   const label = pin ? "其他同网引脚" : "全部网络端点";
+  peerList(cell,version,rows,label,expanded);
+}
+function peerList(cell, version, rows, label, expanded, searchLabel="同网引脚") {
+  const list = $("details",null,"peerlist");
   list.append($("summary",label + " · " + rows.length + " 个"));
   const out = $("div");
   if (rows.length > pageSize) {
     const search = $("input");
     search.type = "search";
     search.placeholder = "在此网络查找位号或引脚";
-    search.setAttribute("aria-label",sideTitle(version)+"同网引脚筛选");
+    search.setAttribute("aria-label",sideTitle(version)+searchLabel+"筛选");
     search.oninput = () => {
       const q = search.value.trim().toLowerCase();
       const found = rows.filter(p=>[endpoint(p.ref,p.pin),p.ref+"."+p.pin].some(k=>k.toLowerCase().includes(q)));

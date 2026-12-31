@@ -30,6 +30,11 @@ function citation(summary, row) {
   } else if ("before" in row || "after" in row) {
     words.push(short(row.before)+" → "+short(row.after));
     if (row.placement) words.push(row.placement.summary);
+    if (row.sync_hint) {
+      const h = row.sync_hint;
+      words.push(h.label);
+      if (h.lost || h.gained) words.push("同网减少 "+h.lost+"，新增 "+h.gained);
+    }
     if (row.kind === "watch") words.push("移除 "+JSON.stringify(row.removed)+"，新增 "+JSON.stringify(row.added));
   } else if ("board" in row) words.push(short(row.board));
   else if ("net" in row) words.push(short(row.net));
